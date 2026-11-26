@@ -124,11 +124,9 @@ import {
 } from '../application/rhythmRuler.js';
 import { PLAYBACK_GOES_ON, PiecesInTurn, type PlaybackGoesOn } from '../application/PiecesInTurn.js';
 import {
-  howHardItIs,
   scoresInOrder,
   theStarBand,
   type HowHard,
-  theStarsIn,
   WHAT_OPENS,
   type ScoreOrder,
   type WhatOpens,
@@ -215,6 +213,8 @@ import { SketchRecording } from './sketchRecording.js';
 import { ChordsBeside, theChordAskedForOnTheCircle, theNameOfTheKeys, theUsualLoudness, type ChordWritten } from './chordsBeside.js';
 import { ChangesAtABeat } from './changesAtABeat.js';
 import { DriveSyncing } from './driveSyncing.js';
+import { ScoreShelf } from './scoreShelf.js';
+import { describeWhen, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import {
   FASTEST_SKETCH_BPM,
@@ -1237,33 +1237,6 @@ function describeReading(reading: {
   return `${where} · ${how.join(' · ')}`;
 }
 
-function describeWhen(atMs: number, nowMs: number): string {
-  const startOfDay = (ms: number): number => {
-    const day = new Date(ms);
-    day.setHours(0, 0, 0, 0);
-    return day.getTime();
-  };
-  const days = Math.round((startOfDay(nowMs) - startOfDay(atMs)) / 86_400_000);
-  if (days <= 0) {
-    return 'today';
-  }
-  if (days === 1) {
-    return 'yesterday';
-  }
-  if (days < 7) {
-    return `${days} days ago`;
-  }
-  if (days < 35) {
-    const weeks = Math.round(days / 7);
-    return weeks === 1 ? 'a week ago' : `${weeks} weeks ago`;
-  }
-  const months = Math.round(days / 30);
-  if (months < 12) {
-    return months === 1 ? 'a month ago' : `${months} months ago`;
-  }
-  return 'over a year ago';
-}
-
 /**
  * A take as a MIDI file. Written from the events, never stored as bytes: the
  * performance is the kept thing and the file is derived from it, the same way
@@ -1595,44 +1568,6 @@ function pressedRatherThanTyped(element: Element | null): element is HTMLElement
   const tag = element.tagName;
   const type = tag === 'INPUT' ? (element.getAttribute('type') ?? 'text') : '';
   return tag === 'BUTTON' || tag === 'SELECT' || ['checkbox', 'radio', 'range'].includes(type);
-}
-
-/**
- * Why a score could not be taken, in words the reader can act on.
- *
- * Every refusal already carried a reason and the page threw most of them away:
- * one file showed it, several showed only the names, and the reader was left
- * with "could not open" and nothing to do about it. His: "насправді я не знаю
- * в чому проблема" - which is the page's fault, not his.
- *
- * Running out of room is named rather than repeated. A browser says "the quota
- * has been exceeded", which is true and tells nobody what to do; a reader whose
- * device is full needs to know that it is full and that deleting something
- * fixes it. A score is kept as the whole of its printed music, so one long
- * piece is megabytes and a shelf of them reaches a limit that a shelf of short
- * ones never would.
- */
-export function whyAScoreWasRefused(error: unknown): string {
-  if (isOutOfRoom(error)) {
-    return 'There is no room left on this device. Delete a score and try again.';
-  }
-  if (error instanceof Error && error.message !== '') {
-    return error.message;
-  }
-  return 'It could not be read.';
-}
-
-function isOutOfRoom(error: unknown): boolean {
-  if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
-    return error.name === 'QuotaExceededError';
-  }
-  // Not every browser hands back a `DOMException`, and a wrapped one keeps the
-  // name and loses the type.
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { name?: unknown }).name === 'QuotaExceededError'
-  );
 }
 
 function readClickWhen(value: string): ChosenClickWhen {
@@ -2626,7 +2561,8 @@ export class AppView {
   private readonly sketchRecording = new SketchRecording(this);
   readonly chordsBeside = new ChordsBeside(this);
   readonly changesAtABeat = new ChangesAtABeat(this);
-  private readonly driveSyncing = new DriveSyncing(this);
+  readonly driveSyncing = new DriveSyncing(this);
+  readonly scoreShelf = new ScoreShelf(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
   private readonly drumLoops = new DrumLoopEditing(this);
   private readonly sketchVersionsSheet = new SketchVersionsSheet(this);
@@ -3198,13 +3134,13 @@ export class AppView {
     if (wanted === 'generated') {
       // The database answers later than the page draws, so the list arrives
       // when it arrives rather than holding the trainer up for it.
-      void this.runtime.scores.load().then(() => this.renderScores());
+      void this.runtime.scores.load().then(() => this.scoreShelf.renderScores());
       await this.runtime.controller.loadNewExercise();
       return;
     }
 
     await this.runtime.scores.load();
-    this.renderScores();
+    this.scoreShelf.renderScores();
     // The sketch opened last, where it is what was asked for - or, asked for
     // whatever was open last, where it was opened after the score read last.
     const sketch = this.runtime.sketches.openedLast;
@@ -3373,7 +3309,7 @@ export class AppView {
       }
     }
 
-    this.renderScores();
+    this.scoreShelf.renderScores();
     this.sayWhatTheFilesDid(kept, refused, alone);
   }
 
@@ -3791,7 +3727,7 @@ export class AppView {
    * for a judgement. The colour is the band either way - the same difficulty
    * is the same colour, whoever gave it.
    */
-  private aDifficultyMark(hard: HowHard): HTMLSpanElement {
+  aDifficultyMark(hard: HowHard): HTMLSpanElement {
     const stars = this.doc.createElement('span');
     stars.className = 'scores__stars';
     stars.dataset['band'] = String(theStarBand(hard.stars));
@@ -3974,98 +3910,6 @@ export class AppView {
   }
 
   /**
-   * Lists the kept scores, each openable and each removable.
-   *
-   * Most recently read first, and the row says how long ago that was - an
-   * order nobody can see the reason for is one they read as no order at all.
-   * The search narrows what is drawn and nothing else: the count on the
-   * opener and the "delete all" button both speak for the whole library,
-   * which is what they delete.
-   */
-  renderScores(): void {
-    // Whatever changed on the shelf may be something the drive has not had.
-    this.driveSyncing.offerToSync();
-    const all = this.runtime.scores.list();
-    const query = this.el.scoresSearch.value.trim();
-    const found = query === '' ? all : this.runtime.scores.search(query);
-    const order = this.runtime.controller.settings.scoreOrder;
-    this.el.scoresOrder.value = order;
-    const scores = scoresInOrder(found, order);
-    const now = Date.now();
-    this.el.scoresEmpty.hidden = scores.length > 0;
-    this.el.scoresEmpty.textContent =
-      all.length > 0
-        ? `Nothing kept here is called “${query}”.`
-        : 'Nothing kept yet. Open a score and it is remembered here.';
-    this.el.scoresClear.disabled = all.length === 0;
-    this.el.scoresList.replaceChildren();
-
-    for (const score of scores) {
-      const row = this.doc.createElement('li');
-      const name = this.doc.createElement('span');
-      name.className = 'takes__name';
-      name.textContent = `${score.title} · ${score.bars} bars`;
-      name.title = score.title;
-
-      const when = this.doc.createElement('span');
-      when.className = 'takes__when';
-      when.textContent = describeWhen(score.openedAtMs, now);
-
-      // Nothing at all where nothing is known, rather than a nought or a
-      // dash: an unmarked piece and an easy one must not look alike, and the
-      // column keeps its width either way so the rows do not go ragged.
-      const hard = howHardItIs(score);
-      const stars = hard === null ? this.doc.createElement('span') : this.aDifficultyMark(hard);
-      stars.className = 'scores__stars';
-
-      const open = this.doc.createElement('button');
-      open.type = 'button';
-      open.textContent = 'Open';
-      this.listen(open, 'click', () => {
-        void this.openKeptScore(score.id, score.title);
-      });
-
-      const judge = this.doc.createElement('button');
-      judge.type = 'button';
-      judge.textContent = '★';
-      judge.title = 'How hard is this score?';
-      judge.setAttribute('aria-label', `How hard is ${score.title}?`);
-      this.listen(judge, 'click', () => {
-        void this.judgeScore(score.id, score.title);
-      });
-
-      const rename = this.doc.createElement('button');
-      rename.type = 'button';
-      rename.textContent = '✎';
-      rename.title = 'Rename this score';
-      rename.setAttribute('aria-label', `Rename ${score.title}`);
-      this.listen(rename, 'click', () => {
-        void this.renameScore(score.id, score.title);
-      });
-
-      const remove = this.doc.createElement('button');
-      remove.type = 'button';
-      remove.textContent = '×';
-      remove.title = 'Forget this score';
-      remove.setAttribute('aria-label', `Forget ${score.title}`);
-      this.listen(remove, 'click', () => {
-        void this.askToDelete(`Forget ${score.title}?`).then((yes) => {
-          if (yes) {
-            void this.runtime.scores.remove(score.id).then(() => this.renderScores());
-          }
-        });
-      });
-
-      // Open stays the first button in the row: it is the one thing a reader
-      // reaches for, and it has been in that place since there were rows. The
-      // mark goes with what the row *says* rather than with what it does, so
-      // it stands before the buttons and not among them.
-      row.append(name, stars, when, open, judge, rename, remove);
-      this.el.scoresList.append(row);
-    }
-  }
-
-  /**
    * The timings the last visit kept, where it kept any.
    *
    * What a page closed by the browser leaves behind: the last stage in the
@@ -4076,50 +3920,6 @@ export class AppView {
     const lines = this.runtime.trail.lastKept();
     this.el.timingTrail.hidden = lines.length === 0;
     this.el.timingTrailLines.textContent = lines.join('\n');
-  }
-
-  /**
-   * Opens a kept score. `asARead` is false where the program chose it - a
-   * playback going on to the next piece - which is not the reader reading
-   * it, and does not move it up the shelf.
-   */
-  private async openKeptScore(id: string, title: string, asARead = true): Promise<void> {
-    // Out of the way first. Engraving a long score takes the thread for
-    // seconds, and nothing on the page can be drawn or pressed while it does -
-    // so the shelf stayed up, over music the reader had already asked for,
-    // until the browser offered to kill the page. Shutting it here means the
-    // last thing drawn before the wait is the page they asked to see, with the
-    // engraver's own "working" beside it. His: "у scores кнопку open мабуть
-    // зробити асинхронною, зачиняти сам діалог, та показувати loading, бо
-    // сторінка просто зависає".
-    this.el.sheetScores.hidden = true;
-    timeTheStart('score asked for', () => title);
-    try {
-      const exercise = await this.runtime.scores.open(id);
-      if (exercise === null) {
-        this.sayInTheMiddle(`${title} is no longer stored on this device.`);
-        this.renderScores();
-        return;
-      }
-      await this.runtime.controller.openScore(exercise);
-      timeTheStart('score opened');
-      // The click this piece was last read with, where it has one. Only where:
-      // a score that has never been chosen for leaves the setting alone, which
-      // is what makes this a memory rather than a default.
-      const asked = this.runtime.scores.theClickFor(exercise.title);
-      if (asked !== null) {
-        this.runtime.controller.updateSettings({ clickPattern: asked });
-      }
-      // Choosing one from the sheet is a reading, and the calendar is what
-      // says so - `IClock` counts from an arbitrary zero for measuring music.
-      if (asARead) {
-        void this.runtime.scores.markRead(exercise.title, Date.now());
-      }
-      this.syncControlsFromSettings();
-    } catch (error) {
-      reportToTheConsole(`Could not open ${title}.`, error);
-      this.sayInTheMiddle(`Could not open ${title}. ${whyAScoreWasRefused(error)}`);
-    }
   }
 
   /**
@@ -4429,7 +4229,7 @@ export class AppView {
     this.openingToPlay = true;
     this.describeStopping();
     try {
-      await this.openKeptScore(piece.id, piece.title, false);
+      await this.scoreShelf.openKeptScore(piece.id, piece.title, false);
     } finally {
       if (asked === this.goingOn) {
         this.openingToPlay = false;
@@ -5205,7 +5005,7 @@ export class AppView {
     });
 
     this.listen(this.el.scoresSearch, 'input', () => {
-      this.renderScores();
+      this.scoreShelf.renderScores();
     });
 
     this.listen(this.el.scoresOrder, 'change', () => {
@@ -5215,7 +5015,7 @@ export class AppView {
       this.runtime.controller.updateSettings({
         scoreOrder: this.el.scoresOrder.value as ScoreOrder,
       });
-      this.renderScores();
+      this.scoreShelf.renderScores();
     });
 
     this.listen(this.el.drillStart, 'click', () => {
@@ -5370,7 +5170,7 @@ export class AppView {
       const kept = this.runtime.scores.list().length;
       void this.askToTypeIt(`Delete ${countOf(kept, 'kept score')}?`).then((yes) => {
         if (yes) {
-          void this.runtime.scores.forget().then(() => this.renderScores());
+          void this.runtime.scores.forget().then(() => this.scoreShelf.renderScores());
         }
       });
     });
@@ -8182,7 +7982,7 @@ export class AppView {
    * whose import failed was told nothing whatsoever, on the layout they
    * actually practise in.
    */
-  private sayInTheMiddle(message: string): void {
+  sayInTheMiddle(message: string): void {
     this.el.result.replaceChildren(this.doc.createTextNode(message));
     this.el.drill.hidden = true;
     this.el.verdictFresh.hidden = true;
@@ -8586,7 +8386,7 @@ export class AppView {
     }
   }
 
-  private syncControlsFromSettings(): void {
+  syncControlsFromSettings(): void {
     const settings = this.runtime.controller.settings;
     this.el.preset.value = settings.presetId;
     this.el.rhythm.value = settings.rhythmProfileId;
@@ -9164,7 +8964,7 @@ export class AppView {
       await this.runtime.scores.load();
       this.syncControlsFromSettings();
       this.renderTakes();
-      this.renderScores();
+      this.scoreShelf.renderScores();
 
       const already =
         summary.scoresAlreadyHere === 0
@@ -10327,159 +10127,8 @@ export class AppView {
    * every page, and one that still said the old name would read as a rename
    * that had not worked.
    */
-  /**
-   * Asks how hard a piece is, and keeps the answer with the piece.
-   *
-   * Nothing is written where the reader backs out, which is what makes Cancel
-   * different from Auto: one leaves the mark as it was and the other takes
-   * the reader's off, leaving what the notes say. Two ways out of a dialog
-   * that both do nothing would be one too many. His: "кнопка щоб редагувати
-   * складність знаходиться у списку на кожному itemі".
-   */
-  private async judgeScore(id: string, title: string): Promise<void> {
-    // Read now rather than captured when the row was drawn: the row outlives
-    // the drawing of it, and a box opening on a mark the piece no longer has
-    // is a box that quietly puts it back.
-    const looks = await this.runtime.scores.howHardItLooks(id);
-    const wanted = await this.askHowHard(title, this.runtime.scores.theStarsFor(title) ?? looks, looks);
-    if (wanted === 'left alone') {
-      return;
-    }
-    await this.runtime.scores.keepTheStars(id, wanted, Date.now());
-    this.renderScores();
-  }
 
-  /**
-   * The sheet that asks, answering with a number, `null` for what the notes
-   * say, or `'left alone'` where the reader backed out.
-   */
-  private askHowHard(
-    title: string,
-    current: number | null,
-    looks: number | null,
-  ): Promise<number | null | 'left alone'> {
-    this.el.starsText.textContent = `How hard is “${title}”, from one to ten?`;
-    this.el.starsValue.value = current === null ? '' : current.toFixed(1);
-    this.el.starsNone.textContent = looks === null ? 'Auto' : `Auto · ${looks.toFixed(1)}`;
-    this.showTheSheet(this.el.sheetStars);
-    this.el.starsValue.focus();
-    this.el.starsValue.select();
-
-    return new Promise<number | null | 'left alone'>((resolve) => {
-      const answer = (value: number | null | 'left alone'): void => {
-        this.el.sheetStars.hidden = true;
-        this.el.starsYes.removeEventListener('click', onYes);
-        this.el.starsNone.removeEventListener('click', onNone);
-        this.el.starsNo.removeEventListener('click', onNo);
-        this.el.starsValue.removeEventListener('keydown', onKey);
-        this.el.sheetStars.removeEventListener('click', onOutside);
-        resolve(value);
-      };
-      // Nothing typed is not nought: it is the reader pressing Set over an
-      // empty box, which means they have nothing to say and is Cancel.
-      const onYes = (): void => answer(theStarsIn(this.el.starsValue.value) ?? 'left alone');
-      const onNone = (): void => answer(null);
-      const onNo = (): void => answer('left alone');
-      // Enter only. Escape is the page's, and shuts this by pressing the
-      // Cancel beside it - which is this same answer, given once.
-      const onKey = (event: KeyboardEvent): void => {
-        if (event.key === 'Enter') {
-          onYes();
-        }
-      };
-      const onOutside = (event: Event): void => {
-        if (event.target === this.el.sheetStars) {
-          answer('left alone');
-        }
-      };
-      this.el.starsYes.addEventListener('click', onYes);
-      this.el.starsNone.addEventListener('click', onNone);
-      this.el.starsNo.addEventListener('click', onNo);
-      this.el.starsValue.addEventListener('keydown', onKey);
-      this.el.sheetStars.addEventListener('click', onOutside);
-    });
-  }
-
-  private async renameScore(id: string, title: string): Promise<void> {
-    const wanted = await this.askForAName(title);
-    if (wanted === null) {
-      return;
-    }
-    const outcome = await this.runtime.scores.rename(id, wanted);
-    if (outcome !== 'renamed') {
-      this.sayInTheMiddle(
-        outcome === 'taken'
-          ? `There is already a score called “${wanted.trim()}”.`
-          : `${title} is no longer stored on this device.`,
-      );
-      this.renderScores();
-      return;
-    }
-    // What the reader has read, and how well, follows the name: renaming a
-    // piece is not starting it again.
-    this.runtime.controller.followTheRename(title, wanted.trim());
-    this.renderScores();
-    if (this.runtime.controller.openedExercise?.title === title) {
-      await this.openKeptScore(this.runtime.scores.list().find(
-        (score) => score.title === wanted.trim(),
-      )?.id ?? id, wanted.trim());
-    }
-  }
-
-  /**
-   * Asks for a name, with the one it has now already in the box.
-   *
-   * Refused rather than obeyed while the box is empty: an unnamed score
-   * cannot be looked for, and there is nothing sensible to fall back to.
-   */
-  private askForAName(current: string): Promise<string | null> {
-    this.el.renameText.textContent = `What should “${current}” be called?`;
-    this.el.renameName.value = current;
-    this.el.renameProblem.hidden = true;
-    this.showTheSheet(this.el.sheetRename);
-    this.el.renameName.focus();
-    this.el.renameName.select();
-
-    return new Promise<string | null>((resolve) => {
-      const answer = (value: string | null): void => {
-        this.el.sheetRename.hidden = true;
-        this.el.renameYes.removeEventListener('click', onYes);
-        this.el.renameNo.removeEventListener('click', onNo);
-        this.el.renameName.removeEventListener('keydown', onKey);
-        this.el.sheetRename.removeEventListener('click', onOutside);
-        resolve(value);
-      };
-      const onYes = (): void => {
-        const wanted = this.el.renameName.value.trim();
-        if (wanted === '') {
-          this.el.renameProblem.textContent = 'A score needs a name to be found under.';
-          this.el.renameProblem.hidden = false;
-          return;
-        }
-        answer(wanted);
-      };
-      const onNo = (): void => answer(null);
-      // Enter only. Escape is the page's, and shuts this by pressing the
-      // Cancel beside it - which is this same answer, given once.
-      const onKey = (event: KeyboardEvent): void => {
-        if (event.key === 'Enter') {
-          onYes();
-        }
-      };
-      const onOutside = (event: Event): void => {
-        if (event.target === this.el.sheetRename) {
-          answer(null);
-        }
-      };
-
-      this.el.renameYes.addEventListener('click', onYes);
-      this.el.renameNo.addEventListener('click', onNo);
-      this.el.renameName.addEventListener('keydown', onKey);
-      this.el.sheetRename.addEventListener('click', onOutside);
-    });
-  }
-
-  private askToDelete(question: string): Promise<boolean> {
+  askToDelete(question: string): Promise<boolean> {
     return this.ask(question, null);
   }
 
@@ -11008,7 +10657,7 @@ export class AppView {
       this.el.sketchesEmpty.hidden = true;
     }
     if (scores) {
-      this.renderScores();
+      this.scoreShelf.renderScores();
     } else if (sketches) {
       this.renderSketches();
     } else {
@@ -12198,7 +11847,7 @@ export class AppView {
       if (kept === null) {
         return;
       }
-      await this.openKeptScore(kept.id, kept.title);
+      await this.scoreShelf.openKeptScore(kept.id, kept.title);
     }
     this.replayTheRun(roll, {
       modeId: reading.modeId ?? this.runtime.controller.settings.modeId,
@@ -16600,7 +16249,7 @@ export class AppView {
     this.el.result.prepend(strip);
   }
 
-  private listen<K extends keyof HTMLElementEventMap>(
+  listen<K extends keyof HTMLElementEventMap>(
     element: HTMLElement | Document,
     type: K,
     handler: (event: HTMLElementEventMap[K]) => void,

@@ -20173,6 +20173,22 @@ describe('AppView', () => {
       expect(rig.runtime.scores.list()[0]?.title).toBe('Merry Christmas Mr Lawrence');
     });
 
+    it('has how a score was read follow it to the name it is given', async () => {
+      // The controller carries the readings over, and is tested for that; the
+      // rig's keeps none, so what is held here is that the shelf asks it to.
+      const rig = createRig();
+      await keepOne(rig, 'Imported score');
+      const follow = vi.spyOn(rig.runtime.controller, 'followTheRename');
+
+      rowButton('scores-list', 'Rename this score').click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      element<HTMLInputElement>('rename-name').value = '  Merry Christmas Mr Lawrence ';
+      element<HTMLButtonElement>('rename-yes').click();
+      await waitFor(() => element('scores-list').textContent?.includes('Merry Christmas') === true);
+
+      expect(follow.mock.calls).toEqual([['Imported score', 'Merry Christmas Mr Lawrence']]);
+    });
+
     it('will not leave a score with no name at all', async () => {
       const rig = createRig();
       await keepOne(rig, 'Named');

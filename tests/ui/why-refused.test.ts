@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { whyAScoreWasRefused } from '../../src/ui/AppView.js';
+import { whyAScoreWasRefused } from '../../src/ui/inWords.js';
 
 describe('why a score was refused', () => {
   it('names a full device, rather than repeating the browser at the reader', () => {

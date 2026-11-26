@@ -68,9 +68,9 @@ export type TheViewOfTheSync = Pick<
   | 'el'
   | 'isPlaying'
   | 'lookAtASketchAsItWas'
-  | 'renderScores'
   | 'renderSketches'
   | 'runtime'
+  | 'scoreShelf'
   | 'showThePencilBesideThePills'
   | 'showTheSketchAgain'
   | 'theOtherRollShowing'
@@ -193,7 +193,7 @@ export class DriveSyncing {
       this.host.el.driveStatus.textContent = `Synced. Sent ${String(library.sent)}, brought here ${String(library.brought)}. ${theSketchesSynced(sketches)} Settings ${SETTINGS_WENT[settings]}.`;
       this.showWhatOnlyTheDriveHas(library.onlyOnTheDrive);
       this.sketchesOnTheDrive = sketches.onTheDrive;
-      this.host.renderScores();
+      this.host.scoreShelf.renderScores();
       this.host.renderSketches();
       // Chords kept on another device are in the drawer, if it is open.
       this.host.chordsBeside.showTheChordsOfTheKey();
@@ -532,7 +532,7 @@ export class DriveSyncing {
           name: score.title,
           bring: () =>
             this.host.runtime.librarySync.bringHere(score).then(() => {
-              this.host.renderScores();
+              this.host.scoreShelf.renderScores();
             }),
           notBrought: 'That score could not be brought here.',
           remove: () => this.host.runtime.librarySync.deleteFromTheDrive(score),

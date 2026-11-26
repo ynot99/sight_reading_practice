@@ -192,6 +192,7 @@ import { ScoreShelf } from './scoreShelf.js';
 import { Solfege } from './solfege.js';
 import { ChosenNotes } from './chosenNotes.js';
 import { KeyMetreAndPace } from './keyMetreAndPace.js';
+import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { describeWhen, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import { ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
@@ -1658,7 +1659,7 @@ export class AppView {
     anchorMs: number | null;
   } | null = null;
   /** Whether the click that ends a press which laid a slice is to be let pass. */
-  private sliceLaidByThePress = false;
+  sliceLaidByThePress = false;
   /**
    * A run being shown again on the notes, and where the showing has got to.
    * See `replayTheRun`.
@@ -1689,13 +1690,6 @@ export class AppView {
   /** Puts the speed in the row or the drawer, as fits now. See `bindNarrowLayout`. */
   private placeTheSpeed: () => void = () => {};
   /**
-   * Every finger down on the drawing and where it is, whatever it is doing
-   * there - holding a note, the pedal or a box as well as moving the drawing:
-   * what a second finger needs to make a pinch of the first one's gesture.
-   * The mouse and a pen are counted as a first finger.
-   */
-  private readonly fingersOnTheDrawing = new Map<number, { readonly x: number; readonly y: number }>();
-  /**
    * How tall a row of pitch is drawn, in pixels.
    *
    * Here rather than on a control of its own, because a pinch down the page is
@@ -1713,7 +1707,7 @@ export class AppView {
    */
   panned = false;
   /** A key of the strip beside the drawing held down by a pointer, and sounding till it is let go of. */
-  private keyHeldOnTheStrip: { readonly pointerId: number; readonly midi: number; readonly velocity: number } | null = null;
+  keyHeldOnTheStrip: { readonly pointerId: number; readonly midi: number; readonly velocity: number } | null = null;
   /** The rows of the keys sounding now: see `lightTheSoundingRows`. */
   private soundingRows: readonly number[] = [];
 
@@ -1744,17 +1738,6 @@ export class AppView {
   rollAtMs = 0;
   /** The sketch and the key the head was last found in, so it is followed into another only when it gets there. */
   private keyAtTheHeadFollowed = '';
-
-  /**
-   * What the last press on the drawing went down on, which is what its
-   * click is on. Not the click's own target: the drawing takes the pointer
-   * as it goes down, and Safari then sends the click to the drawing as a
-   * whole - a tap on the ruler or the lane of chords arrived as a tap on the
-   * grid, and over a note was taken for one on the note.
-   */
-  private pressedOn: EventTarget | null = null;
-  /** What the last press on the drawing was made with, which is what its click was. */
-  private pressedWith: string | null = null;
 
   /**
    * The notes last copied in this page, for the paste button where the
@@ -2392,7 +2375,7 @@ export class AppView {
 
   /** What a pointer and the keys do to the notes of a sketch being edited: see `SketchEditing`. */
   readonly sketchEditing = new SketchEditing(this);
-  private readonly rollNavigation = new RollNavigation(this);
+  readonly rollNavigation = new RollNavigation(this);
   private readonly sketchRecording = new SketchRecording(this);
   readonly chordsBeside = new ChordsBeside(this);
   readonly changesAtABeat = new ChangesAtABeat(this);
@@ -2401,8 +2384,9 @@ export class AppView {
   private readonly solfege = new Solfege(this);
   readonly chosenNotes = new ChosenNotes(this);
   readonly keyMetreAndPace = new KeyMetreAndPace(this);
+  readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
-  private readonly drumLoops = new DrumLoopEditing(this);
+  readonly drumLoops = new DrumLoopEditing(this);
   private readonly sketchVersionsSheet = new SketchVersionsSheet(this);
   private readonly drivesNewerCopy = new DrivesNewerCopy(this);
 
@@ -9063,62 +9047,7 @@ export class AppView {
     this.listen(this.el.rollPractise, 'click', () => {
       this.goAndPractiseThePassage();
     });
-    this.listen(this.el.rollBody, 'click', (event) => {
-      // Asked of where the press went down, where there was one; a key's
-      // click, with none, is on its own target.
-      const on = this.pressedOn ?? event.target;
-      const pressedWith = this.pressedWith;
-      this.pressedOn = null;
-      if (this.rollNavigation.pinched || this.panned) {
-        return;
-      }
-      // The end of a loop pulled, which is not a tap on the drums under it.
-      if (on instanceof Element && on.closest('.roll__loop-end') !== null) {
-        return;
-      }
-      // A slice laid by a press held on the ruler, which is not a tap there.
-      if (this.sliceLaidByThePress) {
-        this.sliceLaidByThePress = false;
-        return;
-      }
-      // A flag pressed was answered as it went down; one clicked by the keys
-      // is a click with no press before it.
-      if (on instanceof Element && on.closest('.roll__marks') !== null) {
-        if ((event as MouseEvent).detail === 0) {
-          this.changesAtABeat.answerTheFlags(event);
-        }
-        return;
-      }
-      // Anywhere else, a flag chosen is let go of.
-      this.changesAtABeat.chooseTheMark(null);
-      // The ruler places the marker whatever the drawing is for: editing, the
-      // notes under it answer a tap, and the marker still has to be put
-      // somewhere to listen from.
-      const onTheRuler = on instanceof Element && on.closest('.roll__ruler') !== null;
-      const onTheChords = on instanceof Element && on.closest('.roll__chords') !== null;
-      const mouse = event as MouseEvent;
-      if (onTheRuler && (mouse.ctrlKey || mouse.metaKey || mouse.altKey)) {
-        this.sliceByAClick(mouse);
-        return;
-      }
-      // Two on the ruler of a sketch being edited ask about the beat there,
-      // as the flag's button asks about the one the marker is on - which
-      // the first of them put there.
-      if (onTheRuler && this.sketchEditing.isASecondTap(mouse, null) && this.theOtherRollShowing?.sketch?.editing === true) {
-        this.changesAtABeat.askForAChangeAtTheHead();
-        return;
-      }
-      if (onTheChords && this.chordsBeside.chooseTheChordTapped(event)) {
-        return;
-      }
-      // The lane of chords is not the notes: a tap there puts the marker, as
-      // the ruler's does.
-      if (!onTheRuler && !onTheChords && this.theOtherRollShowing?.sketch?.editing === true) {
-        this.sketchEditing.chooseTheKeyTapped(event, pressedWith);
-        return;
-      }
-      this.putTheHeadWhereItWasTapped(event);
-    });
+    this.pointerOnTheDrawing.listenToTheDrawing();
     this.listen(this.el.rollEdit, 'click', () => {
       const showing = this.theOtherRollShowing;
       if (showing?.sketch !== undefined) {
@@ -9163,28 +9092,6 @@ export class AppView {
     });
     this.listen(this.el.rollDelete, 'click', () => {
       this.sketchEditing.deleteTheChosenKeys();
-    });
-    // The menu a right click opens is taken on a note being edited: there it
-    // takes the note out, as the trash would.
-    this.listen(this.el.rollBody, 'contextmenu', (event) => {
-      if (this.isOnTheChords(event)) {
-        return;
-      }
-      // And on a press of the pedal, the press.
-      if (this.theOtherRollShowing?.sketch?.editing === true && this.isOnThePedal(event)) {
-        const at = this.theMomentUnder((event as MouseEvent).clientX);
-        const press = at === null ? null : this.sketchEditing.thePedalPressAt(at);
-        if (press !== null) {
-          event.preventDefault();
-          this.sketchEditing.letGoOfThePedalPress(press);
-        }
-        return;
-      }
-      const key = this.theOtherRollShowing?.sketch?.editing === true ? this.theKeyUnder(event as MouseEvent) : null;
-      if (key !== null) {
-        event.preventDefault();
-        this.sketchEditing.deleteTheKey(key);
-      }
     });
     this.listen(this.el.rollSelect, 'click', () => {
       const showing = this.theOtherRollShowing;
@@ -9235,123 +9142,6 @@ export class AppView {
     this.listen(this.el.rollRedo, 'click', () => {
       this.sketchEditing.bringBackTheLastPutBack();
     });
-    this.listen(this.el.rollBody, 'pointerdown', (event) => {
-      this.pressedOn = event.target;
-      this.pressedWith = event.pointerType;
-      this.rollNavigation.aPressBegins();
-      this.countTheFingerIn(event);
-      // The middle button moves the drawing wherever it goes down; the right
-      // one is the menu's, which a note being edited answers.
-      const middle = event.pointerType === 'mouse' && event.button === 1;
-      if (event.pointerType === 'mouse' && event.button === 2) {
-        return;
-      }
-      // A flag is answered as it is pressed, before the drawing takes the
-      // pointer for a drag - which would then take the click as well.
-      if (event.button === 0 && this.changesAtABeat.answerTheFlags(event)) {
-        event.preventDefault();
-        return;
-      }
-      this.sliceLaidByThePress = false;
-      this.followThePointerPastTheDrawing(event);
-      if (event.button === 0 && this.isOnTheRuler(event) && this.takeHoldOfAnEndOfTheSlice(event)) {
-        event.preventDefault();
-        return;
-      }
-      if (event.button === 0 && this.isOnTheRuler(event)) {
-        this.watchForASliceHold(event);
-      }
-      // The end of a loop of drums, pulled to repeat it.
-      if (event.button === 0 && this.drumLoops.takeHoldOfAnEnd(event)) {
-        event.preventDefault();
-        return;
-      }
-      if (
-        !middle &&
-        this.rollNavigation.fingersDown === 0 &&
-        (this.holdTheKeyOnTheStrip(event) ||
-          this.sketchEditing.takeHoldOfThePedal(event) ||
-          // A note is read off where the pointer is, which over the lane of
-          // chords is a row under the edge of the grid: nothing there is a note.
-          (!this.isOnTheChords(event) && (this.sketchEditing.cutTheKeyUnder(event) || this.sketchEditing.takeHoldOfAKey(event) || this.sketchEditing.beginABox(event))))
-      ) {
-        return;
-      }
-      if (middle) {
-        // Or the browser starts scrolling the page by it.
-        event.preventDefault();
-      }
-      this.sketchEditing.holdTheRowPressed(event);
-      // One finger, or a pen, moves the drawing, and so does a mouse over a
-      // sketch being edited without the selection tool, as over any editor's
-      // empty space; listening, a mouse points at it, as it always has. A
-      // second finger makes a pan a pinch.
-      const editingWithThePencil =
-        this.theOtherRollShowing?.sketch?.editing === true && this.theOtherRollShowing.sketch.tool === 'pencil';
-      this.rollNavigation.fingerDown(event, event.pointerType !== 'mouse' || middle || editingWithThePencil);
-    });
-    this.listen(this.el.rollBody, 'pointermove', (event) => {
-      if (this.fingersOnTheDrawing.has(event.pointerId)) {
-        this.fingersOnTheDrawing.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      }
-      if (this.dragTheSlice(event) || this.dragAnEndOfTheSlice(event) || this.drumLoops.dragAnEnd(event)) {
-        return;
-      }
-      if (this.keyHeldOnTheStrip?.pointerId === event.pointerId) {
-        this.slideAlongTheStrip(event);
-        return;
-      }
-      if (this.sketchEditing.rollPedalDrag?.pointerId === event.pointerId) {
-        this.sketchEditing.dragThePedal(event);
-        return;
-      }
-      if (this.sketchEditing.rollDrag?.pointerId === event.pointerId) {
-        this.sketchEditing.dragTheHeldKey(event);
-        return;
-      }
-      if (this.sketchEditing.rollBoxDrawn?.pointerId === event.pointerId) {
-        this.sketchEditing.drawTheBox(event);
-        return;
-      }
-      if (event.pointerType === 'mouse' && this.sketchEditing.rollDrag === null && !this.rollNavigation.isAFinger(event.pointerId)) {
-        this.sketchEditing.showTheGrip(event);
-      }
-      if (!this.rollNavigation.fingerMoved(event)) {
-        return;
-      }
-      // A press that moves the drawing was not on a key.
-      if (this.panned) {
-        this.sketchEditing.letGoOfTheRowHeld();
-      }
-    });
-    for (const ending of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
-      this.listen(this.el.rollBody, ending, (event) => {
-        this.fingersOnTheDrawing.delete(event.pointerId);
-        if (this.letGoOfTheSliceHold(event) || this.letGoOfAnEndOfTheSlice(event) || this.drumLoops.letGoOfAnEnd(event, ending === 'pointerup')) {
-          return;
-        }
-        if (this.keyHeldOnTheStrip?.pointerId === event.pointerId) {
-          this.letGoOfTheKeyOnTheStrip();
-          return;
-        }
-        if (this.sketchEditing.rollPedalDrag?.pointerId === event.pointerId) {
-          this.sketchEditing.letGoOfThePedal(event, ending === 'pointerup');
-          return;
-        }
-        if (this.sketchEditing.rollDrag?.pointerId === event.pointerId) {
-          this.sketchEditing.letGoOfTheHeldKey(ending === 'pointerup' ? event : null);
-          return;
-        }
-        if (this.sketchEditing.rollBoxDrawn?.pointerId === event.pointerId) {
-          this.sketchEditing.chooseWhatTheBoxHolds(event, ending === 'pointerup');
-          return;
-        }
-        if (this.sketchEditing.rowHeld?.pointerId === event.pointerId) {
-          this.sketchEditing.letGoOfTheRowHeld();
-        }
-        this.rollNavigation.fingerUp(event, ending === 'pointerup');
-      });
-    }
     this.listen(this.el.rollZoom, 'input', () => {
       this.applyTheZoom();
     });
@@ -12905,7 +12695,7 @@ export class AppView {
    * did. The click that follows is taken as answered: a key is no place to
    * put the marker. The drawing is moved up and down on the drawing itself.
    */
-  private holdTheKeyOnTheStrip(event: PointerEvent): boolean {
+  holdTheKeyOnTheStrip(event: PointerEvent): boolean {
     const midi = this.theKeyOfTheStripUnder(event);
     const roll = this.theRoll();
     if (midi === null || roll === null || (event.pointerType === 'mouse' && event.button !== 0)) {
@@ -12927,7 +12717,7 @@ export class AppView {
    * goes on over the keys of its rows, and one past the top or the bottom
    * stays on the last key there is.
    */
-  private slideAlongTheStrip(event: PointerEvent): void {
+  slideAlongTheStrip(event: PointerEvent): void {
     const held = this.keyHeldOnTheStrip;
     const scene = this.drawnScene;
     const grid = this.el.rollBody.firstElementChild?.querySelector<HTMLElement>('.roll__grid') ?? null;
@@ -12946,7 +12736,7 @@ export class AppView {
   }
 
   /** Lets go of the key held on the strip, if one is. */
-  private letGoOfTheKeyOnTheStrip(): void {
+  letGoOfTheKeyOnTheStrip(): void {
     const held = this.keyHeldOnTheStrip;
     if (held === null) {
       return;
@@ -12994,7 +12784,7 @@ export class AppView {
    * drawing ended whatever it was dragging there - a finger the browser
    * keeps to where it went down anyway.
    */
-  private followThePointerPastTheDrawing(event: PointerEvent): void {
+  followThePointerPastTheDrawing(event: PointerEvent): void {
     if (typeof this.el.rollBody.setPointerCapture !== 'function') {
       return;
     }
@@ -13797,7 +13587,7 @@ export class AppView {
    * ruler by it, to take it to another bar line, the other end staying
    * where it is. Says whether it did.
    */
-  private takeHoldOfAnEndOfTheSlice(event: PointerEvent): boolean {
+  takeHoldOfAnEndOfTheSlice(event: PointerEvent): boolean {
     const grip = this.theGripOnTheSlice(event.clientX);
     const slice = this.theSliceShown();
     if (grip === null || slice === null) {
@@ -13815,7 +13605,7 @@ export class AppView {
    * sketch is given room past it, and the end can be taken on. Says whether
    * the move was its.
    */
-  private dragAnEndOfTheSlice(event: PointerEvent): boolean {
+  dragAnEndOfTheSlice(event: PointerEvent): boolean {
     const held = this.sliceEndHeld;
     if (held === null || held.pointerId !== event.pointerId) {
       return false;
@@ -13836,7 +13626,7 @@ export class AppView {
   }
 
   /** Lets go of the end of the slice held; says whether it was one, whose click is then let pass. */
-  private letGoOfAnEndOfTheSlice(event: PointerEvent): boolean {
+  letGoOfAnEndOfTheSlice(event: PointerEvent): boolean {
     if (this.sliceEndHeld?.pointerId !== event.pointerId) {
       return false;
     }
@@ -13846,7 +13636,7 @@ export class AppView {
   }
 
   /** Starts the clock on a press on the ruler, which held still long enough lays a slice. */
-  private watchForASliceHold(event: PointerEvent): void {
+  watchForASliceHold(event: PointerEvent): void {
     this.letGoOfTheSliceHold(null);
     const hold: NonNullable<AppView['sliceHold']> = {
       pointerId: event.pointerId,
@@ -13891,7 +13681,7 @@ export class AppView {
    * a drag, and no slice; one held drags the slice's far end to the bar
    * under it. Says whether the move was the slice's.
    */
-  private dragTheSlice(event: PointerEvent): boolean {
+  dragTheSlice(event: PointerEvent): boolean {
     const hold = this.sliceHold;
     if (hold === null || hold.pointerId !== event.pointerId) {
       return false;
@@ -13918,7 +13708,7 @@ export class AppView {
    * Lets go of a press on the ruler, or of any where none is named; says
    * whether it was one that was held, whose click is then let pass.
    */
-  private letGoOfTheSliceHold(event: PointerEvent | null): boolean {
+  letGoOfTheSliceHold(event: PointerEvent | null): boolean {
     const hold = this.sliceHold;
     if (hold === null || (event !== null && hold.pointerId !== event.pointerId)) {
       return false;
@@ -13936,7 +13726,7 @@ export class AppView {
    * one: with Ctrl or Cmd the slice begins at the bar clicked, with Alt it
    * ends with it - the other end kept where it still can be.
    */
-  private sliceByAClick(event: MouseEvent): void {
+  sliceByAClick(event: MouseEvent): void {
     const roll = this.theRoll();
     const at = this.theMomentUnder(event.clientX);
     if (roll === null || at === null) {
@@ -14319,49 +14109,6 @@ export class AppView {
     this.el.rollHeadAt.value = String(settings.rollHeadAtPercent);
     this.el.rollHeadAtValue.value = this.el.rollHeadAt.value;
     this.el.rollHeadAt.disabled = !settings.rollScrollPlayback;
-  }
-
-  /**
-   * Counts a finger going down on the drawing in.
-   *
-   * A second finger is a pinch, whatever the first was doing: what it held -
-   * a note, the pedal, a box - is let go of as it was, and it becomes one of
-   * the two fingers of the pinch, from where it is now. Without that the
-   * first finger kept its gesture and the second only moved the drawing, so
-   * a pinch begun on a note, or with the selection tool, never zoomed.
-   *
-   * The first finger of a touch is the only one down - as the mouse or a pen
-   * always is - so any other still counted was lifted where the drawing never
-   * heard it, and is forgotten with what it held: kept, it would make every
-   * later finger the second of a pinch, or leave a note held that no other
-   * finger could then take hold of.
-   */
-  private countTheFingerIn(event: PointerEvent): void {
-    for (const [pointerId, at] of this.fingersOnTheDrawing) {
-      this.letGoOfWhatTheFingerHeld(pointerId, event);
-      if (event.isPrimary) {
-        this.rollNavigation.forgetTheFinger(pointerId);
-      } else {
-        this.rollNavigation.countAsAFinger(pointerId, at);
-      }
-    }
-    if (event.isPrimary) {
-      this.fingersOnTheDrawing.clear();
-    }
-    this.fingersOnTheDrawing.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  }
-
-  /** Lets go, as it was, of what a finger held on the drawing: a note, the pedal, a box or a key of the strip. */
-  private letGoOfWhatTheFingerHeld(pointerId: number, event: PointerEvent): void {
-    if (this.keyHeldOnTheStrip?.pointerId === pointerId) {
-      this.letGoOfTheKeyOnTheStrip();
-    } else if (this.sketchEditing.rollDrag?.pointerId === pointerId) {
-      this.sketchEditing.letGoOfTheHeldKey(null);
-    } else if (this.sketchEditing.rollPedalDrag?.pointerId === pointerId) {
-      this.sketchEditing.letGoOfThePedal(event, false);
-    } else if (this.sketchEditing.rollBoxDrawn?.pointerId === pointerId) {
-      this.sketchEditing.chooseWhatTheBoxHolds(event, false);
-    }
   }
 
   /**

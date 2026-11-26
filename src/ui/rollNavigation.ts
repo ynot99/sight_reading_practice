@@ -127,7 +127,7 @@ export class RollNavigation {
   /**
    * A finger already on the drawing, holding something there, counted as one
    * of the fingers that pinch it - where a second has come down: see
-   * `AppView.countTheFingerIn`.
+   * `PointerOnTheDrawing.countTheFingerIn`.
    */
   countAsAFinger(pointerId: number, at: { readonly x: number; readonly y: number }): void {
     this.rollFingers.set(pointerId, at);

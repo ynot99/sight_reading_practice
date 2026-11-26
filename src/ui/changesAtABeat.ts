@@ -1,5 +1,8 @@
+import { tapsWith, tempoOfTaps } from '../application/tapTempo.js';
+import { TimeSignature } from '../domain/model/TimeSignature.js';
+import { Duration } from '../domain/model/Duration.js';
 import { DYNAMIC_LEVELS, type DynamicLevel } from '../domain/model/Exercise.js';
-import { SCALE_NAMES, theSignatureOfTheScale, theTonicPitchClass } from '../domain/harmony/scales.js';
+import { SCALE_NAMES, theSignatureOfTheScale, theTonicPitchClass, SCALES } from '../domain/harmony/scales.js';
 import {
   takeWithTheKeyFrom,
   theBeatOfTheClickAt,
@@ -17,7 +20,7 @@ import {
 } from '../domain/midi/MidiFile.js';
 import { aKeyInTheScale } from '../application/SketchLibrary.js';
 import { asItWas } from './sketchEditing.js';
-import { sayWhetherIdle } from './dom.js';
+import { sayWhetherIdle, fillSelect } from './dom.js';
 import {
   rollBeganAtMs,
   thePlayingWithABarTakenOut,
@@ -25,7 +28,7 @@ import {
   type ChangeCopied,
 } from '../application/session/RunRoll.js';
 import type { AppView } from './AppView.js';
-import { FASTEST_SKETCH_BPM, SLOWEST_SKETCH_BPM } from './rollTiming.js';
+import { DYNAMICS_OFFERED, FASTEST_SKETCH_BPM, SKETCH_METRES, SLOWEST_SKETCH_BPM } from './sketchChoices.js';
 
 /**
  * The dynamic marked on a moment, and whether reached gradually, as a change
@@ -64,6 +67,7 @@ export type TheViewOfTheChanges = Pick<
   | 'drawnScene'
   | 'el'
   | 'headIsAtMs'
+  | 'listen'
   | 'notesCopiedHere'
   | 'putTheHeadAt'
   | 'rollHeads'
@@ -107,6 +111,8 @@ export class ChangesAtABeat {
   } | null = null;
   /** The flag over the ruler chosen to be changed or taken away, by its moment on the run's own clock, or none. */
   markChosenAtMs: number | null = null;
+  /** The moments the pace of a bar was tapped at in the sheet that asks for it, the latest few. */
+  private paceTapped: readonly number[] = [];
 
   constructor(host: TheViewOfTheChanges) {
     this.host = host;
@@ -618,5 +624,115 @@ export class ChangesAtABeat {
       this.host.theChosenMovedWith(stored.events, paced.events, sketch.chosen),
       paced.beats,
     );
+  }
+
+  /** Fills the sheet of a beat's lists and listens to it: what the music changes to, the pace tapped, a bar put in or taken out. */
+  listenToTheSheet(): void {
+    fillSelect(
+      this.host.el.rollMarkMetre,
+      SKETCH_METRES.map((metre) => ({ value: metre, label: metre })),
+      '4/4',
+    );
+    fillSelect(
+      this.host.el.rollMarkKey,
+      Array.from({ length: 12 }, (_, pitchClass) => ({ value: String(pitchClass), label: String(pitchClass) })),
+      '0',
+    );
+    fillSelect(
+      this.host.el.rollMarkScale,
+      SCALE_NAMES.map((scale) => ({ value: scale, label: SCALES[scale].called })),
+      'major',
+    );
+    // The levels a note's buttons strike, and none: a sketch marked nowhere yet.
+    fillSelect(
+      this.host.el.rollMarkDynamic,
+      [{ value: '', label: 'None' }, ...DYNAMICS_OFFERED.map((level) => ({ value: level, label: level }))],
+      '',
+    );
+    fillSelect(
+      this.host.el.rollMarkReached,
+      [
+        { value: '', label: 'at once' },
+        { value: 'gradually', label: 'gradually' },
+      ],
+      '',
+    );
+    // Whether there is anything to come from gradually depends on the dynamic chosen.
+    this.host.listen(this.host.el.rollMarkDynamic, 'change', () => {
+      this.sayWhetherTheDynamicIsReachedGradually();
+    });
+    // Another scale names the tonics again, as that scale on each is spelt.
+    this.host.listen(this.host.el.rollMarkScale, 'change', () => {
+      const scale = SCALE_NAMES.find((each) => each === this.host.el.rollMarkScale.value) ?? 'major';
+      this.host.sayTheKeyIn(this.host.el.rollMarkKey, this.host.el.rollMarkScale, {
+        fifths: theSignatureOfTheScale(Number(this.host.el.rollMarkKey.value), scale),
+        scale,
+      });
+    });
+    this.host.listen(this.host.el.rollMark, 'click', () => {
+      this.askForAChangeAtTheHead();
+    });
+    this.host.listen(this.host.el.rollMarkYes, 'click', () => {
+      this.changeFromTheBeatAsked(
+        this.host.el.rollMarkMetre.value,
+        Number(this.host.el.rollMarkTempo.value),
+        this.theKeyAskedFor(),
+        this.theDynamicAskedFor(),
+        this.host.el.rollMarkReached.value === 'gradually',
+        this.host.el.rollMarkSection.value,
+      );
+    });
+    // A section named and Enter pressed is the sheet's change, as the pace's is.
+    this.host.listen(this.host.el.rollMarkSection, 'keydown', (event) => {
+      if (event.key === 'Enter') {
+        this.host.el.rollMarkYes.click();
+      }
+    });
+    // On the finger going down, which is the moment the beat is meant: a
+    // click arrives on letting go. A click with no pointer behind it is the
+    // keyboard's, and counts.
+    const tapThePace = (): void => {
+      this.paceTapped = tapsWith(this.paceTapped, this.host.runtime.clock.now());
+      const tapped = tempoOfTaps(this.paceTapped);
+      if (tapped === null) {
+        return;
+      }
+      // Tapped in the beat the bar is felt in - a dotted crotchet in 6/8 - and written in crotchets.
+      const felt = TimeSignature.parse(this.host.el.rollMarkMetre.value).ticksPerPulse / Duration.QUARTER.ticks;
+      const field = this.host.el.rollMarkTempo;
+      field.value = String(Math.min(Number(field.max), Math.max(Number(field.min), Math.round(tapped * felt))));
+    };
+    this.host.listen(this.host.el.rollMarkTap, 'pointerdown', tapThePace);
+    this.host.listen(this.host.el.rollMarkTap, 'click', (event) => {
+      if (event.detail === 0) {
+        tapThePace();
+      }
+    });
+    this.host.listen(this.host.el.rollMarkTempo, 'keydown', (event) => {
+      if (event.key === 'Enter') {
+        this.changeFromTheBeatAsked(
+          this.host.el.rollMarkMetre.value,
+          Number(this.host.el.rollMarkTempo.value),
+          this.theKeyAskedFor(),
+          this.theDynamicAskedFor(),
+          this.host.el.rollMarkReached.value === 'gradually',
+          this.host.el.rollMarkSection.value,
+        );
+      }
+    });
+    // Escape and a tap outside press it too.
+    this.host.listen(this.host.el.rollMarkNo, 'click', () => {
+      this.host.el.sheetRollMark.hidden = true;
+      this.beatAskedAbout = null;
+    });
+    this.host.listen(this.host.el.rollMarkRemove, 'click', () => {
+      this.takeTheChangeAway();
+    });
+    this.host.listen(this.host.el.rollMarkDeleteBar, 'click', () => {
+      this.deleteTheBarOfTheBeatAsked();
+    });
+    this.host.listen(this.host.el.rollMarkInsert, 'click', () => {
+      this.insertABarBeforeTheBeatAsked();
+    });
   }
 }

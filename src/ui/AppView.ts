@@ -77,7 +77,6 @@ import type { PerformanceReport } from '../domain/scoring/PerformanceReport.js';
 import { COMMON_KEYS, KeySignature } from '../domain/model/KeySignature.js';
 import { TimeSignature } from '../domain/model/TimeSignature.js';
 import { Duration } from '../domain/model/Duration.js';
-import { tapsWith, tempoOfTaps } from '../application/tapTempo.js';
 import { alterationSign, midiToLabel } from '../domain/model/Pitch.js';
 import {
   barsAreHeardIn,
@@ -210,21 +209,14 @@ import {
 } from './sketchEditing.js';
 import { RollNavigation } from './rollNavigation.js';
 import { SketchRecording } from './sketchRecording.js';
-import { ChordsBeside, theChordAskedForOnTheCircle, theNameOfTheKeys, theUsualLoudness, type ChordWritten } from './chordsBeside.js';
+import { ChordsBeside, theNameOfTheKeys, theUsualLoudness, type ChordWritten } from './chordsBeside.js';
 import { ChangesAtABeat } from './changesAtABeat.js';
 import { DriveSyncing } from './driveSyncing.js';
 import { ScoreShelf } from './scoreShelf.js';
 import { describeWhen, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
-import {
-  FASTEST_SKETCH_BPM,
-  MILLISECONDS_A_MINUTE,
-  ROLL_CLICK_LEAD_MS,
-  RUN_ROLL_ID,
-  SLICE_EDGE_MS,
-  SLOWEST_SKETCH_BPM,
-  TAKE_TICK_MS,
-} from './rollTiming.js';
+import { MILLISECONDS_A_MINUTE, ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
+import { DYNAMICS_OFFERED, FASTEST_SKETCH_BPM, SKETCH_METRES, SLOWEST_SKETCH_BPM } from './sketchChoices.js';
 
 import { drawTheProfile } from './profileChart.js';
 import { expectedFor, notesStruckAt, soundsFor, theStavesHoldingTheKeysAt } from '../domain/timeline/Timeline.js';
@@ -305,8 +297,6 @@ import {
   type RollHeads,
 } from './rollView.js';
 import { whatWasChanged, whereToSeeTheChange, type SketchDrawn } from './theChangeInView.js';
-import { GOALS_OF_THE_NEXT_CHORD } from '../domain/harmony/nextChord.js';
-import { theMomentOnTheCurves } from './chordChart.js';
 import { drawTheCircle, drawTheKeysUnderTheCircle } from './circleView.js';
 
 import { theKeysOfTheChord } from '../domain/harmony/circleOfFifths.js';
@@ -532,13 +522,6 @@ function theMiddleOf(loudness: readonly number[]): number {
 }
 
 /** A loudness MIDI can strike a note at: 1 to 127, since nought is no note. */
-/**
- * The marks a sketch's notes can be set to, quietest first: the six the
- * ladder's highest grades write, which are what a piano piece is mostly
- * marked in. Struck as the importer plays a score marked so.
- */
-const DYNAMICS_OFFERED: readonly DynamicLevel[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
-
 /** How hard a mark is struck, from 1 to 127: as a score's notes marked so are played. */
 function theLoudnessOfTheDynamic(level: DynamicLevel): number {
   return clampTheLoudness(Math.round(DYNAMIC_VELOCITY[level] * 127));
@@ -1329,9 +1312,6 @@ const INTERVAL_WAY_NAMES: Readonly<Record<IntervalWay, string>> = {
   together: 'Together',
 };
 
-/** The metres a sketch may be written in: the simple and compound ones a pianist meets. */
-const SKETCH_METRES = ['2/4', '3/4', '4/4', '5/4', '6/4', '2/2', '3/2', '3/8', '5/8', '6/8', '7/8', '9/8', '12/8'] as const;
-
 function takeName(savedAtMs: number): string {
   const at = new Date(savedAtMs);
   const pad = (value: number): string => String(value).padStart(2, '0');
@@ -1876,8 +1856,6 @@ export class AppView {
   private keyHeldOnTheStrip: { readonly pointerId: number; readonly midi: number; readonly velocity: number } | null = null;
   /** The rows of the keys sounding now: see `lightTheSoundingRows`. */
   private soundingRows: readonly number[] = [];
-  /** The moments the pace of a bar was tapped at in the sheet that asks for it, the latest few. */
-  private paceTapped: readonly number[] = [];
 
   /** What the rows sounding last were, so a frame that changes nothing draws nothing. */
   private soundingRowsSaid = '';
@@ -1906,9 +1884,6 @@ export class AppView {
   rollAtMs = 0;
   /** The sketch and the key the head was last found in, so it is followed into another only when it gets there. */
   private keyAtTheHeadFollowed = '';
-
-  /** What last went down on the drawer's chords, so a menu asked by a finger deletes nothing. */
-  private pointerOnTheChords = '';
 
   /**
    * What the last press on the drawing went down on, which is what its
@@ -9636,295 +9611,8 @@ export class AppView {
     this.listen(this.el.rollUndo, 'click', () => {
       this.sketchEditing.putBackTheLastChange();
     });
-    fillSelect(
-      this.el.rollMarkMetre,
-      SKETCH_METRES.map((metre) => ({ value: metre, label: metre })),
-      '4/4',
-    );
-    fillSelect(
-      this.el.rollMarkKey,
-      Array.from({ length: 12 }, (_, pitchClass) => ({ value: String(pitchClass), label: String(pitchClass) })),
-      '0',
-    );
-    fillSelect(
-      this.el.rollMarkScale,
-      SCALE_NAMES.map((scale) => ({ value: scale, label: SCALES[scale].called })),
-      'major',
-    );
-    // The levels a note's buttons strike, and none: a sketch marked nowhere yet.
-    fillSelect(
-      this.el.rollMarkDynamic,
-      [{ value: '', label: 'None' }, ...DYNAMICS_OFFERED.map((level) => ({ value: level, label: level }))],
-      '',
-    );
-    fillSelect(
-      this.el.rollMarkReached,
-      [
-        { value: '', label: 'at once' },
-        { value: 'gradually', label: 'gradually' },
-      ],
-      '',
-    );
-    // Whether there is anything to come from gradually depends on the dynamic chosen.
-    this.listen(this.el.rollMarkDynamic, 'change', () => {
-      this.changesAtABeat.sayWhetherTheDynamicIsReachedGradually();
-    });
-    // Another scale names the tonics again, as that scale on each is spelt.
-    this.listen(this.el.rollMarkScale, 'change', () => {
-      const scale = SCALE_NAMES.find((each) => each === this.el.rollMarkScale.value) ?? 'major';
-      this.sayTheKeyIn(this.el.rollMarkKey, this.el.rollMarkScale, {
-        fifths: theSignatureOfTheScale(Number(this.el.rollMarkKey.value), scale),
-        scale,
-      });
-    });
-    this.listen(this.el.rollMark, 'click', () => {
-      this.changesAtABeat.askForAChangeAtTheHead();
-    });
-    this.listen(this.el.rollMarkYes, 'click', () => {
-      this.changesAtABeat.changeFromTheBeatAsked(
-        this.el.rollMarkMetre.value,
-        Number(this.el.rollMarkTempo.value),
-        this.changesAtABeat.theKeyAskedFor(),
-        this.changesAtABeat.theDynamicAskedFor(),
-        this.el.rollMarkReached.value === 'gradually',
-        this.el.rollMarkSection.value,
-      );
-    });
-    // A section named and Enter pressed is the sheet's change, as the pace's is.
-    this.listen(this.el.rollMarkSection, 'keydown', (event) => {
-      if (event.key === 'Enter') {
-        this.el.rollMarkYes.click();
-      }
-    });
-    // On the finger going down, which is the moment the beat is meant: a
-    // click arrives on letting go. A click with no pointer behind it is the
-    // keyboard's, and counts.
-    const tapThePace = (): void => {
-      this.paceTapped = tapsWith(this.paceTapped, this.runtime.clock.now());
-      const tapped = tempoOfTaps(this.paceTapped);
-      if (tapped === null) {
-        return;
-      }
-      // Tapped in the beat the bar is felt in - a dotted crotchet in 6/8 - and written in crotchets.
-      const felt = TimeSignature.parse(this.el.rollMarkMetre.value).ticksPerPulse / Duration.QUARTER.ticks;
-      const field = this.el.rollMarkTempo;
-      field.value = String(Math.min(Number(field.max), Math.max(Number(field.min), Math.round(tapped * felt))));
-    };
-    this.listen(this.el.rollMarkTap, 'pointerdown', tapThePace);
-    this.listen(this.el.rollMarkTap, 'click', (event) => {
-      if (event.detail === 0) {
-        tapThePace();
-      }
-    });
-    this.listen(this.el.rollMarkTempo, 'keydown', (event) => {
-      if (event.key === 'Enter') {
-        this.changesAtABeat.changeFromTheBeatAsked(
-          this.el.rollMarkMetre.value,
-          Number(this.el.rollMarkTempo.value),
-          this.changesAtABeat.theKeyAskedFor(),
-          this.changesAtABeat.theDynamicAskedFor(),
-          this.el.rollMarkReached.value === 'gradually',
-          this.el.rollMarkSection.value,
-        );
-      }
-    });
-    // Escape and a tap outside press it too.
-    this.listen(this.el.rollMarkNo, 'click', () => {
-      this.el.sheetRollMark.hidden = true;
-      this.changesAtABeat.beatAskedAbout = null;
-    });
-    this.listen(this.el.rollMarkRemove, 'click', () => {
-      this.changesAtABeat.takeTheChangeAway();
-    });
-    this.listen(this.el.rollMarkDeleteBar, 'click', () => {
-      this.changesAtABeat.deleteTheBarOfTheBeatAsked();
-    });
-    this.listen(this.el.rollMarkInsert, 'click', () => {
-      this.changesAtABeat.insertABarBeforeTheBeatAsked();
-    });
-    this.listen(this.el.rollChordsOpen, 'click', () => {
-      // The chords are of the notes, and wait for them while the drums are written.
-      if (this.theDrumsAreWritten()) {
-        return;
-      }
-      this.chordsBeside.chordsOfTheKeyOpen = !this.chordsBeside.chordsOfTheKeyOpen;
-      this.chordsBeside.chordsBeingForgotten = false;
-      this.chordsBeside.showTheChordsOfTheKey();
-      // The lane under the notes naming the chords they make comes and goes with them.
-      this.drawTheRollInto();
-    });
-    // A goal for the next chord asked, or asked again to let it go.
-    for (const button of this.el.rollGoals) {
-      this.listen(button, 'click', () => {
-        const goal = GOALS_OF_THE_NEXT_CHORD.find((each) => each === button.dataset['goal']) ?? null;
-        this.chordsBeside.goalOfTheNextChord = goal === this.chordsBeside.goalOfTheNextChord ? null : goal;
-        this.chordsBeside.showTheCircle();
-      });
-    }
-    this.listen(this.el.rollChartOpen, 'click', () => {
-      this.chordsBeside.chartOpen = !this.chordsBeside.chartOpen;
-      this.chordsBeside.showTheChart();
-      // Back on the notes where the chart left the cursor.
-      if (!this.chordsBeside.chartOpen) {
-        this.bringTheHeadIntoView();
-      }
-    });
-    // A chord of the chart is chosen as one tapped in the lane is - its
-    // notes, to write another over, the cursor where it begins and the
-    // chord heard - and the circle and the keys show it. A press on the
-    // curves over it puts the cursor where it was pressed.
-    this.listen(this.el.rollChart, 'click', (event) => {
-      const target = event.target as Element | null;
-      const pressed = target?.closest<HTMLElement>('.roll-chart__chord');
-      const curves = target?.closest('.roll-chart__curves svg');
-      const mouse = event as MouseEvent;
-      const chord =
-        pressed === null || pressed === undefined
-          ? undefined
-          : this.drawnScene?.chords.find((each) => each.fromMs === Number(pressed.dataset['from']));
-      const at = curves === null || curves === undefined ? null : theMomentOnTheCurves(curves, mouse.clientX);
-      if (chord !== undefined) {
-        this.chordsBeside.pressTheChordOfTheLane(chord, mouse.ctrlKey || mouse.metaKey || mouse.shiftKey);
-      } else if (at !== null) {
-        this.putTheHeadAt(at);
-      }
-    });
-    this.listen(this.el.rollChordsList, 'click', (event) => {
-      const chord = (event.target as Element | null)?.closest<HTMLElement>('[data-chord]');
-      if (chord === null || chord === undefined) {
-        return;
-      }
-      if (this.chordsBeside.chordsBeingForgotten) {
-        this.chordsBeside.forgetTheChordInTheDrawer(Number(chord.dataset['chord']));
-      } else if (event.detail === 0) {
-        // A key's click - Enter or Space on a chord - counts no presses. A
-        // pointer's writes the chord it is let go of on, and was answered
-        // there: see `letGoOfTheChord`.
-        this.chordsBeside.soundTheChordWritten(this.chordsBeside.writeTheChordAtTheHead({ inTheDrawer: Number(chord.dataset['chord']) }));
-      }
-    });
-    // A chord of the circle written as one of the drawer is, and heard: any
-    // chord there is, the key's own or not, which is what a circle is read for.
-    // A pointer's is struck as it goes down and written where it is let go
-    // of, as the drawer's are; a key's click counts no presses.
-    const writeFromTheCircle = (target: EventTarget | null): void => {
-      const asked = theChordAskedForOnTheCircle(target);
-      if (asked !== null) {
-        this.chordsBeside.soundTheChordWritten(this.chordsBeside.writeTheChordAtTheHead(asked));
-      }
-    };
-    this.listen(this.el.rollCircle, 'click', (event) => {
-      if ((event as MouseEvent).detail === 0) {
-        writeFromTheCircle(event.target);
-      }
-    });
-    this.listen(this.el.rollCircle, 'pointerdown', (event) => {
-      this.chordsBeside.holdTheChord(event);
-    });
-    this.listen(this.el.focusChordNames, 'click', () => {
-      this.runtime.controller.updateSettings({ circleNamesTheChord: !this.runtime.controller.settings.circleNamesTheChord });
-      this.lightTheFreePlay();
-    });
-    this.listen(this.el.rollCircleNames, 'click', () => {
-      this.runtime.controller.updateSettings({ circleNamesTheChord: !this.runtime.controller.settings.circleNamesTheChord });
-      this.chordsBeside.showTheCircle();
-    });
-    // A key under the circle pressed, while a chord of the lane is chosen, drafts another.
-    this.listen(this.el.rollCircleKeys, 'click', (event) => {
-      const key = (event.target as Element | null)?.closest<HTMLElement>('[data-midi]');
-      if (key !== null && key !== undefined) {
-        this.draftTheKey(Number(key.dataset['midi']));
-      }
-    });
-    // And by a key's own keys, as a button is: the space bar here is the key's, not the music's.
-    this.listen(this.el.rollCircleKeys, 'keydown', (event) => {
-      const said = (event as KeyboardEvent).key;
-      const key = (event.target as Element | null)?.closest<HTMLElement>('[data-midi]');
-      if ((said === 'Enter' || said === ' ') && key !== null && key !== undefined) {
-        event.preventDefault();
-        event.stopPropagation();
-        this.draftTheKey(Number(key.dataset['midi']));
-      }
-    });
-    this.listen(this.el.rollCircleDraftYes, 'click', () => {
-      this.chordsBeside.writeTheDraft();
-    });
-    this.listen(this.el.rollCircleDraftNo, 'click', () => {
-      this.chordsBeside.chordDraft = null;
-      this.chordsBeside.soundTheChordTapped([], 0);
-      this.chordsBeside.showTheCircle();
-    });
-    this.listen(this.el.rollCircleKeysShown, 'click', () => {
-      this.runtime.controller.updateSettings({ circleShowsTheKeys: !this.runtime.controller.settings.circleShowsTheKeys });
-      this.chordsBeside.showTheCircle();
-    });
-    // Over a slice or the middle, its notes are shown where it would write them, as a chord of the drawer's are.
-    this.listen(this.el.rollCircle, 'pointerover', (event) => {
-      this.chordsBeside.pointAtTheChord(theChordAskedForOnTheCircle(event.target));
-    });
-    // Off it, onto another slice or anything else - out of the window, even.
-    this.listen(this.el.rollCircle, 'pointerout', (event) => {
-      this.chordsBeside.pointAtTheChord(theChordAskedForOnTheCircle((event as PointerEvent).relatedTarget));
-    });
-    // Enter or the space bar on a slice or the middle writes its chord, the key the slice's and not the
-    // drawing's to play; on anything else in the circle - its buttons - it is that thing's own.
-    this.listen(this.el.rollCircle, 'keydown', (event) => {
-      const key = (event as KeyboardEvent).key;
-      if ((key === 'Enter' || key === ' ') && theChordAskedForOnTheCircle(event.target) !== null) {
-        event.preventDefault();
-        event.stopPropagation();
-        writeFromTheCircle(event.target);
-      }
-    });
-    this.listen(this.el.rollChordsList, 'pointerdown', (event) => {
-      this.pointerOnTheChords = event.pointerType;
-      this.chordsBeside.holdTheChord(event);
-    });
-    // Asked of the document, as the keys on the screen are: a finger's
-    // events keep going to the chord it went down on, wherever it has slid.
-    this.listen(this.doc, 'pointermove', (event) => {
-      if (event instanceof PointerEvent && this.chordsBeside.chordHeld?.pointerId === event.pointerId) {
-        this.chordsBeside.slideOverTheChords(event);
-      }
-    });
-    for (const type of ['pointerup', 'pointercancel'] as const) {
-      this.listen(this.doc, type, (event) => {
-        const held = this.chordsBeside.chordHeld;
-        if (event instanceof PointerEvent && held?.pointerId === event.pointerId) {
-          this.chordsBeside.letGoOfTheChord(type === 'pointerup' && held.moving !== 'scrolls' ? this.chordsBeside.theChordUnder(event) : null);
-        }
-      });
-    }
-    // Over a chord - a mouse resting on it, or a finger on it until it is
-    // lifted - its notes are shown where it would write them. Let go of, a
-    // finger leaves it, and the click writes them there.
-    this.listen(this.el.rollChordsList, 'pointerover', (event) => {
-      const chord = (event.target as Element | null)?.closest<HTMLElement>('[data-chord]');
-      this.chordsBeside.pointAtTheChord(chord === null || chord === undefined ? null : { inTheDrawer: Number(chord.dataset['chord']) });
-    });
-    this.listen(this.el.rollChordsList, 'pointerout', (event) => {
-      const into = (event as PointerEvent).relatedTarget;
-      const chord = into instanceof Element ? into.closest<HTMLElement>('[data-chord]') : null;
-      this.chordsBeside.pointAtTheChord(chord === null || !this.el.rollChordsList.contains(chord) ? null : { inTheDrawer: Number(chord.dataset['chord']) });
-    });
-    // The right button deletes a chord kept, as it deletes a note on the
-    // drawing; a finger held there asks for nothing.
-    this.listen(this.el.rollChordsList, 'contextmenu', (event) => {
-      const chord = (event.target as Element | null)?.closest<HTMLElement>('[data-chord]');
-      if (chord === null || chord === undefined || this.pointerOnTheChords !== 'mouse') {
-        return;
-      }
-      event.preventDefault();
-      this.chordsBeside.forgetTheChordInTheDrawer(Number(chord.dataset['chord']));
-    });
-    this.listen(this.el.rollChordsForget, 'click', () => {
-      // With none kept it ends as it is drawn: see `showTheChordsOfTheKey`.
-      this.chordsBeside.chordsBeingForgotten = !this.chordsBeside.chordsBeingForgotten;
-      this.chordsBeside.showTheChordsOfTheKey();
-    });
-    this.listen(this.el.rollChordsKeep, 'click', () => {
-      this.chordsBeside.keepOrLetGoOfTheChosenChord();
-    });
+    this.changesAtABeat.listenToTheSheet();
+    this.chordsBeside.listenToTheChords();
     this.listen(this.el.rollCopyChosen, 'click', () => {
       this.sketchEditing.copyTheChosenKeys(false);
     });
@@ -12284,7 +11972,7 @@ export class AppView {
   }
 
   /** Lights the keys down in free play, and the pedal, as heard: nobody judged them. */
-  private lightTheFreePlay(): void {
+  lightTheFreePlay(): void {
     const controller = this.runtime.controller;
     // And the chord they make, while they make one, where it is asked for.
     // Only here: during a run the name would be the score read out for the
@@ -13211,7 +12899,7 @@ export class AppView {
    * it. Measured first: the sheet has only just been shown, and the view it
    * had before was of nothing.
    */
-  private bringTheHeadIntoView(): void {
+  bringTheHeadIntoView(): void {
     this.measureTheRoll();
     const scrolled = this.rollScroller;
     const headPx = (this.headIsAtMs() / 1000) * Number(this.el.rollZoom.value);
@@ -13885,7 +13573,7 @@ export class AppView {
    * draft - begun as the chosen chord's own notes - takes the key in, or
    * gives it back where it has it, and is heard as it now is.
    */
-  private draftTheKey(midi: number): void {
+  draftTheKey(midi: number): void {
     const over = this.chordsBeside.theChordChosenInTheLane();
     const sketch = this.theOtherRollShowing?.sketch;
     const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);

@@ -12,14 +12,11 @@ import { DYNAMIC_LEVELS, DYNAMIC_VELOCITY, type DynamicLevel } from '../domain/m
 import { eachKeyOnce, sameKeys, theChordsOfTheScale } from '../domain/harmony/chordsOfTheKey.js';
 import type { KeyFrom } from '../domain/harmony/chordsAlong.js';
 import {
-  SCALES,
-  SCALE_NAMES,
   theSignatureOfTheScale,
   theTonicOfTheScale,
   theNameOfTheKey,
   thePitchClassesOfTheScale,
   theTonicPitchClass,
-  theScaleUpAnOctave,
   type ScaleName,
 } from '../domain/harmony/scales.js';
 import { barsOfThePicture, tiersOfThePicture } from '../domain/scoring/ReadingPicture.js';
@@ -58,7 +55,6 @@ import {
 import type { PerformanceReport } from '../domain/scoring/PerformanceReport.js';
 import { COMMON_KEYS, KeySignature } from '../domain/model/KeySignature.js';
 import { TimeSignature } from '../domain/model/TimeSignature.js';
-import { Duration } from '../domain/model/Duration.js';
 import { alterationSign, midiToLabel } from '../domain/model/Pitch.js';
 import {
   barsAreHeardIn,
@@ -66,11 +62,9 @@ import {
   theChangesOfTheClick,
   theKeyChangesOf,
   theKeyOfTheMusicAt,
-  theClickInAnotherMetre,
   theClickOfTheTake,
   theDynamicsOf,
   theSectionsOf,
-  thePlayingAtAnotherPace,
   withoutTheMuted,
   writeMidiFile,
   type HeardBeat,
@@ -185,7 +179,6 @@ import {
   theGripOfAStretch,
   ROOM_IN_A_SKETCH,
   type SketchAsItWas,
-  asItWas,
   theLoudnessWrittenAt,
   theBeatAt,
   TAP_SLOP_PX,
@@ -198,10 +191,10 @@ import { DriveSyncing } from './driveSyncing.js';
 import { ScoreShelf } from './scoreShelf.js';
 import { Solfege } from './solfege.js';
 import { ChosenNotes } from './chosenNotes.js';
+import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { describeWhen, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
-import { MILLISECONDS_A_MINUTE, ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
-import { FASTEST_SKETCH_BPM, SLOWEST_SKETCH_BPM } from './sketchChoices.js';
+import { ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
 
 import { drawTheProfile } from './profileChart.js';
 import { expectedFor, notesStruckAt, soundsFor, theStavesHoldingTheKeysAt } from '../domain/timeline/Timeline.js';
@@ -517,15 +510,6 @@ const A_LOUDNESS_HEARD_KEY = 60;
 
 /** How long that note sounds: let go of before the next may come, so each is heard on its own. */
 const A_LOUDNESS_NOTE_MS = 300;
-
-/** How long each note of a scale asked to be heard sounds before the next: brisk, as a scale is run up. */
-export const A_SCALE_NOTE_MS = 220;
-
-/** How many beats of the click a pace is heard by before it is chosen: enough to feel it, and over before a hand is back on the keys. */
-export const BEATS_A_PACE_IS_HEARD_BY = 4;
-
-/** How long the tonic at the top of a scale heard is held: long enough to be heard as where it arrived. */
-export const A_SCALE_ARRIVES_MS = 700;
 
 /** The grid of bar lines alone, which a slice's ends go to. */
 const BAR_LINES_ONLY: GridChoice = { beats: false, parts: 1 };
@@ -1647,8 +1631,6 @@ export class AppView {
    * none until one is laid on it. Kept while the page is, and no longer.
    */
   private rollSlice: { readonly of: string; readonly fromMs: number; readonly toMs: number } | null = null;
-  /** The scale asked to be heard while it runs: the timers of its notes to come, and the key down now. */
-  private scaleHeard: { readonly timers: ReturnType<typeof setTimeout>[]; sounding: number | null } | null = null;
   /** The notes' loudness heard as its slider is moved: see `soundTheLoudness`. */
   private readonly notesLoudnessHeard = new LoudnessHeard((atMs) => {
     this.runtime.pitchPlayer.play(A_LOUDNESS_HEARD_KEY, DYNAMIC_VELOCITY.mf, atMs);
@@ -2418,6 +2400,7 @@ export class AppView {
   readonly scoreShelf = new ScoreShelf(this);
   private readonly solfege = new Solfege(this);
   readonly chosenNotes = new ChosenNotes(this);
+  readonly keyMetreAndPace = new KeyMetreAndPace(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
   private readonly drumLoops = new DrumLoopEditing(this);
   private readonly sketchVersionsSheet = new SketchVersionsSheet(this);
@@ -3044,7 +3027,7 @@ export class AppView {
 
   dispose(): void {
     this.solfege.dispose();
-    this.letGoOfTheScale();
+    this.keyMetreAndPace.letGoOfTheScale();
     this.liveStripMade?.clear();
     this.forgetTheBeats();
     this.cancelPreview();
@@ -9147,52 +9130,7 @@ export class AppView {
       }
     });
     this.chosenNotes.listenToTheLoudness();
-    // The tonics are named as the scale chosen spells them, once a sketch is shown: see `sayTheKeyOfTheSketch`.
-    fillSelect(
-      this.el.rollKey,
-      Array.from({ length: 12 }, (_, pitchClass) => ({ value: String(pitchClass), label: String(pitchClass) })),
-      '0',
-    );
-    fillSelect(
-      this.el.rollScale,
-      SCALE_NAMES.map((scale) => ({ value: scale, label: SCALES[scale].called })),
-      'major',
-    );
-    for (const select of [this.el.rollKey, this.el.rollScale]) {
-      this.listen(select, 'change', () => {
-        this.writeTheSketchInTheKeyChosen();
-      });
-    }
-    // Beside each pair of lists a key is chosen with: the sketch's own, and a
-    // change of key over a bar.
-    for (const [button, tonic, scale] of [
-      [this.el.rollHearScale, this.el.rollKey, this.el.rollScale],
-      [this.el.rollMarkHearScale, this.el.rollMarkKey, this.el.rollMarkScale],
-    ] as const) {
-      this.listen(button, 'click', () => {
-        this.soundTheScale(Number(tonic.value), SCALE_NAMES.find((each) => each === scale.value) ?? 'major');
-      });
-    }
-    this.listen(this.el.rollMetre, 'change', () => {
-      this.countTheSketchIn(this.el.rollMetre.value);
-    });
-    // Beside each box a pace is written in, with the metre it is felt in.
-    for (const [button, tempo, metre] of [
-      [this.el.rollHearPace, this.el.rollTempo, this.el.rollMetre],
-      [this.el.rollMarkHearPace, this.el.rollMarkTempo, this.el.rollMarkMetre],
-    ] as const) {
-      this.listen(button, 'click', () => {
-        this.hearThePace(tempo, metre.value);
-      });
-    }
-    this.listen(this.el.rollTempo, 'change', () => {
-      const asked = Math.round(Number(this.el.rollTempo.value));
-      if (Number.isFinite(asked) && asked > 0) {
-        this.paceTheSketchAt(Math.min(FASTEST_SKETCH_BPM, Math.max(SLOWEST_SKETCH_BPM, asked)));
-      } else {
-        this.sayWhatCanBeChanged();
-      }
-    });
+    this.keyMetreAndPace.listenToTheLists();
     this.chosenNotes.listenToTheHandsAndTheGrid();
     this.listen(this.el.rollAuthor, 'change', () => {
       const sketch = this.theOtherRollShowing?.sketch;
@@ -12658,37 +12596,6 @@ export class AppView {
     return keys.filter((key) => key.fromMs <= atMs).at(-1) ?? keys[0] ?? null;
   }
 
-  /**
-   * Writes the sketch shown in the key the two lists say: the tonic chosen,
-   * in the scale chosen, with the signature that scale on that tonic is
-   * written with. Its notes stay where they are, spelt in that key.
-   */
-  private writeTheSketchInTheKeyChosen(): void {
-    const sketch = this.theOtherRollShowing?.sketch;
-    const scale = SCALE_NAMES.find((each) => each === this.el.rollScale.value);
-    if (sketch === undefined || scale === undefined) {
-      return;
-    }
-    const tonic = Number(this.el.rollKey.value);
-    this.runtime.sketches.changeTheKey(sketch.id, aKeyInTheScale(theSignatureOfTheScale(tonic, scale), scale));
-    // The key spells the black keys of the chord's name, is what the drawer's
-    // chords are of, and lights the rows of its notes.
-    this.chosenNotes.sayHowLoudTheChosenAre();
-    this.chordsBeside.nameTheChosenChord();
-    this.chordsBeside.showTheChordsOfTheKey();
-    this.drawTheRollInto();
-  }
-
-  /**
-   * The two lists of the key, as the sketch is written: its scale, and its
-   * tonic among the twelve, each named as that scale on it is spelt - the
-   * sketch's own as the sketch spells it, which a score it was begun from
-   * may have spelt otherwise.
-   */
-  sayTheKeyOfTheSketch(key: SketchKey): void {
-    this.sayTheKeyIn(this.el.rollKey, this.el.rollScale, { fifths: key.fifths, scale: theScaleOfTheKey(key) });
-  }
-
   /** A key in a tonic's list and a scale's, the tonics named as the scale on each is spelt, the key's own as it is. */
   sayTheKeyIn(tonics: HTMLSelectElement, scales: HTMLSelectElement, key: KeyOfTheMusic): void {
     const tonic = theTonicPitchClass(key.fifths, key.scale);
@@ -12776,42 +12683,6 @@ export class AppView {
       const moved = now[at];
       return moved === undefined ? [] : [{ midi: key.midi, downAtMs: moved.atMs }];
     });
-  }
-
-  /**
-   * Counts the sketch on the drawing in another metre: its bars laid afresh,
-   * its notes where they were. Kept with the sketch, as its key is.
-   */
-  private countTheSketchIn(metre: string): void {
-    const showing = this.theOtherRollShowing;
-    const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    const [beatsInBar, beatType] = metre.split('/').map(Number);
-    if (showing === null || stored === null || beatsInBar === undefined || beatType === undefined) {
-      return;
-    }
-    this.changeTheSketchShowing(
-      stored.events,
-      [...(sketch?.before ?? []), asItWas(stored, sketch?.chosen ?? [])],
-      sketch?.chosen,
-      theClickInAnotherMetre(stored.events, stored.beats, beatsInBar, beatType),
-    );
-  }
-
-  /**
-   * Plays the sketch on the drawing at another pace: its notes keep their
-   * places in the bars and go faster or slower. One change, put back as one.
-   */
-  private paceTheSketchAt(crotchetsPerMinute: number): void {
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    if (sketch === undefined || stored === null) {
-      return;
-    }
-    const paced = thePlayingAtAnotherPace(stored.events, stored.beats, crotchetsPerMinute);
-    // The chosen notes are named by when they begin, which has moved with them.
-    const chosen = this.theChosenMovedWith(stored.events, paced.events, sketch.chosen);
-    this.changeTheSketchShowing(paced.events, [...sketch.before, asItWas(stored, sketch.chosen)], chosen, paced.beats);
   }
 
   /**
@@ -13107,66 +12978,6 @@ export class AppView {
    * and an instrument can take back only everything it holds, a playback's
    * notes with them.
    */
-  /**
-   * Clicks the pace written in a box a few beats, the first the bar's, to be
-   * heard before it is chosen: in the beat its metre is felt in, as a pace
-   * is tapped - a dotted crotchet in six-eight - and no faster or slower
-   * than the box goes. Nothing for a box with no pace in it.
-   */
-  private hearThePace(field: HTMLInputElement, metre: string): void {
-    // A number box holds a number or nothing, and nothing is nought.
-    const asked = Number(field.value);
-    if (asked <= 0) {
-      return;
-    }
-    const pace = Math.min(Number(field.max), Math.max(Number(field.min), asked));
-    const beatMs = (MILLISECONDS_A_MINUTE / pace) * (TimeSignature.parse(metre).ticksPerPulse / Duration.QUARTER.ticks);
-    const now = this.runtime.clock.now();
-    for (let beat = 0; beat < BEATS_A_PACE_IS_HEARD_BY; beat += 1) {
-      this.runtime.metronomeClick.click(now + beat * beatMs, beat === 0 ? 'downbeat' : 'beat');
-    }
-  }
-
-  private soundTheScale(tonicPitchClass: number, scale: ScaleName): void {
-    this.letGoOfTheScale();
-    const keys = theScaleUpAnOctave(tonicPitchClass, scale);
-    const heard: { readonly timers: ReturnType<typeof setTimeout>[]; sounding: number | null } = { timers: [], sounding: null };
-    this.scaleHeard = heard;
-    const velocity = DYNAMIC_VELOCITY.mf;
-    keys.forEach((midi, at) => {
-      const lastsMs = at === keys.length - 1 ? A_SCALE_ARRIVES_MS : A_SCALE_NOTE_MS;
-      heard.timers.push(
-        setTimeout(() => {
-          const now = this.runtime.clock.now();
-          this.runtime.pitchPlayer.play(midi, velocity, now);
-          this.runtime.pitchPlayer.stop(midi, now + lastsMs);
-          heard.sounding = midi;
-        }, at * A_SCALE_NOTE_MS),
-      );
-    });
-    heard.timers.push(
-      setTimeout(() => {
-        if (this.scaleHeard === heard) {
-          this.scaleHeard = null;
-        }
-      }, (keys.length - 1) * A_SCALE_NOTE_MS + A_SCALE_ARRIVES_MS),
-    );
-  }
-
-  /** Stops the scale running, if one is: its notes to come, and the one sounding. */
-  private letGoOfTheScale(): void {
-    const heard = this.scaleHeard;
-    if (heard === null) {
-      return;
-    }
-    for (const timer of heard.timers) {
-      clearTimeout(timer);
-    }
-    if (heard.sounding !== null) {
-      this.runtime.pitchPlayer.stop(heard.sounding);
-    }
-    this.scaleHeard = null;
-  }
 
   /** Whether an event is on the lane of chords under the notes. */
   isOnTheChords(event: Event): boolean {

@@ -45,9 +45,9 @@ export type TheViewOfTheChosenNotes = Pick<
   | 'changeTheSketchShowing'
   | 'doc'
   | 'el'
+  | 'keyMetreAndPace'
   | 'listen'
   | 'runtime'
-  | 'sayTheKeyOfTheSketch'
   | 'theDrumsAreWritten'
   | 'theOtherRollShowing'
   | 'theRollsGrid'
@@ -88,7 +88,7 @@ export class ChosenNotes {
     this.host.el.rollAuthor.value = (sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id))?.author ?? '';
     const key = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id)?.key;
     if (key !== undefined && key !== null) {
-      this.host.sayTheKeyOfTheSketch(key);
+      this.host.keyMetreAndPace.sayTheKeyOfTheSketch(key);
     }
     const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
     const first = stored === null ? undefined : theClickOfTheTake(stored.events, stored.beats)?.[0];

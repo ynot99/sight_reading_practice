@@ -147,10 +147,8 @@ import { SettingsRepository } from '../../src/application/SettingsRepository.js'
 import type { IVolumeControl } from '../../src/application/ports/IVolumeControl.js';
 import type { SampleLoading } from '../../src/application/ports/IPitchPlayer.js';
 import { WebMidiAdapter } from '../../src/infrastructure/midi/WebMidiAdapter.js';
+import { A_SCALE_ARRIVES_MS, A_SCALE_NOTE_MS, BEATS_A_PACE_IS_HEARD_BY } from '../../src/ui/keyMetreAndPace.js';
 import {
-  A_SCALE_ARRIVES_MS,
-  BEATS_A_PACE_IS_HEARD_BY,
-  A_SCALE_NOTE_MS,
   AppView,
   describeTendency,
   healthGlideMs,

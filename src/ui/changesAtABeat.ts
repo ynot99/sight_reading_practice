@@ -62,6 +62,7 @@ export type TheViewOfTheChanges = Pick<
   | 'changeCopiedHere'
   | 'changeTheSketchShowing'
   | 'chordsBeside'
+  | 'chosenNotes'
   | 'doc'
   | 'drawTheRollInto'
   | 'drawnScene'
@@ -72,7 +73,6 @@ export type TheViewOfTheChanges = Pick<
   | 'putTheHeadAt'
   | 'rollHeads'
   | 'runtime'
-  | 'sayHowLoudTheChosenAre'
   | 'sayTheKeyIn'
   | 'sayWhetherThereIsAnythingToPaste'
   | 'showTheSheet'
@@ -612,7 +612,7 @@ export class ChangesAtABeat {
       : { events, beats: counted };
     if (paced.events === stored.events && paced.beats === stored.beats) {
       // Only the sketch's own key changed, which the lists say and the drawing lights.
-      this.host.sayHowLoudTheChosenAre();
+      this.host.chosenNotes.sayHowLoudTheChosenAre();
       this.host.chordsBeside.nameTheChosenChord();
       this.host.chordsBeside.showTheChordsOfTheKey();
       this.host.drawTheRollInto();

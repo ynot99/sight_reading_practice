@@ -191,10 +191,9 @@ export type TheViewOfTheSketch = Pick<
   | 'boxOnTheViewer'
   | 'changeCopiedHere'
   | 'changeTheSketchShowing'
-  | 'showWhereTheSketchChanged'
-  | 'silenceTheChosen'
   | 'changesAtABeat'
   | 'chordsBeside'
+  | 'chosenNotes'
   | 'doc'
   | 'drawTheRollInto'
   | 'drawnScene'
@@ -214,6 +213,7 @@ export type TheViewOfTheSketch = Pick<
   | 'runtime'
   | 'sayWhatCanBeChanged'
   | 'sayWhetherThereIsAnythingToPaste'
+  | 'showWhereTheSketchChanged'
   | 'theGripOnTheSlice'
   | 'theKeyUnder'
   | 'theMomentUnder'
@@ -1276,7 +1276,7 @@ export class SketchEditing {
     } else if (!command && !event.altKey && (event.code === 'Digit0' || event.code === 'Numpad0') && chosen.length > 0) {
       // A key that plays no note, on the computer keyboard as on its pad.
       event.preventDefault();
-      this.host.silenceTheChosen();
+      this.host.chosenNotes.silenceTheChosen();
     } else if (command && !event.shiftKey && (event.code === 'KeyC' || event.code === 'KeyX') && chosen.length > 0) {
       // Written on the key rather than on the browser's copy, which a browser
       // with no text chosen on the page need not send.

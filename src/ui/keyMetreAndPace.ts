@@ -51,7 +51,7 @@ export type TheViewOfTheKeyMetreAndPace = Pick<
  * The key, the metre and the pace a sketch is in, from its first bar: each
  * chosen in its list or box beside the drawing, the sketch written in it as
  * one change, put back as one - and heard as it is chosen, the scale of a
- * key played up and down and a pace clicked, here and in the sheet of a
+ * key run up an octave and a pace clicked, here and in the sheet of a
  * beat beside the same lists.
  *
  * Its own state is the scale being heard; the sketch is the runtime's, and
@@ -153,6 +153,18 @@ export class KeyMetreAndPace {
     }
   }
 
+  /**
+   * Runs up the scale chosen, from its tonic to the tonic an octave above,
+   * one note after another and the top one held. A scale asked for again
+   * begins again, the one running let go of. Heard whether or not editing
+   * sounds, as a playback is: it is asked for to be heard, and is nothing
+   * done to the notes.
+   *
+   * Each note sounded when its moment comes rather than all handed over at
+   * once ahead: one begun again has to take back what it had not played yet,
+   * and an instrument can take back only everything it holds, a playback's
+   * notes with them.
+   */
   soundTheScale(tonicPitchClass: number, scale: ScaleName): void {
     this.letGoOfTheScale();
     const keys = theScaleUpAnOctave(tonicPitchClass, scale);

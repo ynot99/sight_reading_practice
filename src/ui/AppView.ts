@@ -12966,19 +12966,6 @@ export class AppView {
     return event.target instanceof Element && event.target.closest('.roll__ruler') !== null;
   }
 
-  /**
-   * Runs up the scale chosen, from its tonic to the tonic an octave above,
-   * one note after another and the top one held. A scale asked for again
-   * begins again, the one running let go of. Heard whether or not editing
-   * sounds, as a playback is: it is asked for to be heard, and is nothing
-   * done to the notes.
-   *
-   * Each note sounded when its moment comes rather than all handed over at
-   * once ahead: one begun again has to take back what it had not played yet,
-   * and an instrument can take back only everything it holds, a playback's
-   * notes with them.
-   */
-
   /** Whether an event is on the lane of chords under the notes. */
   isOnTheChords(event: Event): boolean {
     return event.target instanceof Element && event.target.closest('.roll__chords') !== null;

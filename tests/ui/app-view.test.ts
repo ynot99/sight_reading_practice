@@ -26978,6 +26978,29 @@ describe('the Sync button pressing itself', () => {
     expect(button.hidden).toBe(true);
   });
 
+  it('presses itself no more once the view has gone', async () => {
+    const rig = await signedInWithAScoreToSend();
+    expect(element<HTMLButtonElement>('score-sync').hidden).toBe(false);
+
+    rig.view.dispose();
+    await vi.advanceTimersByTimeAsync(SYNC_AFTER_QUIET_MS + 1_000);
+    expect(rig.drive.files.has('Clair de Lune.musicxml')).toBe(false);
+  });
+
+  it('leaves how a sync ended on the button, and stands it no more, once the view has gone', async () => {
+    const rig = await signedInWithAScoreToSend();
+    const button = element<HTMLButtonElement>('score-sync');
+    button.click();
+    await vi.waitFor(() => {
+      expect(rig.drive.files.has('Clair de Lune.musicxml')).toBe(true);
+    });
+    expect(button.dataset['syncEnded']).toBe('synced');
+
+    rig.view.dispose();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect([button.hidden, button.dataset['syncEnded']]).toEqual([false, 'synced']);
+  });
+
   it('syncs as the page opens and as it is come back to, where it can without a press, at most once a minute', async () => {
     const rig = createRig();
     // What another device left on the drive.

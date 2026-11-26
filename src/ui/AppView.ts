@@ -115,7 +115,6 @@ import {
   type StoredSketch,
 } from '../application/SketchLibrary.js';
 import { theKeysOfTheScore } from '../application/keysOfTheScore.js';
-import type { SketchOnTheDrive, SketchSyncOutcome } from '../application/SketchSync.js';
 import type { DrillTask } from '../application/drill/SectionDrill.js';
 import type { ControlBinding } from '../application/ControlBinding.js';
 import {
@@ -199,9 +198,6 @@ import { drawTheHitErrors, LiveHitStrip } from './hitErrorBar.js';
 import { sizeOf, theStorageAccount } from './storageReport.js';
 import { drawTheShareBar } from './shareBar.js';
 import { findAll, wordsIn, type Found } from './settingsSearch.js';
-import type { DriveScore } from '../application/LibrarySync.js';
-import type { SyncProgressShown } from '../application/SyncProgress.js';
-import type { SettingsSyncOutcome } from '../application/SettingsSync.js';
 import {
   SketchEditing,
   sameKey,
@@ -218,6 +214,7 @@ import { RollNavigation } from './rollNavigation.js';
 import { SketchRecording } from './sketchRecording.js';
 import { ChordsBeside, theChordAskedForOnTheCircle, theNameOfTheKeys, theUsualLoudness, type ChordWritten } from './chordsBeside.js';
 import { ChangesAtABeat } from './changesAtABeat.js';
+import { DriveSyncing } from './driveSyncing.js';
 import { sayWhetherIdle } from './dom.js';
 import {
   FASTEST_SKETCH_BPM,
@@ -229,12 +226,6 @@ import {
   TAKE_TICK_MS,
 } from './rollTiming.js';
 
-/** What happened to the settings, as the status line says it. */
-const SETTINGS_WENT: Readonly<Record<SettingsSyncOutcome, string>> = {
-  sent: 'sent',
-  brought: 'brought here',
-  same: 'already the same',
-};
 import { drawTheProfile } from './profileChart.js';
 import { expectedFor, notesStruckAt, soundsFor, theStavesHoldingTheKeysAt } from '../domain/timeline/Timeline.js';
 import {
@@ -517,7 +508,7 @@ const TAKE_COUNTER_MS = 500;
 
 import type { Unsubscribe } from '../shared/EventEmitter.js';
 import { fillSelect, requireElement, isFormControl } from './dom.js';
-import { LOOK_ICON, VERSIONS_ICON } from './icons.js';
+import { VERSIONS_ICON } from './icons.js';
 import { theDayItWas, whenItWas } from './moments.js';
 import { DRUM_KIT, theDrumOf, theNotesAndTheDrumsSwapped } from '../domain/midi/drums.js';
 import { takeWithTheDrumLoopsKeptInStep } from '../domain/midi/drumLoops.js';
@@ -591,37 +582,8 @@ export const A_SCALE_ARRIVES_MS = 700;
 /** The grid of bar lines alone, which a slice's ends go to. */
 const BAR_LINES_ONLY: GridChoice = { beats: false, parts: 1 };
 
-/** How often, at most, coming back to the page syncs it: see `syncOnComingBack`. */
-const SYNCED_ON_COMING_BACK_AT_MOST_EVERY_MS = 60_000;
-
-/** How long the Sync button says how a sync ended: a glance, the ring going out from it once. */
-const SYNC_ENDING_SHOWN_MS = 1_000;
-
 /** What the pencil says where it begins a sketch of a take: in its viewer, and on the page written from it. */
 const BEGIN_A_SKETCH_OF_A_TAKE = 'Begin a sketch of this recording to edit; the recording stays as it was played';
-
-/** A score the drive has, by name and how hard it is - a hollow star where only its notes say. */
-function theTitleWithItsStars(score: DriveScore): string {
-  const hard = howHardItIs(score);
-  return hard === null
-    ? score.title
-    : `${score.title} · ${String(hard.stars)}${hard.saidBy === 'the reader' ? '★' : '☆'}`;
-}
-
-/**
- * What a sync did with the sketches, in a sentence: what went and came, and
- * - only where there were any - which had been changed on two devices at
- * once, and where this device's change went.
- */
-function theSketchesSynced(sketches: SketchSyncOutcome): string {
-  const said = [`Sketches sent ${String(sketches.sent)}, brought here ${String(sketches.brought)}`];
-  if (sketches.conflicts > 0) {
-    said.push(
-      `${String(sketches.conflicts)} changed on two devices at once: the drive's taken, this device's kept among its versions`,
-    );
-  }
-  return `${said.join('; ')}.`;
-}
 
 /**
  * A dynamic as its flag says it: its level, after a hairpin opening or
@@ -1495,13 +1457,6 @@ function readPlayedNotes(value: string): PlayedNoteDisplay {
 
 /** The transport icons, as one path each so only the `d` has to change. */
 const PLAY_ICON = 'M8 5l11 7-11 7z';
-/** An arrow down onto a line: what the drive has, brought down to this device. */
-const BRING_HERE_ICON = 'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z';
-/** A device with a cross on it: taken off this device, the drive keeping its own. */
-const TAKE_OFF_THIS_DEVICE_ICON =
-  'M13 8.2l-1-1-4 4-4-4-1 1 4 4-4 4 1 1 4-4 4 4 1-1-4-4 4-4zM19 1H9c-1.1 0-2 .9-2 2v3h2V4h10v16H9v-2H7v3c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2z';
-/** A bin, as the drawing's own Delete is drawn. */
-const TRASH_ICON = 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z';
 const PAUSE_ICON = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
 
 /** Note size, in the same steps the slider offers. */
@@ -1787,30 +1742,6 @@ export class AppView {
   /** The modes last drawn in the corner, so an unchanged set is left alone. */
   private modesShown: string | null = null;
   private timeTick: ReturnType<typeof setInterval> | null = null;
-  /** The Sync button pressing itself, set for `SYNC_AFTER_QUIET_MS` after the last change. */
-  private syncTimer: ReturnType<typeof setTimeout> | null = null;
-  /** When a sync nobody pressed for last began as the page was opened or come back to: see `syncOnComingBack`. */
-  private syncedOnComingBackAtMs: number | null = null;
-  /**
-   * The sketch open in the editor that a sync under way may take from the
-   * drive underneath it, having nothing in it to undo: see `syncWithTheDrive`.
-   */
-  private sketchTakenUnderTheEditor: string | null = null;
-  /** Whether a sync is under way, pressed for or not. */
-  private syncing = false;
-  /**
-   * The last sync that failed, and the change it failed on.
-   *
-   * The button does not press itself again for that change: what failed once
-   * with nothing different will fail again, every half minute, for as long as
-   * the page is open. A new change, or a press, tries again.
-   */
-  private syncFailed: { readonly change: number; readonly why: string } | null = null;
-  /**
-   * How the sync the button stood for has just ended, shown on it for a
-   * moment, and the timer that takes it off; `null` the rest of the time.
-   */
-  private syncEnded: { readonly how: 'synced' | 'failed'; readonly timer: ReturnType<typeof setTimeout> } | null = null;
   private survivalTick: ReturnType<typeof setInterval> | null = null;
   /** When the stretch being counted began, or `null` while the page is away. */
   private timeCountedAtMs: number | null = null;
@@ -2163,8 +2094,6 @@ export class AppView {
 
   /** How far down the notes of a sketch were looked at, while its drums are written: see `writeTheDrums`. */
   private notesLookedAtFrom: number | null = null;
-  /** The sketches the drive had at the last sync: see `showTheSketchesOnTheDrive`. */
-  private sketchesOnTheDrive: readonly SketchOnTheDrive[] = [];
   /** The reading the sheet over the list is showing, so its buttons know theirs. */
   private theReadingShowing: PracticeReading | null = null;
   private theOtherHandsWalk: { readonly stepIndex: number; readonly atMs: number }[] = [];
@@ -2697,6 +2626,7 @@ export class AppView {
   private readonly sketchRecording = new SketchRecording(this);
   readonly chordsBeside = new ChordsBeside(this);
   readonly changesAtABeat = new ChangesAtABeat(this);
+  private readonly driveSyncing = new DriveSyncing(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
   private readonly drumLoops = new DrumLoopEditing(this);
   private readonly sketchVersionsSheet = new SketchVersionsSheet(this);
@@ -3233,9 +3163,9 @@ export class AppView {
     this.bindTheKnobs();
     this.countTheTime();
     await this.openWhatWasAskedFor();
-    this.syncOnComingBack();
+    this.driveSyncing.syncOnComingBack();
     const onVisibility = (): void => {
-      this.syncOnComingBack();
+      this.driveSyncing.syncOnComingBack();
     };
     this.doc.addEventListener('visibilitychange', onVisibility);
     this.subscriptions.push(() => {
@@ -3370,14 +3300,7 @@ export class AppView {
       clearInterval(this.timeTick);
       this.timeTick = null;
     }
-    if (this.syncTimer !== null) {
-      clearTimeout(this.syncTimer);
-      this.syncTimer = null;
-    }
-    if (this.syncEnded !== null) {
-      clearTimeout(this.syncEnded.timer);
-      this.syncEnded = null;
-    }
+    this.driveSyncing.dispose();
     if (this.survivalTick !== null) {
       clearInterval(this.survivalTick);
       this.survivalTick = null;
@@ -4059,9 +3982,9 @@ export class AppView {
    * opener and the "delete all" button both speak for the whole library,
    * which is what they delete.
    */
-  private renderScores(): void {
+  renderScores(): void {
     // Whatever changed on the shelf may be something the drive has not had.
-    this.offerToSync();
+    this.driveSyncing.offerToSync();
     const all = this.runtime.scores.list();
     const query = this.el.scoresSearch.value.trim();
     const found = query === '' ? all : this.runtime.scores.search(query);
@@ -5937,16 +5860,16 @@ export class AppView {
     });
 
     this.listen(this.el.driveSync, 'click', () => {
-      void this.syncWithTheDrive();
+      void this.driveSyncing.syncWithTheDrive();
     });
 
     this.el.driveCode.hidden = !this.runtime.codeSignIn.available;
     this.listen(this.el.driveCode, 'click', () => {
-      void this.signInWithACode();
+      void this.driveSyncing.signInWithACode();
     });
 
     this.listen(this.el.scoreSync, 'click', () => {
-      void this.syncWithTheDrive();
+      void this.driveSyncing.syncWithTheDrive();
     });
 
     this.listen(this.el.yourName, 'change', () => {
@@ -5957,7 +5880,7 @@ export class AppView {
     this.listen(this.el.offerToSync, 'change', () => {
       controller.updateSettings({ offerToSync: this.el.offerToSync.checked });
       this.syncControlsFromSettings();
-      this.offerToSync();
+      this.driveSyncing.offerToSync();
     });
 
     this.listen(this.el.pagedScore, 'change', () => {
@@ -6467,7 +6390,7 @@ export class AppView {
     const ms = time.msOn(now);
     const idle = !this.isPlaying && !this.runtime.controller.isListening;
     this.el.scoreToday.hidden = ms <= 0 || !idle;
-    this.offerToSync();
+    this.driveSyncing.offerToSync();
     // A run of one day is not a run: everybody who has ever opened this has
     // a day, and a number that cannot say anything but "1" says nothing.
     const streak = time.streakEndingOn(now);
@@ -7551,7 +7474,7 @@ export class AppView {
         // The rung and the readings in a row at it are both settings.
         this.showTheRung();
         // A shared setting changed is something the drive has not had.
-        this.offerToSync();
+        this.driveSyncing.offerToSync();
       }),
     );
     this.subscriptions.push(
@@ -8562,137 +8485,6 @@ export class AppView {
   }
 
   /**
-   * Makes the library the same here as on the drive, and says what happened.
-   *
-   * The scores the drive has and this device does not are listed rather than
-   * brought: what is kept here is the reader's choice.
-   */
-  private async signInWithACode(): Promise<void> {
-    this.el.driveCode.disabled = true;
-    this.el.driveStatus.textContent = 'Asking Google for a code…';
-    try {
-      await this.runtime.codeSignIn.signInWithCode(({ code, url }) => {
-        this.el.driveStatus.textContent = `On a phone or a computer, open ${url} and enter ${code}`;
-      });
-    } catch (error) {
-      this.el.driveStatus.textContent =
-        error instanceof Error ? error.message : 'Google did not let the trainer in.';
-      return;
-    } finally {
-      this.el.driveCode.disabled = false;
-    }
-    await this.syncWithTheDrive();
-  }
-
-  private async syncWithTheDrive(): Promise<void> {
-    // Only a sync the button stood for says on it how it ended: one with
-    // nothing to send, as the page is come back to, has no button to say it on.
-    const stood = !this.el.scoreSync.hidden;
-    let ended: 'synced' | 'failed' = 'synced';
-    this.syncing = true;
-    const change = this.runtime.driveSync.latestChangeAtMs;
-    this.el.driveSync.disabled = true;
-    this.el.scoreSync.disabled = true;
-    this.showHowFarTheSyncHasGot({ answered: 0, expected: null });
-    this.offerToSync();
-    try {
-      // The sketch open on the page is left as it is, to be settled at the
-      // next sync - where it has a change to undo, which is of the notes
-      // here. With none, there is nothing of it to lose: what the drive has
-      // newer is taken, and shown, as the page opened on it from another
-      // device's last sketch has to be.
-      const open = (): string | null => {
-        const sketch = this.el.sheetRoll.hidden ? undefined : this.theOtherRollShowing?.sketch;
-        if (sketch === undefined) {
-          return null;
-        }
-        if (sketch.before.length === 0 && sketch.after.length === 0) {
-          this.sketchTakenUnderTheEditor = sketch.id;
-          return null;
-        }
-        return sketch.id;
-      };
-      const { library, settings, sketches } = await this.runtime.driveSync.sync((shown) => {
-        this.showHowFarTheSyncHasGot(shown);
-      }, open);
-      if (sketches.brought > 0) {
-        this.showTheSketchTakenUnderTheEditor();
-      }
-      this.el.driveStatus.textContent = `Synced. Sent ${String(library.sent)}, brought here ${String(library.brought)}. ${theSketchesSynced(sketches)} Settings ${SETTINGS_WENT[settings]}.`;
-      this.showWhatOnlyTheDriveHas(library.onlyOnTheDrive);
-      this.sketchesOnTheDrive = sketches.onTheDrive;
-      this.renderScores();
-      this.renderSketches();
-      // Chords kept on another device are in the drawer, if it is open.
-      this.chordsBeside.showTheChordsOfTheKey();
-    } catch (error) {
-      const why = error instanceof Error ? error.message : 'Google Drive could not be reached.';
-      this.el.driveStatus.textContent = why;
-      this.syncFailed = { change, why };
-      ended = 'failed';
-    } finally {
-      this.syncing = false;
-      this.sketchTakenUnderTheEditor = null;
-      this.showHowFarTheSyncHasGot(null);
-      this.el.driveSync.disabled = false;
-      this.el.scoreSync.disabled = false;
-      if (stood) {
-        this.showHowTheSyncEnded(ended);
-      }
-      this.offerToSync();
-    }
-  }
-
-  /**
-   * Says on the Sync button for a moment how the sync ended: synced, and
-   * only then gone, since a button that vanishes leaves nothing to say
-   * whether it went; or failed, and then waiting on a press as before.
-   */
-  private showHowTheSyncEnded(how: 'synced' | 'failed'): void {
-    if (this.syncEnded !== null) {
-      clearTimeout(this.syncEnded.timer);
-    }
-    const timer = setTimeout(() => {
-      this.syncEnded = null;
-      this.standTheSyncButton();
-    }, SYNC_ENDING_SHOWN_MS);
-    this.syncEnded = { how, timer };
-  }
-
-  /**
-   * Says how far the sync under way has got, as the share of its requests
-   * to the drive answered: round the edge of the button by the clock, and
-   * in words in the settings. Before it is known how many there will be,
-   * the edge breathes and the words say only that it syncs. `null` once
-   * none is under way.
-   */
-  private showHowFarTheSyncHasGot(shown: SyncProgressShown | null): void {
-    const button = this.el.scoreSync;
-    const share = shown === null || shown.expected === null ? null : shown.answered / shown.expected;
-    if (share === null) {
-      button.style.removeProperty('--sync-share');
-    } else {
-      button.style.setProperty('--sync-share', share.toFixed(3));
-    }
-    if (shown === null) {
-      delete button.dataset['syncMeasured'];
-      return;
-    }
-    button.dataset['syncMeasured'] = String(share !== null);
-    this.el.driveStatus.textContent = share === null ? 'Syncing…' : `Syncing… ${String(Math.round(share * 100))}%`;
-  }
-
-  /**
-   * Draws the sketch open in the editor again as the sync has left it, where
-   * the drive's was taken underneath it: see `showTheSketchAgain`.
-   */
-  private showTheSketchTakenUnderTheEditor(): void {
-    if (this.sketchTakenUnderTheEditor !== null) {
-      this.showTheSketchAgain(this.sketchTakenUnderTheEditor);
-    }
-  }
-
-  /**
    * Draws a sketch again as it is kept now, where it is the one in the
    * editor and something other than the editor changed it: the notes chosen
    * let go of, since they were chosen among notes that are not there now.
@@ -8709,264 +8501,6 @@ export class AppView {
     this.theOtherRollShowing = { ...showing, roll, barLabel: barsCountedOnItsBeats(roll), sketch: { ...sketch, chosen: [] } };
     this.drawTheRollInto();
     this.sayWhatCanBeChanged();
-  }
-
-  /**
-   * Syncs without a press as the page is opened and each time it is come
-   * back to - from the other device, as often as not, with what was done
-   * there waiting on the drive, which is not asked otherwise until something
-   * changes here. Only where the drive can be asked without a press - Google
-   * opens a window for one, and a window needs a press - and where syncing
-   * was asked for; not during a run, nor while one is under way. Coming and
-   * going between windows, at most once a minute.
-   */
-  private syncOnComingBack(): void {
-    const now = Date.now();
-    if (
-      this.doc.visibilityState === 'hidden' ||
-      !this.runtime.controller.settings.offerToSync ||
-      !this.runtime.cloudDrive.signedIn ||
-      this.syncing ||
-      this.isPlaying ||
-      this.runtime.controller.isListening ||
-      (this.syncedOnComingBackAtMs !== null && now - this.syncedOnComingBackAtMs < SYNCED_ON_COMING_BACK_AT_MOST_EVERY_MS)
-    ) {
-      return;
-    }
-    this.syncedOnComingBackAtMs = now;
-    void this.syncWithTheDrive();
-  }
-
-  /** Stands the Sync button by the clock or takes it away, and sets it to press itself. */
-  private offerToSync(): void {
-    this.standTheSyncButton();
-    this.pressTheSyncButtonSoon();
-  }
-
-  /**
-   * Stands the Sync button by the clock, or takes it away.
-   *
-   * Where he asked for it, while this device has something the drive has not
-   * had, and only between runs - the corner's rule, since over the music is
-   * not where anything but the music belongs. A sync that failed sent
-   * nothing, so what there was to send is still there and the button stays:
-   * its label says it failed, and pressing it again is the retry.
-   */
-  private standTheSyncButton(): void {
-    const idle = !this.isPlaying && !this.runtime.controller.isListening;
-    this.el.scoreSync.hidden =
-      !this.runtime.controller.settings.offerToSync ||
-      !idle ||
-      (!this.runtime.driveSync.hasSomethingToSync && this.syncEnded?.how !== 'synced');
-    this.sayWhatTheSyncButtonDoes();
-  }
-
-  /**
-   * Whether the button will press itself, said on it.
-   *
-   * It presses itself only while Google lets the trainer in without asking:
-   * signing in opens Google's window, and a browser allows that only in
-   * answer to a press - so after the page is opened again, or once Google's
-   * hour is up, it waits for one. And not again on a change it already failed
-   * on. In both cases it says so, in the colour of something waiting on the
-   * reader, since a button that looks the same whether or not it will press
-   * itself is a sync he would believe had happened. His: "якось помітити
-   * кнопку що auto sync не працює".
-   */
-  private sayWhatTheSyncButtonDoes(): void {
-    const button = this.el.scoreSync;
-    const failed = this.failedOnThisChange();
-    const [state, text, title] = this.syncing
-      ? ['syncing', 'Syncing…', 'Syncing with Google Drive']
-      : this.syncEnded?.how === 'synced'
-        ? ['synced', 'Synced', 'Synced with Google Drive']
-        : failed !== null
-          ? ['by-hand', 'Sync failed', failed]
-          : !this.runtime.cloudDrive.signedIn
-            ? [
-                'by-hand',
-                'Tap to sync',
-                'Google asks for a press to let the trainer in, so this waits for one before it can sync on its own again.',
-              ]
-            : [
-                'on-its-own',
-                'Sync',
-                'Syncs on its own ten seconds after the last change, or now if pressed.',
-              ];
-    button.dataset['sync'] = state;
-    if (this.syncEnded === null) {
-      delete button.dataset['syncEnded'];
-    } else {
-      button.dataset['syncEnded'] = this.syncEnded.how;
-    }
-    this.el.scoreSyncText.textContent = text;
-    button.title = title;
-  }
-
-  /** Why the last sync failed, while nothing has changed since to try again for. */
-  private failedOnThisChange(): string | null {
-    const failed = this.syncFailed;
-    return failed !== null && failed.change === this.runtime.driveSync.latestChangeAtMs
-      ? failed.why
-      : null;
-  }
-
-  /**
-   * Presses the Sync button `SYNC_AFTER_QUIET_MS` after the last change, where it is
-   * standing and can.
-   *
-   * Set from the moment of the change rather than from whenever this is
-   * asked, so being asked again - which the clock does every few seconds -
-   * never puts it off; only a new change does. His: "я хочу щоб ця кнопка сама
-   * натискалася 30 секунд".
-   */
-  private pressTheSyncButtonSoon(): void {
-    if (this.syncTimer !== null) {
-      clearTimeout(this.syncTimer);
-      this.syncTimer = null;
-    }
-    const due = this.runtime.driveSync.dueAtMs;
-    if (due === null) {
-      return;
-    }
-    this.syncTimer = setTimeout(
-      () => {
-        this.syncTimer = null;
-        // Whether it may is asked when it is due and not before: a run may
-        // have begun, or Google's hour run out, in the half minute between.
-        this.standTheSyncButton();
-        if (!this.el.scoreSync.hidden && this.el.scoreSync.dataset['sync'] === 'on-its-own') {
-          void this.syncWithTheDrive();
-        }
-      },
-      Math.max(0, due - Date.now()),
-    );
-  }
-
-  /**
-   * Every sketch the drive had at the last sync, under a line of its own:
-   * each to look at as the drive has it, to bring here or take off this
-   * device, and to take off the drive. Drawn from the drive's list and from
-   * what this device has now, so bringing one here or taking it off changes
-   * its row and not the list.
-   */
-  private showTheSketchesOnTheDrive(): void {
-    const list = this.el.driveSketches;
-    list.replaceChildren(...this.sketchesOnTheDrive.map((entry) => this.aSketchOnTheDrive(entry)));
-    list.hidden = list.childElementCount === 0;
-    this.el.driveSketchesSaid.hidden = list.hidden;
-  }
-
-  /**
-   * A row of the drive's sketches. What a button cannot do is said on it and
-   * dimmed rather than taken away, and said where the drive's reasons are
-   * when it is pressed, a finger having no pointer to ask with. Asked again
-   * when pressed, since the sketch may have changed since the row was drawn.
-   */
-  private aSketchOnTheDrive(entry: SketchOnTheDrive): HTMLLIElement {
-    const row = this.doc.createElement('li');
-    const title = this.doc.createElement('span');
-    title.textContent = `${entry.title} · ${String(entry.noteCount)} notes`;
-    const here = this.runtime.sketches.find(entry.id) !== null;
-    const keep = here
-      ? this.anIconButton(TAKE_OFF_THIS_DEVICE_ICON, 'Take off this device', `Take ${entry.title} off this device`)
-      : this.anIconButton(BRING_HERE_ICON, 'Bring here', `Bring ${entry.title} here`);
-    const look = this.anIconButton(LOOK_ICON, 'Look at it as the drive has it', `Look at ${entry.title} as the drive has it`);
-    const remove = this.anIconButton(TRASH_ICON, 'Delete from the drive', `Delete ${entry.title} from the drive`);
-    const refuse = (button: HTMLButtonElement, why: string | null): void => {
-      if (why !== null) {
-        button.dataset['idle'] = 'true';
-        button.title = `${button.title}. ${why}`;
-      }
-    };
-    refuse(keep, here ? this.whyNotTakenOffThisDevice(entry.id) : null);
-    refuse(remove, this.whyNotDeletedFromTheDrive(entry.id));
-    const ways = this.doc.createElement('span');
-    ways.className = 'drive-only__ways';
-    ways.append(keep, look, remove);
-    const ask = (done: () => Promise<void>, refused: string, after: () => void): void => {
-      keep.disabled = true;
-      remove.disabled = true;
-      void done()
-        .then(after)
-        .catch((error: unknown) => {
-          keep.disabled = false;
-          remove.disabled = false;
-          this.el.driveStatus.textContent = error instanceof Error ? error.message : refused;
-        });
-    };
-    const refused = (why: string | null): boolean => {
-      if (why === null) {
-        return false;
-      }
-      this.el.driveStatus.textContent = why;
-      this.showTheSketchesOnTheDrive();
-      return true;
-    };
-    keep.addEventListener('click', () => {
-      if (!here) {
-        ask(() => this.runtime.sketchSync.bringHere(entry.id), 'That sketch could not be brought here.', () => {
-          this.renderSketches();
-        });
-        return;
-      }
-      if (refused(this.whyNotTakenOffThisDevice(entry.id))) {
-        return;
-      }
-      // The drive has it as it is here, so nothing is lost and nothing asked.
-      this.runtime.sketches.remove(entry.id);
-      this.renderSketches();
-      this.showThePencilBesideThePills();
-    });
-    look.addEventListener('click', () => {
-      this.lookAtTheSketchOnTheDrive(entry.sketch);
-    });
-    remove.addEventListener('click', () => {
-      if (refused(this.whyNotDeletedFromTheDrive(entry.id))) {
-        return;
-      }
-      void this.askToTypeIt(
-        `Delete ${entry.title} from the drive? A device that still has it will send it back at its next sync.`,
-      ).then((yes) => {
-        if (yes) {
-          ask(() => this.runtime.sketchSync.deleteFromTheDrive(entry.id), 'That sketch could not be taken off the drive.', () => {
-            this.sketchesOnTheDrive = this.sketchesOnTheDrive.filter((each) => each.id !== entry.id);
-            this.showTheSketchesOnTheDrive();
-          });
-        }
-      });
-    });
-    row.append(title, ways);
-    return row;
-  }
-
-  /** Why a sketch here may not be taken off this device, or none: changed since the drive had it, the change is only here. */
-  private whyNotTakenOffThisDevice(id: string): string | null {
-    return this.runtime.sketches.forTheDrive().some(({ sketch, unsent }) => sketch.id === id && unsent)
-      ? 'Changed here since the last sync: sync first, or the change is lost.'
-      : null;
-  }
-
-  /** Why a sketch may not be taken off the drive, or none: this device would send it straight back. */
-  private whyNotDeletedFromTheDrive(id: string): string | null {
-    return this.runtime.sketches.find(id) === null
-      ? null
-      : 'This device has it too, and would send it back at the next sync: take it off this device first.';
-  }
-
-  /**
-   * Opens the drawing on a sketch as the drive has it, to look at and listen
-   * to before bringing it here. Nothing in it is changed, as nothing in a
-   * recording is: what is edited is a sketch kept here.
-   */
-  private lookAtTheSketchOnTheDrive(sketch: StoredSketch): void {
-    // The settings step aside for the picture asked for from them.
-    this.el.sheetSettings.hidden = true;
-    this.lookAtASketchAsItWas(
-      sketch,
-      'On the drive: bring it here to edit it.',
-      'Edit the notes. Only a sketch kept here is edited: bring this one here first.',
-    );
   }
 
   /**
@@ -8995,84 +8529,6 @@ export class AppView {
     this.showTheView();
     this.sayWhatWouldBePractised();
     this.sayWhatThePictureIsOf();
-  }
-
-  /** The scores only the drive has, each to bring here or take off the drive. */
-  private showWhatOnlyTheDriveHas(scores: readonly DriveScore[]): void {
-    const list = this.el.driveOnly;
-    list.replaceChildren(
-      ...scores.map((score) =>
-        this.anOfferFromTheDrive({
-          said: theTitleWithItsStars(score),
-          name: score.title,
-          bring: () =>
-            this.runtime.librarySync.bringHere(score).then(() => {
-              this.renderScores();
-            }),
-          notBrought: 'That score could not be brought here.',
-          remove: () => this.runtime.librarySync.deleteFromTheDrive(score),
-          notRemoved: 'That score could not be taken off the drive.',
-          gone: () => {
-            list.hidden = list.childElementCount === 0;
-          },
-        }),
-      ),
-    );
-    list.hidden = scores.length === 0;
-  }
-
-  /**
-   * A row of a list of what only the drive has: what it is, and two icons,
-   * since the pane is narrow and the words would crowd the name out - one
-   * to bring it here, one to take it off the drive once the word is typed.
-   * Either done, the row goes and the list is told; refused, the drive's
-   * reason is said where the sync's is, and both can be pressed again.
-   */
-  private anOfferFromTheDrive(offer: {
-    readonly said: string;
-    readonly name: string;
-    readonly bring: () => Promise<void>;
-    readonly notBrought: string;
-    readonly remove: () => Promise<void>;
-    readonly notRemoved: string;
-    readonly gone: () => void;
-  }): HTMLLIElement {
-    const row = this.doc.createElement('li');
-    const title = this.doc.createElement('span');
-    title.textContent = offer.said;
-    const bring = this.anIconButton(BRING_HERE_ICON, 'Bring here', `Bring ${offer.name} here`);
-    const remove = this.anIconButton(TRASH_ICON, 'Delete from the drive', `Delete ${offer.name} from the drive`);
-    const ways = this.doc.createElement('span');
-    ways.className = 'drive-only__ways';
-    ways.append(bring, remove);
-    const ask = (done: () => Promise<void>, refused: string): void => {
-      bring.disabled = true;
-      remove.disabled = true;
-      void done()
-        .then(() => {
-          row.remove();
-          offer.gone();
-        })
-        .catch((error: unknown) => {
-          bring.disabled = false;
-          remove.disabled = false;
-          this.el.driveStatus.textContent = error instanceof Error ? error.message : refused;
-        });
-    };
-    bring.addEventListener('click', () => {
-      ask(offer.bring, offer.notBrought);
-    });
-    remove.addEventListener('click', () => {
-      void this.askToTypeIt(
-        `Delete ${offer.name} from the drive? A device that still has it will send it back at its next sync.`,
-      ).then((yes) => {
-        if (yes) {
-          ask(offer.remove, offer.notRemoved);
-        }
-      });
-    });
-    row.append(title, ways);
-    return row;
   }
 
   /** A button drawn as an icon alone, saying what it does in its title and to a screen reader. */
@@ -11040,7 +10496,7 @@ export class AppView {
    * music written by hand that is kept nowhere else, and gone it cannot be
    * put back.
    */
-  private askToTypeIt(question: string): Promise<boolean> {
+  askToTypeIt(question: string): Promise<boolean> {
     return this.ask(`${question} Type ${PURGE_WORD} to confirm.`, PURGE_WORD);
   }
 
@@ -12170,7 +11626,7 @@ export class AppView {
       this.el.sketchesList.append(row);
     }
     // The drive's list says which of its sketches are here.
-    this.showTheSketchesOnTheDrive();
+    this.driveSyncing.showTheSketchesOnTheDrive();
   }
 
   /**
@@ -12311,7 +11767,7 @@ export class AppView {
    * Shows the pencil beside the pills while the page is a sketch's, to edit
    * it, or a take's, to begin a sketch of it; and only then.
    */
-  private showThePencilBesideThePills(): void {
+  showThePencilBesideThePills(): void {
     const ofASketch = this.theSketchOfThePage() !== null;
     const pencil = ofASketch || this.theTakeOfThePage() !== null;
     this.el.focusSketch.hidden = !pencil;
@@ -12432,7 +11888,7 @@ export class AppView {
   }
 
   /** True while a run is under way, paused included: it is still that run. */
-  private get isPlaying(): boolean {
+  get isPlaying(): boolean {
     const status = this.runtime.controller.session?.status;
     return status === 'running' || status === 'counting-in' || status === 'paused';
   }
@@ -15714,7 +15170,7 @@ export class AppView {
     const sketch = showing?.sketch;
     // Not while the drive's is being taken underneath it: a change worked
     // out from the notes drawn would put back the notes the drive's replaced.
-    if (showing === null || sketch === undefined || this.sketchTakenUnderTheEditor === sketch.id) {
+    if (showing === null || sketch === undefined || this.driveSyncing.sketchTakenUnderTheEditor === sketch.id) {
       return;
     }
     // Changed where its drums are written, they go back to being drums; and

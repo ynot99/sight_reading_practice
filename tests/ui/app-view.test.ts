@@ -9531,6 +9531,25 @@ describe('AppView', () => {
       expect([next.runtime.controller.openedExercise?.key.fifths, next.runtime.controller.openedExercise?.key.mode, next.runtime.controller.openedExercise?.staves[0]?.measures.length]).toEqual([-2, 'minor', 16]);
     });
 
+    it('moves on from a question answered no more once the view has gone', async () => {
+      const { view, runtime } = createRig();
+      await view.initialize();
+      element<HTMLButtonElement>('focus-scores').click();
+      element<HTMLButtonElement>('scores-show-solfege').click();
+      element<HTMLButtonElement>('solfege-intervals-name-them').click();
+      await vi.waitFor(() => {
+        expect(runtime.controller.openedExercise?.title).toBe('Intervals by name');
+      });
+      const answer = runtime.controller.openedExercise?.byName?.[0]?.parts[0]?.answer ?? '';
+      element('score-answers').querySelector<HTMLButtonElement>(`[data-choice="${answer}"]`)?.click();
+      expect(element('score-answers-asks').textContent).toBe('1 of 10 · bar 1');
+
+      view.dispose();
+      // Past the moment a right answer is moved on from by itself.
+      await new Promise((resolve) => setTimeout(resolve, 1_400));
+      expect(element('score-answers-asks').textContent).toBe('1 of 10 · bar 1');
+    });
+
     it('names each button of the Solfege list by how what it opens is answered, and names it by its words', async () => {
       // "By ear" opened intervals answered on the keys and chords answered on
       // the screen, and nothing said which.

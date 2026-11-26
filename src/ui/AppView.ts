@@ -22,24 +22,6 @@ import {
   theScaleUpAnOctave,
   type ScaleName,
 } from '../domain/harmony/scales.js';
-import { SCALE_COMPLEX_SCALES, theScaleComplex, type ScaleOfTheComplex } from '../domain/solfege/scaleComplex.js';
-import { INTERVALS, INTERVAL_WAYS, theIntervalsByEar, theIntervalsNamed, theIntervalsNamedByEar, type IntervalWay } from '../domain/solfege/intervalsByEar.js';
-import { NamingRound } from '../application/solfege/NamingRound.js';
-import { CHORDS_ASKS, theChordsNamed } from '../domain/solfege/chordsNamed.js';
-import { KEYS_ASKED, theKeysNamed } from '../domain/solfege/keysNamed.js';
-import { theFunctionsNamed } from '../domain/solfege/functionsNamed.js';
-import { theCadencesNamed } from '../domain/solfege/cadencesNamed.js';
-import { RHYTHM_LEVELS, theRhythmicDictation, theRhythmsRead } from '../domain/solfege/rhythmicDictation.js';
-import { PROGRESSION_NAMES, theProgression, theProgressionNamed } from '../domain/solfege/progressions.js';
-import { TRANSPOSITION_NAMES, TRANSPOSITIONS, theTransposition } from '../domain/solfege/transposition.js';
-import {
-  DICTATION_LENGTHS,
-  DICTATION_RHYTHMS,
-  theMelodicDictation,
-  theMelodicDictationNamed,
-  type DictationAsked,
-  type DictationRhythm,
-} from '../domain/solfege/melodicDictation.js';
 import { barsOfThePicture, tiersOfThePicture } from '../domain/scoring/ReadingPicture.js';
 import { LISTEN_MODE_ID } from '../application/modes/ListenFrame.js';
 import { FREE_PLAY_MODE_ID } from '../application/modes/FreePlayFrame.js';
@@ -187,7 +169,14 @@ import type { StoredScoreSummary } from '../application/ports/IScoreStore.js';
 import { replayFits } from '../application/runReplay.js';
 import type { NoteCounts } from '../domain/scoring/PerformanceReport.js';
 import type { ClosingCue, DrawnPassage, PassageEnd, ScorePageState } from '../application/ports/IScoreRenderer.js';
-import { barLines, barNumberOf, measureCount, measureIndexAt, pedalHeldUntil, type Exercise, type NamingQuestion, type PlayedBack } from '../domain/model/Exercise.js';
+import {
+  barLines,
+  barNumberOf,
+  measureCount,
+  measureIndexAt,
+  pedalHeldUntil,
+  type Exercise,
+} from '../domain/model/Exercise.js';
 import type { ImportedScore, ImportWarning } from '../domain/notation/MusicXmlParser.js';
 import { theHitErrors } from '../domain/scoring/theHitErrors.js';
 import { theProfile } from '../domain/scoring/theProfile.js';
@@ -213,6 +202,7 @@ import { ChordsBeside, theNameOfTheKeys, theUsualLoudness, type ChordWritten } f
 import { ChangesAtABeat } from './changesAtABeat.js';
 import { DriveSyncing } from './driveSyncing.js';
 import { ScoreShelf } from './scoreShelf.js';
+import { Solfege } from './solfege.js';
 import { describeWhen, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import { MILLISECONDS_A_MINUTE, ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
@@ -1258,60 +1248,6 @@ function thePlayingAsAFile(
   });
 }
 
-/** How long a question answered shows how it went before the next is asked. */
-const NEXT_QUESTION_AFTER_MS = 1_200;
-
-/** What a list or a button of the Solfege list is kept by: its id without the list's own name. */
-function theChoiceOf(control: HTMLElement): string {
-  return control.id.replace(/^solfege-/, '');
-}
-
-/**
- * The key Tap presses: the one a rhythm is written on, the middle line of
- * the treble staff - any key counting, it is the one the page shows.
- */
-const TAPPED_ON = 71;
-
-/** A seed for a round of the solfege list: what is asked stays, the notes asking it change. */
-function aFreshSeed(): number {
-  return Math.floor(Math.random() * 2 ** 31);
-}
-
-/**
- * What music played back asks of the reader, in a sentence: where the answer
- * goes - the keys - and what begins it. Such a page looks like any score with
- * notes missing, and nothing on it said that Play is what sounds the question,
- * nor that it is answered on the keyboard and not on the screen, as a round
- * of naming is. Play is named and not the first key, which also begins it
- * where play-to-start is on: Play begins it everywhere, so the sentence is
- * true whatever the settings.
- */
-function theTaskOfMusicPlayedBack(playedBack: PlayedBack): string {
-  if (playedBack.inTime === 'throughout') {
-    return 'Press ▶ and, after a bar counted in, tap the rhythm through in time - on any key, or on Tap.';
-  }
-  if (playedBack.inTime === 'each-bar') {
-    return 'Press ▶ to hear each bar, then tap its rhythm back in time - on any key, or on Tap.';
-  }
-  if (playedBack.heard) {
-    return 'Press ▶ to hear it, then play it back on the keys from the note given.';
-  }
-  return 'Press ▶ and play each phrase as written, then again in the new key.';
-}
-
-/** What each rhythm of a dictation is called in the list. */
-const DICTATION_RHYTHM_NAMES: Readonly<Record<DictationRhythm, string>> = {
-  crotchets: 'Crotchets',
-  quavers: 'With quavers',
-};
-
-/** What each way of hearing an interval is called in the list. */
-const INTERVAL_WAY_NAMES: Readonly<Record<IntervalWay, string>> = {
-  up: 'Upwards',
-  down: 'Downwards',
-  together: 'Together',
-};
-
 function takeName(savedAtMs: number): string {
   const at = new Date(savedAtMs);
   const pad = (value: number): string => String(value).padStart(2, '0');
@@ -1716,41 +1652,8 @@ export class AppView {
   rollPlacedAtMs = 0;
   /** Which of the scores sheet's two lists it shows; see `showTheList`. */
   private scoresListShown: 'scores' | 'sketches' | 'solfege' = 'scores';
-  /**
-   * The intervals a round by ear asks, by their semitones: the thirds, the
-   * fourth, the fifth and the octave to begin with, the ones a first ear
-   * training course begins with.
-   */
-  private readonly intervalsAsked = new Set<number>([3, 4, 5, 7, 12]);
-  /** The questions of the exercise of naming on the page, as they are answered; none for music that is played. */
-  private naming: NamingRound | null = null;
-  /**
-   * How the round of the solfege list open was made, for another round of
-   * it: the same asked, other notes. Kept with the music it made, so that
-   * any other piece opened since has none.
-   */
-  private roundAgain: { readonly of: Exercise; readonly make: () => Exercise } | null = null;
-  /**
-   * The music played back that a run has just been played through and
-   * judged, until the next run begins: there the strip offers another round,
-   * which the verdict offers too until it is put away.
-   */
-  private playedThrough: Exercise | null = null;
-  /**
-   * What each button of the Solfege list opens, by its name: so that the
-   * one opened last can be opened again as the app starts, asked by the
-   * list as it was left. Each says whether it opened anything - a round of
-   * intervals with none of them chosen does not.
-   */
-  private readonly solfegeOpens = new Map<string, () => Promise<boolean>>();
-  /** The question named by ear last played as it was asked, so it is played once and not at every drawing. */
-  private questionHeard: NamingQuestion | null = null;
-  /** The moment a question answered is moved on from, while one waits to be. */
-  private nextQuestionTimer: ReturnType<typeof setTimeout> | undefined = undefined;
   /** Whether the keys on the screen were free play's, when last shown: see `applyKeyboardVisibility`. */
   private keysWereInFreePlay = false;
-  /** When the bar being played to the reader has been heard, and the marker is theirs again. */
-  private heardTimer: ReturnType<typeof setTimeout> | undefined = undefined;
   /** How tall a row is, and the ruler and the pedal lane, as last measured. */
   rollLook = { rowPx: 13, rulerTallPx: 0, chordsTallPx: 0, pedalTallPx: 0 };
   /** The colours it is painted in, read off the stylesheet once and again when those change. */
@@ -1933,7 +1836,7 @@ export class AppView {
    * are the same number and different facts, and this gesture needs the
    * difference: it is what says whether the next hold opens a passage.
    */
-  private placedOnBar: number | null = null;
+  placedOnBar: number | null = null;
   /** Pending redraw of the keep pill: the counter, and the silence closing. */
   /**
    * Where the hand the reader is not playing will be, and when.
@@ -2538,6 +2441,7 @@ export class AppView {
   readonly changesAtABeat = new ChangesAtABeat(this);
   readonly driveSyncing = new DriveSyncing(this);
   readonly scoreShelf = new ScoreShelf(this);
+  private readonly solfege = new Solfege(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
   private readonly drumLoops = new DrumLoopEditing(this);
   private readonly sketchVersionsSheet = new SketchVersionsSheet(this);
@@ -3120,7 +3024,7 @@ export class AppView {
     // whatever was open last, where it was opened after the score read last.
     const sketch = this.runtime.sketches.openedLast;
     const lastRead = this.runtime.scores.lastRead;
-    const solfege = this.theSolfegeOpenedLast;
+    const solfege = this.solfege.theSolfegeOpenedLast;
     // An exercise of the Solfege list, asked for whatever was open last and
     // opened after both: asked as the list was left, with other notes - it
     // is on no shelf, so there is no keeping the one that was open.
@@ -3130,7 +3034,7 @@ export class AppView {
       solfege.atMs > (lastRead?.openedAtMs ?? Number.NEGATIVE_INFINITY) &&
       solfege.atMs > (sketch?.atMs ?? Number.NEGATIVE_INFINITY)
     ) {
-      this.setTheSolfegeListAsItWasLeft();
+      this.solfege.setTheSolfegeListAsItWasLeft();
       if (await solfege.open()) {
         // And the scores sheet opens on the list it came from, as it would
         // have had it been opened from there in this sitting.
@@ -3163,7 +3067,7 @@ export class AppView {
   }
 
   dispose(): void {
-    clearTimeout(this.heardTimer);
+    this.solfege.dispose();
     this.letGoOfTheScale();
     this.liveStripMade?.clear();
     this.forgetTheBeats();
@@ -3289,7 +3193,7 @@ export class AppView {
   }
 
   /** Puts a piece just read from a file on the stand. */
-  private async pickUpTheFile(exercise: Exercise): Promise<void> {
+  async pickUpTheFile(exercise: Exercise): Promise<void> {
     await this.runtime.controller.openScore(exercise);
     timeTheStart('score opened');
     // Opening a piece can put the passage back to the two ends, and the
@@ -3951,7 +3855,7 @@ export class AppView {
    * Refused while a run is going: the cursor is the run's own, and moving it
    * under the music would leave the page and the playing in different bars.
    */
-  private beginAt(measureIndex: number): void {
+  beginAt(measureIndex: number): void {
     const controller = this.runtime.controller;
     const status = controller.session?.status;
     if (status === 'running' || status === 'counting-in' || status === 'paused') {
@@ -4672,8 +4576,8 @@ export class AppView {
     });
 
     this.listen(this.el.verdictFresh, 'click', () => {
-      if (this.anotherRound !== null) {
-        void this.openAnotherRound();
+      if (this.solfege.anotherRound !== null) {
+        void this.solfege.openAnotherRound();
         return;
       }
       void this.reload(true);
@@ -5386,7 +5290,7 @@ export class AppView {
     this.el.scoreListeningText.textContent = awake ? 'Play to start' : 'Tap once, then play';
   }
 
-  private showTheModes(): void {
+  showTheModes(): void {
     const settings = this.runtime.controller.settings;
     // One of them lit at most: the frame chosen, where it is not the plain
     // one, which has no button and is what none lit means.
@@ -7254,12 +7158,12 @@ export class AppView {
     );
     this.subscriptions.push(
       controller.events.on('questionFound', () => {
-        this.sayHowManyInARow();
+        this.solfege.sayHowManyInARow();
       }),
     );
     this.subscriptions.push(
       controller.events.on('listeningUntil', ({ atMs }) => {
-        this.showTheBarBeingHeard(atMs);
+        this.solfege.showTheBarBeingHeard(atMs);
       }),
     );
     this.subscriptions.push(
@@ -7297,8 +7201,8 @@ export class AppView {
         this.showTheRung();
         // Another score on the page is no sketch's.
         this.showThePencilBesideThePills();
-        this.showWhatIsPlayedBack(exercise);
-        this.askToNameIt(exercise);
+        this.solfege.showWhatIsPlayedBack(exercise);
+        this.solfege.askToNameIt(exercise);
       }),
     );
 
@@ -7545,14 +7449,14 @@ export class AppView {
         this.keepDrainingWhileWaiting(status === 'running');
         this.letTheCursorsClose();
         // Begun, the run of answers found starts again; over, it says the most there were.
-        this.sayHowManyInARow();
+        this.solfege.sayHowManyInARow();
         if (status === 'completed' || status === 'aborted') {
-          this.showTheBarBeingHeard(null);
+          this.solfege.showTheBarBeingHeard(null);
         }
         // And begun, it is no longer the one played through.
-        if (status !== 'completed' && status !== 'aborted' && this.playedThrough !== null) {
-          this.playedThrough = null;
-          this.showTheQuestion();
+        if (status !== 'completed' && status !== 'aborted' && this.solfege.playedThrough !== null) {
+          this.solfege.playedThrough = null;
+          this.solfege.showTheQuestion();
         }
         if (status === 'completed' || status === 'aborted') {
           this.stopTheOtherHandsMarker();
@@ -7619,8 +7523,8 @@ export class AppView {
         // Before the render, which empties the ladder move as it uses it.
         this.lastReading = { score, report, move: this.lastLadderMove };
         this.renderResult(score, report);
-        this.playedThrough = this.runtime.controller.openedExercise;
-        this.showTheQuestion();
+        this.solfege.playedThrough = this.runtime.controller.openedExercise;
+        this.solfege.showTheQuestion();
         // The run just measured what it measured; the delay control can say
         // so, and offer to settle itself from it.
         this.describeLatency();
@@ -9384,163 +9288,7 @@ export class AppView {
     this.listen(this.el.scoresShowSolfege, 'click', () => {
       this.showTheList('solfege');
     });
-    this.listen(this.el.solfegeComplexScale, 'change', () => {
-      this.nameTheKeysOfTheScaleComplex();
-    });
-    this.opensFromTheSolfegeList(this.el.solfegeComplexOpen, async () => {
-      await this.openTheScaleComplex();
-      return true;
-    });
-    this.listen(this.el.solfegeIntervalsWhich, 'click', (event) => {
-      const chip = (event.target as Element | null)?.closest<HTMLElement>('[data-semitones]');
-      const semitones = Number(chip?.dataset['semitones']);
-      if (chip === null || chip === undefined || !Number.isInteger(semitones)) {
-        return;
-      }
-      if (!this.intervalsAsked.delete(semitones)) {
-        this.intervalsAsked.add(semitones);
-      }
-      this.showTheIntervalsAsked();
-      this.keepWhatTheSolfegeListAsks({ 'intervals-which': [...this.intervalsAsked].sort((one, other) => one - other).join(',') });
-    });
-    // Every list of it, kept as it is changed - after its own listener, so a
-    // list of keys renamed for another mode is kept by the key it still is.
-    this.listen(this.el.solfege, 'change', (event) => {
-      const list = (event.target as Element | null)?.closest('select');
-      if (list !== null && list !== undefined) {
-        this.keepWhatTheSolfegeListAsks({ [theChoiceOf(list)]: list.value });
-      }
-    });
-    this.opensFromTheSolfegeList(this.el.solfegeIntervalsOpen, () => this.openTheIntervals('by ear'));
-    this.opensFromTheSolfegeList(this.el.solfegeIntervalsNameThem, () => this.openTheIntervals('by name'));
-    this.opensFromTheSolfegeList(this.el.solfegeIntervalsHearName, () => this.openTheIntervals('named by ear'));
-    this.listen(this.el.solfegeTransposeMode, 'change', () => {
-      this.nameTheKeysOfTheList(this.el.solfegeTransposeKey, this.el.solfegeTransposeMode.value === 'minor' ? 'minor' : 'major');
-    });
-    this.opensFromTheSolfegeList(this.el.solfegeTransposeOpen, async () => {
-      const asked = {
-        fifths: Number(this.el.solfegeTransposeKey.value),
-        minor: this.el.solfegeTransposeMode.value === 'minor',
-        by: TRANSPOSITION_NAMES.find((name) => name === this.el.solfegeTransposeBy.value) ?? 'upASecond',
-      };
-      await this.openTheRound(() => theTransposition({ ...asked, seed: aFreshSeed() }));
-      return true;
-    });
-    this.listen(this.el.solfegeProgressionsMode, 'change', () => {
-      this.showTheProgressionsAsked();
-    });
-    this.opensFromTheSolfegeList(this.el.solfegeProgressionsOpen, async () => {
-      await this.openTheExercise(
-        theProgression({
-          progression: PROGRESSION_NAMES.find((name) => name === this.el.solfegeProgressionsWhich.value) ?? 'cadence',
-          fifths: Number(this.el.solfegeProgressionsKey.value),
-          minor: this.el.solfegeProgressionsMode.value === 'minor',
-          throughEveryKey: this.el.solfegeProgressionsWhere.value === 'every',
-        }),
-      );
-      return true;
-    });
-    this.listen(this.el.solfegeFunctionsMode, 'change', () => {
-      this.nameTheKeysOfTheList(this.el.solfegeFunctionsKey, this.el.solfegeFunctionsMode.value === 'minor' ? 'minor' : 'major');
-    });
-    for (const [button, round] of [
-      [this.el.solfegeRhythmOpen, theRhythmicDictation],
-      [this.el.solfegeRhythmRead, theRhythmsRead],
-    ] as const) {
-      this.opensFromTheSolfegeList(button, async () => {
-        const level = RHYTHM_LEVELS.find((each) => each === this.el.solfegeRhythmLevel.value) ?? 'simple';
-        await this.openTheRound(() => round({ level, seed: aFreshSeed() }));
-        return true;
-      });
-    }
-    this.listen(this.el.solfegeCadencesMode, 'change', () => {
-      this.nameTheKeysOfTheList(this.el.solfegeCadencesKey, this.el.solfegeCadencesMode.value === 'minor' ? 'minor' : 'major');
-    });
-    for (const [button, heard] of [
-      [this.el.solfegeCadencesOpen, false],
-      [this.el.solfegeCadencesByEar, true],
-    ] as const) {
-      this.opensFromTheSolfegeList(button, async () => {
-        const asked = { fifths: Number(this.el.solfegeCadencesKey.value), minor: this.el.solfegeCadencesMode.value === 'minor', heard };
-        await this.openTheRound(() => theCadencesNamed({ ...asked, seed: aFreshSeed() }));
-        return true;
-      });
-    }
-    for (const [button, heard] of [
-      [this.el.solfegeFunctionsOpen, false],
-      [this.el.solfegeFunctionsByEar, true],
-    ] as const) {
-      this.opensFromTheSolfegeList(button, async () => {
-        const asked = { fifths: Number(this.el.solfegeFunctionsKey.value), minor: this.el.solfegeFunctionsMode.value === 'minor', heard };
-        await this.openTheRound(() => theFunctionsNamed({ ...asked, seed: aFreshSeed() }));
-        return true;
-      });
-    }
-    this.opensFromTheSolfegeList(this.el.solfegeKeysOpen, async () => {
-      const as = KEYS_ASKED.find((each) => each === this.el.solfegeKeysAs.value) ?? 'major';
-      await this.openTheRound(() => theKeysNamed({ as, seed: aFreshSeed() }));
-      return true;
-    });
-    for (const [button, heard] of [
-      [this.el.solfegeChordsOpen, false],
-      [this.el.solfegeChordsByEar, true],
-    ] as const) {
-      this.opensFromTheSolfegeList(button, async () => {
-        const asks = CHORDS_ASKS.find((each) => each === this.el.solfegeChordsAsks.value) ?? 'quality';
-        await this.openTheRound(() => theChordsNamed({ asks, heard, seed: aFreshSeed() }));
-        return true;
-      });
-    }
-    this.listen(this.el.scoreAnswers, 'click', (event) => {
-      // The question heard again, which has a listener of its own: nothing moved on from.
-      const hearing = (event.target as Element | null)?.closest('#score-hear-again');
-      if (hearing !== null && hearing !== undefined) {
-        return;
-      }
-      // An answer heard as it would sound: heard, and nothing moved on from.
-      const heard = (event.target as Element | null)?.closest<HTMLElement>('[data-hear]');
-      const asked = this.naming?.asking;
-      if (heard !== null && heard !== undefined && asked !== null && asked !== undefined) {
-        this.runtime.controller.hearTheAnswerAs(asked.measureIndex, Number(heard.dataset['part']), heard.dataset['hear'] ?? '');
-        return;
-      }
-      const again = (event.target as Element | null)?.closest('[data-another-round]');
-      if (again !== null && again !== undefined) {
-        void this.openAnotherRound();
-        return;
-      }
-      this.answerTheQuestion(event);
-    });
-    this.listen(this.el.solfegeDictationMode, 'change', () => {
-      this.showTheDictationAsked();
-    });
-    this.opensFromTheSolfegeList(this.el.solfegeDictationOpen, async () => {
-      await this.openTheMelodicDictation(theMelodicDictation);
-      return true;
-    });
-    this.opensFromTheSolfegeList(this.el.solfegeDictationName, async () => {
-      await this.openTheMelodicDictation(theMelodicDictationNamed);
-      return true;
-    });
-    // A key down as the finger goes down, which is when a tap is heard - a
-    // click is said as it comes up, a tap's length late - and up with it.
-    this.listen(this.el.scoreAnswersTap, 'pointerdown', (event) => {
-      event.preventDefault();
-      this.runtime.screenKeys.press(TAPPED_ON);
-    });
-    for (const up of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
-      this.listen(this.el.scoreAnswersTap, up, () => {
-        this.runtime.screenKeys.release(TAPPED_ON);
-      });
-    }
-    this.listen(this.el.scoreHearAgain, 'click', () => {
-      const named = this.naming?.asking ?? null;
-      if (named !== null && this.runtime.controller.openedExercise?.namedByEar === true) {
-        this.runtime.controller.hearTheBarNamed(named.measureIndex);
-        return;
-      }
-      this.runtime.controller.hearTheQuestionAgain();
-    });
+    this.solfege.listenToTheList();
     this.listen(this.el.sketchesNew, 'click', () => {
       const now = Date.now();
       const sketch = this.runtime.sketches.begin(
@@ -10349,542 +10097,8 @@ export class AppView {
     } else if (sketches) {
       this.renderSketches();
     } else {
-      this.setTheSolfegeListAsItWasLeft();
+      this.solfege.setTheSolfegeListAsItWasLeft();
     }
-  }
-
-  /**
-   * Sets the Solfege list as it was left: each choice it still offers, and
-   * the intervals a round asks where any of them is still one there is.
-   */
-  private putBackWhatTheSolfegeListAsked(): void {
-    const asked = this.runtime.controller.settings.solfegeAsked;
-    for (const list of this.el.solfege.querySelectorAll<HTMLSelectElement>('select')) {
-      const was = asked[theChoiceOf(list)];
-      if (was !== undefined && [...list.options].some((option) => option.value === was)) {
-        list.value = was;
-      }
-    }
-    const intervals = (asked['intervals-which'] ?? '')
-      .split(',')
-      .map(Number)
-      .filter((semitones) => INTERVALS.some((interval) => interval.semitones === semitones));
-    if (intervals.length > 0) {
-      this.intervalsAsked.clear();
-      for (const semitones of intervals) {
-        this.intervalsAsked.add(semitones);
-      }
-    }
-  }
-
-  /** The Solfege list as it was left: filled, set, and filled again, since a list of keys is named in the mode or scale beside it. */
-  private setTheSolfegeListAsItWasLeft(): void {
-    this.fillTheSolfegeLists();
-    this.putBackWhatTheSolfegeListAsked();
-    this.fillTheSolfegeLists();
-  }
-
-  /**
-   * A button of the Solfege list: opens what it opens and, where something
-   * opened, keeps which it was and when - what "whatever I had open last"
-   * asks of the list as the app starts.
-   */
-  private opensFromTheSolfegeList(button: HTMLButtonElement, open: () => Promise<boolean>): void {
-    const name = theChoiceOf(button);
-    this.solfegeOpens.set(name, open);
-    this.listen(button, 'click', () => {
-      void open().then((opened) => {
-        if (opened) {
-          this.keepWhatTheSolfegeListAsks({ opened: name, 'opened-at': String(Date.now()) });
-        }
-      });
-    });
-  }
-
-  /** The exercise of the Solfege list opened last, and when, where one was and its button is still there. */
-  private get theSolfegeOpenedLast(): { readonly open: () => Promise<boolean>; readonly atMs: number } | null {
-    const asked = this.runtime.controller.settings.solfegeAsked;
-    const open = this.solfegeOpens.get(asked['opened'] ?? '');
-    const atMs = Number(asked['opened-at']);
-    return open === undefined || !Number.isFinite(atMs) ? null : { open, atMs };
-  }
-
-  /** Keeps a choice of the Solfege list, with the rest of what it asks. */
-  private keepWhatTheSolfegeListAsks(changes: Readonly<Record<string, string>>): void {
-    const { controller } = this.runtime;
-    controller.updateSettings({ solfegeAsked: { ...controller.settings.solfegeAsked, ...changes } });
-  }
-
-  /** Fills every list of the Solfege list that is empty, and names its keys in the scale or mode chosen beside them. */
-  private fillTheSolfegeLists(): void {
-    this.nameTheKeysOfTheScaleComplex();
-    this.showTheIntervalsAsked();
-    this.showTheDictationAsked();
-    if (this.el.solfegeChordsAsks.options.length === 0) {
-      this.el.solfegeChordsAsks.replaceChildren(
-        new Option('Their quality', 'quality'),
-        new Option('Their quality and position', 'positions'),
-        new Option('Triads and sevenths', 'sevenths'),
-      );
-    }
-    if (this.el.solfegeKeysAs.options.length === 0) {
-      this.el.solfegeKeysAs.replaceChildren(new Option('Major keys', 'major'), new Option('Minor keys', 'minor'), new Option('Either', 'either'));
-    }
-    if (this.el.solfegeFunctionsMode.options.length === 0) {
-      this.el.solfegeFunctionsMode.replaceChildren(new Option('Major', 'major'), new Option('Minor', 'minor'));
-    }
-    this.nameTheKeysOfTheList(this.el.solfegeFunctionsKey, this.el.solfegeFunctionsMode.value === 'minor' ? 'minor' : 'major');
-    this.showTheProgressionsAsked();
-    if (this.el.solfegeRhythmLevel.options.length === 0) {
-      this.el.solfegeRhythmLevel.replaceChildren(new Option('Crotchets, quavers and minims', 'simple'), new Option('Dotted notes and semiquavers too', 'dotted'));
-    }
-    if (this.el.solfegeCadencesMode.options.length === 0) {
-      this.el.solfegeCadencesMode.replaceChildren(new Option('Major', 'major'), new Option('Minor', 'minor'));
-    }
-    this.nameTheKeysOfTheList(this.el.solfegeCadencesKey, this.el.solfegeCadencesMode.value === 'minor' ? 'minor' : 'major');
-    if (this.el.solfegeTransposeMode.options.length === 0) {
-      this.el.solfegeTransposeMode.replaceChildren(new Option('Major', 'major'), new Option('Minor', 'minor'));
-      this.el.solfegeTransposeBy.replaceChildren(...TRANSPOSITION_NAMES.map((name) => new Option(TRANSPOSITIONS[name].called, name)));
-    }
-    this.nameTheKeysOfTheList(this.el.solfegeTransposeKey, this.el.solfegeTransposeMode.value === 'minor' ? 'minor' : 'major');
-  }
-
-  /**
-   * Fills the lists a progression is asked by: which, named by its numerals
-   * in the mode chosen - "ii7–V7–I", "iiø7–V7–i" - the key, the mode, and
-   * whether in that key or through every key; each choice kept as the mode
-   * changes.
-   */
-  private showTheProgressionsAsked(): void {
-    const minor = this.el.solfegeProgressionsMode.value === 'minor';
-    if (this.el.solfegeProgressionsMode.options.length === 0) {
-      this.el.solfegeProgressionsMode.replaceChildren(new Option('Major', 'major'), new Option('Minor', 'minor'));
-      this.el.solfegeProgressionsWhere.replaceChildren(new Option('In this key', 'one'), new Option('Through every key', 'every'));
-    }
-    const which = this.el.solfegeProgressionsWhich.value;
-    this.el.solfegeProgressionsWhich.replaceChildren(...PROGRESSION_NAMES.map((name) => new Option(theProgressionNamed(name, minor), name)));
-    if (which !== '') {
-      this.el.solfegeProgressionsWhich.value = which;
-    }
-    this.nameTheKeysOfTheList(this.el.solfegeProgressionsKey, minor ? 'minor' : 'major');
-  }
-
-  /** Opens an exercise of the solfege list as a score is opened: on no shelf, so a playback of it goes on to no other piece. */
-  private async openTheExercise(exercise: Exercise): Promise<void> {
-    this.el.sheetScores.hidden = true;
-    await this.pickUpTheFile(exercise);
-    this.runtime.controller.playOnlyTheScoreOpen();
-  }
-
-  /**
-   * Fills the lists a melodic dictation is asked by: major or minor, every
-   * key of the one chosen by its tonic - kept by its signature when the mode
-   * changes - how long a phrase is, and its rhythm.
-   */
-  private showTheDictationAsked(): void {
-    const fill = (list: HTMLSelectElement, options: readonly (readonly [string, string])[]): void => {
-      if (list.options.length === 0) {
-        list.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
-      }
-    };
-    fill(this.el.solfegeDictationMode, [
-      ['major', 'Major'],
-      ['minor', 'Minor'],
-    ]);
-    fill(
-      this.el.solfegeDictationBars,
-      DICTATION_LENGTHS.map((bars) => [String(bars), `${String(bars)} bars`] as const),
-    );
-    fill(
-      this.el.solfegeDictationRhythm,
-      DICTATION_RHYTHMS.map((rhythm) => [rhythm, DICTATION_RHYTHM_NAMES[rhythm]] as const),
-    );
-    this.nameTheKeysOfTheList(this.el.solfegeDictationKey, this.el.solfegeDictationMode.value === 'minor' ? 'minor' : 'major');
-  }
-
-  /**
-   * Fills a list of keys by their signatures, seven flats to seven sharps,
-   * each named in the scale given - the key chosen kept by its signature, so
-   * A minor turned major is C major, as the signature has it.
-   */
-  private nameTheKeysOfTheList(list: HTMLSelectElement, scale: ScaleName): void {
-    const fifths = list.value === '' ? 0 : Number(list.value);
-    list.replaceChildren(...Array.from({ length: 15 }, (_, at) => at - 7).map((each) => new Option(theNameOfTheKey({ fifths: each, scale }), String(each))));
-    list.value = String(fifths);
-  }
-
-  /** Opens a round of melodic dictation as the sheet asks for it - played back or named, another each time. */
-  private async openTheMelodicDictation(round: (asked: DictationAsked) => Exercise): Promise<void> {
-    const asked = {
-      fifths: Number(this.el.solfegeDictationKey.value),
-      minor: this.el.solfegeDictationMode.value === 'minor',
-      bars: DICTATION_LENGTHS.find((bars) => String(bars) === this.el.solfegeDictationBars.value) ?? 2,
-      rhythm: DICTATION_RHYTHMS.find((rhythm) => rhythm === this.el.solfegeDictationRhythm.value) ?? 'crotchets',
-    };
-    await this.openTheRound(() => round({ ...asked, seed: aFreshSeed() }));
-  }
-
-  /**
-   * Opens a round of the solfege list, keeping how it was made: the end of
-   * the round offers another, the same asked with other notes, where it
-   * used to end with nowhere to go but back to the list.
-   */
-  private async openTheRound(make: () => Exercise): Promise<void> {
-    const round = make();
-    // Kept before it is opened, being the music the controller is handed:
-    // the page is up and answered while the opening still finishes.
-    this.roundAgain = { of: round, make };
-    await this.openTheExercise(round);
-  }
-
-  /** How another round of the music open is made, where it is a round of the solfege list. */
-  private get anotherRound(): (() => Exercise) | null {
-    const again = this.roundAgain;
-    return again !== null && again.of === this.runtime.controller.openedExercise ? again.make : null;
-  }
-
-  /** Opens another round of the one open, where it is a round of the solfege list. */
-  private async openAnotherRound(): Promise<void> {
-    const make = this.anotherRound;
-    if (make !== null) {
-      await this.openTheRound(make);
-    }
-  }
-
-  /**
-   * Draws the intervals a round by ear may ask, each chosen or not, and the
-   * ways they may be heard; and dims the button that opens a round while
-   * none is chosen, saying why.
-   */
-  private showTheIntervalsAsked(): void {
-    const which = this.el.solfegeIntervalsWhich;
-    if (which.childElementCount === 0) {
-      which.replaceChildren(
-        ...INTERVALS.map((interval) => {
-          const chip = this.doc.createElement('button');
-          chip.type = 'button';
-          chip.className = 'solfege__chip';
-          chip.dataset['semitones'] = String(interval.semitones);
-          chip.textContent = interval.short;
-          chip.title = interval.called;
-          chip.setAttribute('aria-label', interval.called);
-          return chip;
-        }),
-      );
-    }
-    for (const chip of which.querySelectorAll<HTMLElement>('[data-semitones]')) {
-      chip.setAttribute('aria-pressed', String(this.intervalsAsked.has(Number(chip.dataset['semitones']))));
-    }
-    const ways = this.el.solfegeIntervalsWay;
-    if (ways.options.length === 0) {
-      ways.replaceChildren(...INTERVAL_WAYS.map((way) => new Option(INTERVAL_WAY_NAMES[way], way)));
-    }
-    const none = this.intervalsAsked.size === 0;
-    // Named with the words on them, which are what a reader would say to ask for them.
-    sayWhetherIdle(this.el.solfegeIntervalsOpen, none ? 'Hear & play back: choose an interval or more to be asked' : 'Hear & play back ten intervals', none);
-    sayWhetherIdle(this.el.solfegeIntervalsNameThem, none ? 'Read & name: choose an interval or more to be asked' : 'Read & name ten intervals', none);
-    sayWhetherIdle(this.el.solfegeIntervalsHearName, none ? 'Hear & name: choose an interval or more to be asked' : 'Hear & name ten intervals', none);
-  }
-
-  /**
-   * Opens a round of the intervals the sheet asks for, the way it asks -
-   * played back by ear, or named - another round each time, as a dictation
-   * is another each lesson.
-   */
-  private async openTheIntervals(how: 'by ear' | 'by name' | 'named by ear'): Promise<boolean> {
-    if (this.intervalsAsked.size === 0) {
-      return false;
-    }
-    const way = INTERVAL_WAYS.find((each) => each === this.el.solfegeIntervalsWay.value) ?? 'up';
-    const asked = { semitones: [...this.intervalsAsked], way };
-    const round = how === 'by ear' ? theIntervalsByEar : how === 'by name' ? theIntervalsNamed : theIntervalsNamedByEar;
-    await this.openTheRound(() => round({ ...asked, seed: aFreshSeed() }));
-    return true;
-  }
-
-  /**
-   * Fills the lists a scale complex is asked for by: its scales, and every
-   * key of the one chosen by its tonic, from seven flats to seven sharps -
-   * the key kept by its signature when the scale changes, so A minor turned
-   * major is C major, as the signature has it.
-   */
-  private nameTheKeysOfTheScaleComplex(): void {
-    const scaleList = this.el.solfegeComplexScale;
-    if (scaleList.options.length === 0) {
-      scaleList.replaceChildren(
-        ...SCALE_COMPLEX_SCALES.map((scale) => {
-          const called = SCALES[scale].called;
-          return new Option(`${called.charAt(0).toUpperCase()}${called.slice(1)}`, scale);
-        }),
-      );
-    }
-    this.nameTheKeysOfTheList(this.el.solfegeComplexKey, this.theScaleOfTheComplexAsked());
-  }
-
-  /** The scale the sheet asks a scale complex in. */
-  private theScaleOfTheComplexAsked(): ScaleOfTheComplex {
-    return SCALE_COMPLEX_SCALES.find((scale) => scale === this.el.solfegeComplexScale.value) ?? 'major';
-  }
-
-  /**
-   * Begins asking the questions an exercise of naming asks, from its first;
-   * or, for music that is played, puts the answers away.
-   */
-  private askToNameIt(exercise: Exercise): void {
-    clearTimeout(this.nextQuestionTimer);
-    this.questionHeard = null;
-    this.naming = exercise.byName === undefined ? null : new NamingRound(exercise.byName);
-    this.showTheQuestion();
-  }
-
-  /**
-   * Greys the marker while the bar it stands on is played to the reader, a
-   * rhythm to tap back: until then no press begins it, and the marker in its
-   * own colour would say it was waiting for one. `null` gives it back now.
-   */
-  private showTheBarBeingHeard(untilMs: number | null): void {
-    clearTimeout(this.heardTimer);
-    if (untilMs === null) {
-      delete this.el.score.dataset['hearing'];
-      return;
-    }
-    this.el.score.dataset['hearing'] = 'true';
-    this.heardTimer = setTimeout(() => {
-      delete this.el.score.dataset['hearing'];
-    }, Math.max(0, untilMs - this.runtime.clock.now()));
-  }
-
-  /**
-   * Shows the question being asked: the marker on its bar, the part of it
-   * asked now and that part's choices, under what was picked for the parts
-   * before it - one row of choices at a time, so a question of four chords
-   * takes no more room than one of an interval. Answered, the row of what
-   * was picked says which were right, the right answer beside each that
-   * was not, until it is moved on from. Over, the round says how it went.
-   * For music played back, in the same place, what it asks and where it is
-   * answered.
-   */
-  private showTheQuestion(): void {
-    const round = this.naming;
-    const exercise = this.runtime.controller.openedExercise;
-    const playedBack = exercise?.playedBack;
-    this.el.scoreAnswers.hidden = round === null && playedBack === undefined;
-    this.sayHowManyInARow();
-    // The room the answers take at the top of the page, kept clear of the music.
-    this.el.scoreAnswersNext.hidden = true;
-    // Another round, once this one is over: every question answered, or the
-    // music played back played through.
-    const over = round === null ? exercise !== null && this.playedThrough === exercise : round.asking === null;
-    this.el.scoreAnswersAgain.hidden = !over;
-    // A rhythm can be tapped on the screen as well as on the keys - while
-    // there is a run to tap it into: played through, it is begun again by ▶.
-    this.el.scoreAnswersTap.hidden = round !== null || (playedBack?.inTime ?? false) === false || !this.el.scoreAnswersAgain.hidden;
-    if (round === null) {
-      // Music played back is answered on the keys: the place says only how.
-      if (playedBack === undefined) {
-        delete this.el.score.dataset['asking'];
-      } else {
-        this.el.score.dataset['asking'] = playedBack.inTime === false ? 'played-back' : 'tapped-back';
-        // Played through, how it is played is known: what is left is what next,
-        // short enough to stand beside the button that offers it.
-        this.el.scoreAnswersAsks.textContent = this.el.scoreAnswersAgain.hidden
-          ? theTaskOfMusicPlayedBack(playedBack)
-          : 'Played through: ▶ to play it again, or another round.';
-        this.el.scoreAnswersParts.replaceChildren();
-      }
-      return;
-    }
-    this.el.score.dataset['asking'] = 'named';
-    const question = round.asking;
-    if (question === null || exercise === null) {
-      const { right, of } = round.score;
-      this.el.scoreAnswersAsks.textContent = `${String(right)} of ${String(of)} right.`;
-      this.el.scoreAnswersParts.replaceChildren();
-      return;
-    }
-    if (this.placedOnBar !== question.measureIndex) {
-      this.beginAt(question.measureIndex);
-    }
-    // Heard, as it is asked: once, and again only when asked again.
-    if (this.questionHeard !== question && exercise.namedByEar === true) {
-      this.questionHeard = question;
-      this.runtime.controller.hearTheBarNamed(question.measureIndex);
-    }
-    const answered = round.answered;
-    const picked = answered?.picked ?? round.pickedSoFar;
-    const asking = answered === null ? picked.findIndex((each) => each === null) : -1;
-    const part = question.parts[asking];
-    const where = `${String(round.place + 1)} of ${String(round.questions.length)} · bar ${String(barNumberOf(exercise, question.measureIndex))}`;
-    this.el.scoreAnswersAsks.textContent = part === undefined ? where : `${where}: ${part.asks.toLowerCase()}?`;
-    // What was picked, part by part - judged, once it all is, and then each
-    // a button that plays the question as that answer would have it, where
-    // an answer is a sound: the one picked heard beside the right one.
-    const given = this.doc.createElement('div');
-    given.className = 'score__answers-row score__answers-given';
-    const chipOf = (part: number, choice: string, title: string): HTMLElement => {
-      if (answered === null || question.parts[part]?.heardAs?.[choice] === undefined) {
-        const chip = this.doc.createElement('span');
-        chip.className = 'solfege__chip';
-        chip.textContent = choice;
-        chip.title = title;
-        return chip;
-      }
-      const chip = this.doc.createElement('button');
-      chip.type = 'button';
-      chip.className = 'solfege__chip';
-      chip.textContent = choice;
-      chip.title = `${title} - hear it`;
-      chip.dataset['hear'] = choice;
-      chip.dataset['part'] = String(part);
-      return chip;
-    };
-    question.parts.forEach((each, at) => {
-      const choice = picked[at];
-      if (choice === null || choice === undefined) {
-        return;
-      }
-      const said = chipOf(at, choice, each.asks);
-      if (answered !== null) {
-        said.dataset['verdict'] = choice === each.answer ? 'right' : 'wrong';
-      }
-      given.append(said);
-      if (answered !== null && choice !== each.answer) {
-        const right = chipOf(at, each.answer, `${each.asks}: the right answer`);
-        right.dataset['verdict'] = 'right';
-        given.append(right);
-      }
-    });
-    // Wrong, it waits to be moved on from: there is the right answer to see, and to hear.
-    this.el.scoreAnswersNext.hidden = answered === null || answered.right;
-    const rows: HTMLElement[] = [];
-    if (part !== undefined) {
-      const row = this.doc.createElement('div');
-      row.className = 'score__answers-row';
-      row.setAttribute('role', 'group');
-      row.setAttribute('aria-label', part.asks);
-      row.append(
-        ...part.choices.map((choice) => {
-          const chip = this.doc.createElement('button');
-          chip.type = 'button';
-          chip.className = 'solfege__chip';
-          chip.textContent = choice;
-          chip.dataset['part'] = String(asking);
-          chip.dataset['choice'] = choice;
-          return chip;
-        }),
-      );
-      rows.push(row);
-    }
-    // The choices first, under the question, and what was picked under them:
-    // a phrase picks a note at a time, and its row grows past the strip.
-    if (given.childElementCount > 0) {
-      rows.push(given);
-    }
-    this.el.scoreAnswersParts.replaceChildren(...rows);
-  }
-
-  /**
-   * A press on the answers: a choice picked for its part of the question,
-   * which is judged once every part is and moved on from a moment later -
-   * or at once, by another press while it shows how it went.
-   */
-  private answerTheQuestion(event: Event): void {
-    const round = this.naming;
-    if (round === null) {
-      return;
-    }
-    if (round.answered !== null) {
-      clearTimeout(this.nextQuestionTimer);
-      this.moveOnFrom(round);
-      return;
-    }
-    const chip = (event.target as Element | null)?.closest<HTMLElement>('[data-choice]');
-    const part = Number(chip?.dataset['part']);
-    const choice = chip?.dataset['choice'];
-    if (choice === undefined || !Number.isInteger(part) || !round.pick(part, choice)) {
-      return;
-    }
-    // Answered - the question still the one asked until it is moved on from - a bar heard goes on the page, to see what was heard.
-    const asked = round.asking;
-    if (round.answered !== null && asked !== null) {
-      this.runtime.controller.showTheBarNamed(asked.measureIndex);
-    }
-    this.showTheQuestion();
-    // Moved on from by itself only where it was right: a wrong answer waits,
-    // there being the right one to see and to hear.
-    if (round.answered !== null && round.answers.at(-1)?.right === true) {
-      this.nextQuestionTimer = setTimeout(() => {
-        if (this.naming === round) {
-          this.moveOnFrom(round);
-        }
-      }, NEXT_QUESTION_AFTER_MS);
-    }
-  }
-
-  /**
-   * How many questions have been answered right one after another, beside
-   * the question - nothing before the first right one - and once they are
-   * over, the most there were: a round of naming's, or the questions of
-   * music played back that the run found with no key wrong.
-   */
-  private sayHowManyInARow(): void {
-    const round = this.naming;
-    const controller = this.runtime.controller;
-    const found = controller.openedExercise?.playedBack === undefined ? null : controller.questionsFoundInARow;
-    const status = controller.session?.status;
-    const run =
-      round !== null
-        ? { inARow: round.inARow, most: round.mostInARow, over: round.over }
-        : found === null
-          ? null
-          : { ...found, over: status === 'completed' || status === 'aborted' };
-    const said =
-      run === null ? '' : run.over ? (run.most > 1 ? `best ${String(run.most)} in a row` : '') : run.inARow > 0 ? `${String(run.inARow)} in a row` : '';
-    const streak = this.el.scoreAnswersStreak;
-    streak.value = said;
-    streak.hidden = said === '';
-  }
-
-  /**
-   * Moves a round of naming on from the question answered - and, where that
-   * was its last, keeps how the round went among the readings.
-   */
-  private moveOnFrom(round: NamingRound): void {
-    if (round.next() && round.over) {
-      this.runtime.controller.recordTheRoundNamed(round.score);
-    }
-    this.showTheQuestion();
-  }
-
-  /**
-   * Says on the page whether its music is played back: the modes dimmed,
-   * saying why - such music is answered as it is heard or read, whatever
-   * they say for music that is read - and, where it is heard, the button
-   * that plays its question again.
-   */
-  private showWhatIsPlayedBack(exercise: Exercise): void {
-    const playedBack = exercise.playedBack !== undefined;
-    this.el.scoreHearAgain.hidden = exercise.playedBack?.heard !== true && exercise.namedByEar !== true;
-    sayWhetherIdle(
-      this.el.focusModes,
-      playedBack
-        ? 'Modes: this page is answered on the keys as it asks, whatever they say for music that is read'
-        : exercise.byName !== undefined
-          ? 'Modes: this page is answered with the buttons above, not played'
-          : 'Modes',
-      !this.runtime.controller.theModesApply,
-    );
-    // And what they would play it with, said on Start and in the corner, only where they do.
-    this.showTheModes();
-  }
-
-  /**
-   * Opens the scale complex the sheet asks for, as a score is opened: on no
-   * shelf, so a playback of it goes on to no other piece.
-   */
-  private async openTheScaleComplex(): Promise<void> {
-    const exercise = theScaleComplex({ fifths: Number(this.el.solfegeComplexKey.value), scale: this.theScaleOfTheComplexAsked() });
-    await this.openTheExercise(exercise);
   }
 
   renderSketches(): void {
@@ -11360,7 +10574,7 @@ export class AppView {
     // A score is the same score however often it is opened; only a generated
     // page has another one behind it - and a round of the solfege list another
     // round, which is what the button offers there.
-    const again = this.anotherRound !== null;
+    const again = this.solfege.anotherRound !== null;
     this.el.verdictFresh.hidden = !again && !this.aGeneratedPageIsOpen();
     this.el.verdictFresh.textContent = again ? 'Another round' : 'A fresh exercise';
     this.el.result.replaceChildren();

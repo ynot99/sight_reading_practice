@@ -193,9 +193,8 @@ export type TheViewOfTheSketch = Pick<
   | 'changeTheSketchShowing'
   | 'showWhereTheSketchChanged'
   | 'silenceTheChosen'
-  | 'chooseTheMark'
+  | 'changesAtABeat'
   | 'chordsBeside'
-  | 'copyTheMarkChosen'
   | 'doc'
   | 'drawTheRollInto'
   | 'drawnScene'
@@ -204,11 +203,9 @@ export type TheViewOfTheSketch = Pick<
   | 'isOnThePedal'
   | 'isOnTheRuler'
   | 'lightTheSoundingRows'
-  | 'markChosenAtMs'
   | 'notesCopiedHere'
   | 'paintTheRoll'
   | 'panned'
-  | 'pasteTheChange'
   | 'putTheHeadAt'
   | 'putTheHeadWhereItWasTapped'
   | 'rollAtMs'
@@ -217,7 +214,6 @@ export type TheViewOfTheSketch = Pick<
   | 'runtime'
   | 'sayWhatCanBeChanged'
   | 'sayWhetherThereIsAnythingToPaste'
-  | 'takeTheMarkAway'
   | 'theGripOnTheSlice'
   | 'theKeyUnder'
   | 'theMomentUnder'
@@ -500,7 +496,7 @@ export class SketchEditing {
     const chosen = keys.map((key) => ({ midi: key.midi, downAtMs: key.downAtMs }));
     if (chosen.length > 0) {
       // One thing chosen at a time: see `chooseTheMark`.
-      this.host.markChosenAtMs = null;
+      this.host.changesAtABeat.markChosenAtMs = null;
     }
     if (showing !== null && sketch !== undefined) {
       this.host.theOtherRollShowing = { ...showing, sketch: { ...sketch, chosen } };
@@ -1225,21 +1221,21 @@ export class SketchEditing {
     if (!this.host.theOtherRollShowing.sketch.editing) {
       return;
     }
-    if (this.host.markChosenAtMs !== null && (event.key === 'Escape' || event.key === 'Delete' || event.key === 'Backspace')) {
+    if (this.host.changesAtABeat.markChosenAtMs !== null && (event.key === 'Escape' || event.key === 'Delete' || event.key === 'Backspace')) {
       // A flag chosen answers first: let go of, or taken away.
       event.preventDefault();
       event.stopImmediatePropagation();
       if (event.key === 'Escape') {
-        this.host.chooseTheMark(null);
+        this.host.changesAtABeat.chooseTheMark(null);
       } else {
-        this.host.takeTheMarkAway(this.host.markChosenAtMs);
+        this.host.changesAtABeat.takeTheMarkAway(this.host.changesAtABeat.markChosenAtMs);
       }
       return;
     }
     const copying = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.code === 'KeyC' || event.code === 'KeyX');
-    if (this.host.markChosenAtMs !== null && copying) {
+    if (this.host.changesAtABeat.markChosenAtMs !== null && copying) {
       event.preventDefault();
-      this.host.copyTheMarkChosen(event.code === 'KeyX');
+      this.host.changesAtABeat.copyTheMarkChosen(event.code === 'KeyX');
       return;
     }
     if (event.key === 'Escape' && this.host.chordsBeside.chordsBeingForgotten) {
@@ -1386,7 +1382,7 @@ export class SketchEditing {
       this.pasteTheNotes(notes);
     } else if (change !== null) {
       event.preventDefault();
-      this.host.pasteTheChange(change);
+      this.host.changesAtABeat.pasteTheChange(change);
     }
   }
 
@@ -1408,11 +1404,11 @@ export class SketchEditing {
       if (notes !== null) {
         this.pasteTheNotes(notes);
       } else if (change !== null) {
-        this.host.pasteTheChange(change);
+        this.host.changesAtABeat.pasteTheChange(change);
       } else if (this.host.notesCopiedHere !== null) {
         this.pasteTheNotes(this.host.notesCopiedHere);
       } else if (this.host.changeCopiedHere !== null) {
-        this.host.pasteTheChange(this.host.changeCopiedHere);
+        this.host.changesAtABeat.pasteTheChange(this.host.changeCopiedHere);
       }
     });
   }

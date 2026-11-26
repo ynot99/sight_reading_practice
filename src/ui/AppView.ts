@@ -81,20 +81,15 @@ import { tapsWith, tempoOfTaps } from '../application/tapTempo.js';
 import { alterationSign, midiToLabel } from '../domain/model/Pitch.js';
 import {
   barsAreHeardIn,
-  takeWithTheKeyFrom,
   theBeatOfTheClickAt,
   theChangesOfTheClick,
   theKeyChangesOf,
   theKeyOfTheMusicAt,
   theClickInAnotherMetre,
   theClickOfTheTake,
-  takeWithTheDynamicFrom,
-  thePlayingWithABarInserted,
   theDynamicAt,
   theDynamicsOf,
-  theSectionAt,
   theSectionsOf,
-  takeWithTheSectionAt,
   LOUDNESS_UNMARKED,
   type NoteLoudness,
   thePaceOfTheClick,
@@ -222,8 +217,17 @@ import {
 import { RollNavigation } from './rollNavigation.js';
 import { SketchRecording } from './sketchRecording.js';
 import { ChordsBeside, theChordAskedForOnTheCircle, theNameOfTheKeys, theUsualLoudness, type ChordWritten } from './chordsBeside.js';
+import { ChangesAtABeat } from './changesAtABeat.js';
 import { sayWhetherIdle } from './dom.js';
-import { MILLISECONDS_A_MINUTE, ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
+import {
+  FASTEST_SKETCH_BPM,
+  MILLISECONDS_A_MINUTE,
+  ROLL_CLICK_LEAD_MS,
+  RUN_ROLL_ID,
+  SLICE_EDGE_MS,
+  SLOWEST_SKETCH_BPM,
+  TAKE_TICK_MS,
+} from './rollTiming.js';
 
 /** What happened to the settings, as the status line says it. */
 const SETTINGS_WENT: Readonly<Record<SettingsSyncOutcome, string>> = {
@@ -244,12 +248,10 @@ import {
   rollOfTheTake,
   takeWithTheKeysChanged,
   takeWithTheNotesPasted,
-  thePlayingWithABarTakenOut,
   theMusicsBeats,
   type ArpeggioWay,
   theBarsAcross,
   theFurthestASliceGoes,
-  theClipboardTextOfTheChange,
   type ChangeCopied,
   theKeysOfTheTake,
   type NoteCopied,
@@ -622,18 +624,6 @@ function theSketchesSynced(sketches: SketchSyncOutcome): string {
 }
 
 /**
- * The dynamic marked on a moment, and whether reached gradually, as a change
- * copied says one: none where the moment is marked in the one before it.
- */
-function theDynamicMarkedAt(events: readonly MidiFileEvent[], atMs: number): { readonly dynamic?: DynamicLevel; readonly gradually?: true } {
-  const here = theDynamicAt(events, atMs);
-  if (here === null || here === theDynamicAt(events, atMs - 1)) {
-    return {};
-  }
-  return { dynamic: here, ...(theDynamicReachedGraduallyAt(events, atMs) ? { gradually: true } : {}) };
-}
-
-/**
  * A dynamic as its flag says it: its level, after a hairpin opening or
  * closing towards it where it is reached gradually from the one before.
  */
@@ -648,22 +638,12 @@ function theNameOfTheDynamic(
   return `${DYNAMIC_LEVELS.indexOf(dynamic.level) > DYNAMIC_LEVELS.indexOf(from.level) ? '<' : '>'} ${dynamic.level}`;
 }
 
-/** Whether the dynamic marked on a moment is reached gradually from the one before. */
-function theDynamicReachedGraduallyAt(events: readonly MidiFileEvent[], atMs: number): boolean {
-  return theDynamicsOf(events).some((dynamic) => Math.abs(dynamic.atMs - atMs) < 1 && dynamic.gradually === true);
-}
-
 /** How the way a chord is broken is said on its button. */
 const ARPEGGIO_WAYS: Readonly<Record<ArpeggioWay, string>> = {
   up: 'up',
   down: 'down',
   upAndDown: 'up and back down',
 };
-
-/** Where a beat is, as a change on it is named: "bar 3", or "bar 3, beat 2" inside the bar. */
-function thePlaceOfTheBeat(beat: { readonly bar: number; readonly beat: number }): string {
-  return beat.beat === 0 ? `bar ${String(beat.bar)}` : `bar ${String(beat.bar)}, beat ${String(beat.beat + 1)}`;
-}
 
 /**
  * A canvas whose size is already known, so the painter is told it rather than
@@ -1414,10 +1394,6 @@ const INTERVAL_WAY_NAMES: Readonly<Record<IntervalWay, string>> = {
   together: 'Together',
 };
 
-/** The paces a sketch may be set to, in crotchets a minute: those a metronome offers. */
-const SLOWEST_SKETCH_BPM = 20;
-const FASTEST_SKETCH_BPM = 400;
-
 /** The metres a sketch may be written in: the simple and compound ones a pianist meets. */
 const SKETCH_METRES = ['2/4', '3/4', '4/4', '5/4', '6/4', '2/2', '3/2', '3/8', '5/8', '6/8', '7/8', '9/8', '12/8'] as const;
 
@@ -2064,24 +2040,6 @@ export class AppView {
   rollAtMs = 0;
   /** The sketch and the key the head was last found in, so it is followed into another only when it gets there. */
   private keyAtTheHeadFollowed = '';
-
-  /** The beat a change is being asked about, while the sheet asking is open. */
-  private beatAskedAbout: ReturnType<typeof theBeatOfTheClickAt> = null;
-
-  /** The flag over the ruler chosen to be changed or taken away, by its moment on the run's own clock, or none. */
-  markChosenAtMs: number | null = null;
-
-  /** And the key that beat is in, and the one the beat before it is in - none before the first. */
-  private keyAskedAbout: { readonly here: KeyOfTheMusic; readonly before: KeyOfTheMusic | null } | null = null;
-  /** And the dynamic that beat is marked in, and the one the beat before it is: none where none is marked yet. */
-  /** The name of the section beginning on the beat asked about in the sheet, or nothing. */
-  private sectionAskedAbout = '';
-  private dynamicAskedAbout: {
-    readonly here: DynamicLevel | null;
-    readonly before: DynamicLevel | null;
-    /** Whether the one marked on the beat is reached gradually. */
-    readonly graduallyHere: boolean;
-  } | null = null;
 
   /** What last went down on the drawer's chords, so a menu asked by a finger deletes nothing. */
   private pointerOnTheChords = '';
@@ -2738,6 +2696,7 @@ export class AppView {
   private readonly rollNavigation = new RollNavigation(this);
   private readonly sketchRecording = new SketchRecording(this);
   readonly chordsBeside = new ChordsBeside(this);
+  readonly changesAtABeat = new ChangesAtABeat(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
   private readonly drumLoops = new DrumLoopEditing(this);
   private readonly sketchVersionsSheet = new SketchVersionsSheet(this);
@@ -10032,12 +9991,12 @@ export class AppView {
       // is a click with no press before it.
       if (on instanceof Element && on.closest('.roll__marks') !== null) {
         if ((event as MouseEvent).detail === 0) {
-          this.answerTheFlags(event);
+          this.changesAtABeat.answerTheFlags(event);
         }
         return;
       }
       // Anywhere else, a flag chosen is let go of.
-      this.chooseTheMark(null);
+      this.changesAtABeat.chooseTheMark(null);
       // The ruler places the marker whatever the drawing is for: editing, the
       // notes under it answer a tap, and the marker still has to be put
       // somewhere to listen from.
@@ -10052,7 +10011,7 @@ export class AppView {
       // as the flag's button asks about the one the marker is on - which
       // the first of them put there.
       if (onTheRuler && this.sketchEditing.isASecondTap(mouse, null) && this.theOtherRollShowing?.sketch?.editing === true) {
-        this.askForAChangeAtTheHead();
+        this.changesAtABeat.askForAChangeAtTheHead();
         return;
       }
       if (onTheChords && this.chordsBeside.chooseTheChordTapped(event)) {
@@ -10452,7 +10411,7 @@ export class AppView {
     );
     // Whether there is anything to come from gradually depends on the dynamic chosen.
     this.listen(this.el.rollMarkDynamic, 'change', () => {
-      this.sayWhetherTheDynamicIsReachedGradually();
+      this.changesAtABeat.sayWhetherTheDynamicIsReachedGradually();
     });
     // Another scale names the tonics again, as that scale on each is spelt.
     this.listen(this.el.rollMarkScale, 'change', () => {
@@ -10463,14 +10422,14 @@ export class AppView {
       });
     });
     this.listen(this.el.rollMark, 'click', () => {
-      this.askForAChangeAtTheHead();
+      this.changesAtABeat.askForAChangeAtTheHead();
     });
     this.listen(this.el.rollMarkYes, 'click', () => {
-      this.changeFromTheBeatAsked(
+      this.changesAtABeat.changeFromTheBeatAsked(
         this.el.rollMarkMetre.value,
         Number(this.el.rollMarkTempo.value),
-        this.theKeyAskedFor(),
-        this.theDynamicAskedFor(),
+        this.changesAtABeat.theKeyAskedFor(),
+        this.changesAtABeat.theDynamicAskedFor(),
         this.el.rollMarkReached.value === 'gradually',
         this.el.rollMarkSection.value,
       );
@@ -10503,11 +10462,11 @@ export class AppView {
     });
     this.listen(this.el.rollMarkTempo, 'keydown', (event) => {
       if (event.key === 'Enter') {
-        this.changeFromTheBeatAsked(
+        this.changesAtABeat.changeFromTheBeatAsked(
           this.el.rollMarkMetre.value,
           Number(this.el.rollMarkTempo.value),
-          this.theKeyAskedFor(),
-          this.theDynamicAskedFor(),
+          this.changesAtABeat.theKeyAskedFor(),
+          this.changesAtABeat.theDynamicAskedFor(),
           this.el.rollMarkReached.value === 'gradually',
           this.el.rollMarkSection.value,
         );
@@ -10516,16 +10475,16 @@ export class AppView {
     // Escape and a tap outside press it too.
     this.listen(this.el.rollMarkNo, 'click', () => {
       this.el.sheetRollMark.hidden = true;
-      this.beatAskedAbout = null;
+      this.changesAtABeat.beatAskedAbout = null;
     });
     this.listen(this.el.rollMarkRemove, 'click', () => {
-      this.takeTheChangeAway();
+      this.changesAtABeat.takeTheChangeAway();
     });
     this.listen(this.el.rollMarkDeleteBar, 'click', () => {
-      this.deleteTheBarOfTheBeatAsked();
+      this.changesAtABeat.deleteTheBarOfTheBeatAsked();
     });
     this.listen(this.el.rollMarkInsert, 'click', () => {
-      this.insertABarBeforeTheBeatAsked();
+      this.changesAtABeat.insertABarBeforeTheBeatAsked();
     });
     this.listen(this.el.rollChordsOpen, 'click', () => {
       // The chords are of the notes, and wait for them while the drums are written.
@@ -10737,7 +10696,7 @@ export class AppView {
       }
       // A flag is answered as it is pressed, before the drawing takes the
       // pointer for a drag - which would then take the click as well.
-      if (event.button === 0 && this.answerTheFlags(event)) {
+      if (event.button === 0 && this.changesAtABeat.answerTheFlags(event)) {
         event.preventDefault();
         return;
       }
@@ -14595,7 +14554,7 @@ export class AppView {
   }
 
   /** The key a sketch begins in: its own, which the drawer's lists say. */
-  private theKeyTheSketchBeginsIn(stored: StoredSketch): KeyOfTheMusic {
+  theKeyTheSketchBeginsIn(stored: StoredSketch): KeyOfTheMusic {
     return { fifths: stored.key.fifths, scale: theScaleOfTheKey(stored.key) };
   }
 
@@ -14608,16 +14567,6 @@ export class AppView {
     const atMs = roll === null ? Number.NEGATIVE_INFINITY : this.headIsAtMs() + rollBeganAtMs(roll);
     const key = theKeyOfTheMusicAt(stored.events, this.theKeyTheSketchBeginsIn(stored), atMs);
     return aKeyInTheScale(key.fifths, key.scale);
-  }
-
-  /** The key the sheet's two lists say: the tonic chosen in the scale chosen - as the bar is spelt, where it is the bar's own. */
-  private theKeyAskedFor(): KeyOfTheMusic {
-    const scale = SCALE_NAMES.find((each) => each === this.el.rollMarkScale.value) ?? 'major';
-    const tonic = Number(this.el.rollMarkKey.value);
-    const here = this.keyAskedAbout?.here;
-    return here !== undefined && here.scale === scale && theTonicPitchClass(here.fifths, here.scale) === tonic
-      ? here
-      : { fifths: theSignatureOfTheScale(tonic, scale), scale };
   }
 
   /** Marks on the strip the keys of the scale the cursor is in. */
@@ -14812,7 +14761,7 @@ export class AppView {
   }
 
   /** A key in a tonic's list and a scale's, the tonics named as the scale on each is spelt, the key's own as it is. */
-  private sayTheKeyIn(tonics: HTMLSelectElement, scales: HTMLSelectElement, key: KeyOfTheMusic): void {
+  sayTheKeyIn(tonics: HTMLSelectElement, scales: HTMLSelectElement, key: KeyOfTheMusic): void {
     const tonic = theTonicPitchClass(key.fifths, key.scale);
     for (const option of tonics.options) {
       const pitchClass = Number(option.value);
@@ -14892,7 +14841,7 @@ export class AppView {
    * passage's place, while a sketch is edited; at their average, with a mark
    * for each; and dimmed, with the reason, while none is chosen.
    */
-  private sayHowLoudTheChosenAre(): void {
+  sayHowLoudTheChosenAre(): void {
     const sketch = this.theOtherRollShowing?.sketch;
     this.el.rollPassage.hidden = sketch !== undefined;
     this.el.rollVelocity.hidden = sketch?.editing !== true;
@@ -15063,510 +15012,8 @@ export class AppView {
     return theKeysOfTheTake(stored.events).filter((key) => sketch.chosen.some((each) => sameKey(each, key)));
   }
 
-  /**
-   * Counts the sketch on the drawing in another metre: its bars laid afresh,
-   * its notes where they were. Kept with the sketch, as its key is.
-   */
-  /**
-   * Asks what the music is to change to from the beat the cursor is on or
-   * after: its key, metre and pace, as they are there now, in a sheet over
-   * the drawing; and offers to take a change away where one is on that beat.
-   */
-  private askForAChangeAtTheHead(): void {
-    const roll = this.theRoll();
-    if (roll !== null && this.askAboutTheBeatAt(this.headIsAtMs() + rollBeganAtMs(roll))) {
-      this.showTheSheet(this.el.sheetRollMark);
-    }
-  }
-
-  /**
-   * Sets the sheet to the beat a moment is on or after, on the run's own
-   * clock: its key, metre and pace, and whether a change is on it. Says
-   * whether there is such a beat to ask about. A metre begins a bar, so
-   * chosen on a later beat it is counted from its bar's first, which the
-   * dimmed list says.
-   */
-  private askAboutTheBeatAt(atMs: number): boolean {
-    const showing = this.theOtherRollShowing;
-    const stored = showing?.sketch === undefined ? null : this.theSketchAsDrawn(showing.sketch.id);
-    if (showing === null || stored === null) {
-      return false;
-    }
-    const bar = theBeatOfTheClickAt(stored.events, stored.beats, atMs);
-    if (bar === null) {
-      return false;
-    }
-    this.beatAskedAbout = bar;
-    const begunIn = this.theKeyTheSketchBeginsIn(stored);
-    const keyHere = theKeyOfTheMusicAt(stored.events, begunIn, bar.atMs);
-    // Just before the beat: what the beat before it is in.
-    const keyBefore = bar.before === null ? null : theKeyOfTheMusicAt(stored.events, begunIn, bar.atMs - 1);
-    this.keyAskedAbout = { here: keyHere, before: keyBefore };
-    this.sayTheKeyIn(this.el.rollMarkKey, this.el.rollMarkScale, keyHere);
-    const dynamicHere = theDynamicAt(stored.events, bar.atMs);
-    const dynamicBefore = theDynamicAt(stored.events, bar.atMs - 1);
-    const graduallyHere = theDynamicReachedGraduallyAt(stored.events, bar.atMs);
-    this.dynamicAskedAbout = { here: dynamicHere, before: dynamicBefore, graduallyHere };
-    this.el.rollMarkDynamic.value = dynamicHere ?? '';
-    this.el.rollMarkReached.value = graduallyHere ? 'gradually' : '';
-    this.sectionAskedAbout = theSectionAt(stored.events, bar.atMs);
-    this.el.rollMarkSection.value = this.sectionAskedAbout;
-    this.sayWhetherTheDynamicIsReachedGradually();
-    const metre = `${String(bar.metre.beatsInBar)}/${String(bar.metre.beatType)}`;
-    // A metre the list does not offer, as a score may be in, is offered as it is.
-    if (![...this.el.rollMarkMetre.options].some((option) => option.value === metre)) {
-      this.el.rollMarkMetre.append(new Option(metre, metre));
-    }
-    this.el.rollMarkMetre.value = metre;
-    this.el.rollMarkTempo.value = String(bar.crotchetsPerMinute);
-    const changesHere =
-      bar.before !== null &&
-      keyBefore !== null &&
-      (keyBefore.fifths !== keyHere.fifths ||
-        keyBefore.scale !== keyHere.scale ||
-        bar.before.crotchetsPerMinute !== bar.crotchetsPerMinute ||
-        bar.before.metre.beatsInBar !== bar.metre.beatsInBar ||
-        bar.before.metre.beatType !== bar.metre.beatType);
-    const inside = bar.beat > 0;
-    sayWhetherIdle(
-      this.el.rollMarkMetre,
-      inside ? `A metre begins a bar: chosen here, it changes from the start of bar ${String(bar.bar)}` : 'Time signature',
-      inside,
-    );
-    // A score writes a key's signature at a bar line, so one changed inside a bar is printed from the next.
-    this.el.rollMarkTitle.textContent = inside
-      ? `From ${thePlaceOfTheBeat(bar)}, until the next change. The score shows a key changed here from the next bar.`
-      : `From ${thePlaceOfTheBeat(bar)}, until the next change`;
-    // A dynamic is marked on any beat, the first too, which has nothing else to give back.
-    this.el.rollMarkRemove.hidden = !changesHere && dynamicHere === dynamicBefore && this.sectionAskedAbout === '';
-    // A sketch begins at the bar its first note is in, so a bar put before that one is not kept.
-    sayWhetherIdle(
-      this.el.rollMarkInsert,
-      bar.bar === 1
-        ? 'A sketch begins at the bar its first note is in: there is no bar before it to put an empty one after'
-        : `Insert an empty bar before bar ${String(bar.bar)}, moving everything from it on by a bar`,
-      bar.bar === 1,
-    );
-    // Its notes all in this bar, a sketch would be left with none.
-    const leavesNone = thePlayingWithABarTakenOut(stored.events, stored.beats, bar.atMs) === null;
-    sayWhetherIdle(
-      this.el.rollMarkDeleteBar,
-      leavesNone
-        ? 'Every note of the sketch is in this bar: deleting it would leave none'
-        : `Delete bar ${String(bar.bar)} and everything in it, moving everything after it back by a bar`,
-      leavesNone,
-    );
-    return true;
-  }
-
-  /**
-   * Puts an empty bar in before the bar of the beat asked about, in its
-   * metre and at its pace, and moves everything from it on by as long:
-   * one change, put back as one. None before the first.
-   */
-  private insertABarBeforeTheBeatAsked(): void {
-    const bar = this.beatAskedAbout;
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    this.el.sheetRollMark.hidden = true;
-    this.beatAskedAbout = null;
-    this.keyAskedAbout = null;
-    this.dynamicAskedAbout = null;
-    if (bar === null || bar.bar === 1 || sketch === undefined || stored === null) {
-      return;
-    }
-    const inserted = thePlayingWithABarInserted(stored.events, stored.beats, bar.atMs);
-    this.changeTheSketchShowing(
-      inserted.events,
-      [...sketch.before, asItWas(stored, sketch.chosen)],
-      this.theChosenMovedWith(stored.events, inserted.events, sketch.chosen),
-      inserted.beats,
-    );
-  }
-
-  /**
-   * Takes the bar of the beat asked about out of the sketch, everything in
-   * it with it, and moves everything after it back by as long: one change,
-   * put back as one. None where it would leave no note.
-   */
-  private deleteTheBarOfTheBeatAsked(): void {
-    const bar = this.beatAskedAbout;
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    this.el.sheetRollMark.hidden = true;
-    this.beatAskedAbout = null;
-    this.keyAskedAbout = null;
-    this.dynamicAskedAbout = null;
-    const taken = bar === null || stored === null ? null : thePlayingWithABarTakenOut(stored.events, stored.beats, bar.atMs);
-    if (taken === null || sketch === undefined || stored === null) {
-      return;
-    }
-    this.changeTheSketchShowing(
-      taken.events,
-      [...sketch.before, asItWas(stored, sketch.chosen)],
-      this.theChosenMovedWith(stored.events, taken.events, sketch.chosen),
-      taken.beats,
-    );
-  }
-
-  /**
-   * Dims the sheet's choice of how the dynamic is reached where it has
-   * nothing to come from gradually: no dynamic before the beat, or none
-   * chosen, or the same one, which is no change.
-   */
-  private sayWhetherTheDynamicIsReachedGradually(): void {
-    const before = this.dynamicAskedAbout?.before ?? null;
-    const chosen = this.theDynamicAskedFor();
-    const why =
-      before === null
-        ? 'Nothing is marked before this beat to come from gradually: the dynamic is reached at once'
-        : chosen === null || chosen === before
-          ? `The music is in ${before} already: there is nothing to reach gradually`
-          : `Whether ${chosen} is reached at once here, or gradually from ${before}`;
-    sayWhetherIdle(this.el.rollMarkReached, why, before === null || chosen === null || chosen === before);
-  }
-
-  /** The dynamic the sheet's list says, or none. */
-  private theDynamicAskedFor(): DynamicLevel | null {
-    return DYNAMIC_LEVELS.find((level) => level === this.el.rollMarkDynamic.value) ?? null;
-  }
-
-  /** The beat asked about given back what the beat before it is in: its changes taken away. */
-  private takeTheChangeAway(): void {
-    const bar = this.beatAskedAbout;
-    const before = bar?.before;
-    const keyBefore = this.keyAskedAbout?.before;
-    const keyHere = this.keyAskedAbout?.here;
-    if (bar === null || keyHere === undefined) {
-      return;
-    }
-    // The dynamic of the beat before, or none - the first beat has nothing
-    // else to give back, and keeps its own key, metre and pace.
-    const dynamicBefore = this.dynamicAskedAbout?.before ?? null;
-    // And no section begun here any more.
-    if (before !== null && before !== undefined && keyBefore !== null && keyBefore !== undefined) {
-      this.changeFromTheBeatAsked(
-        `${String(before.metre.beatsInBar)}/${String(before.metre.beatType)}`,
-        before.crotchetsPerMinute,
-        keyBefore,
-        dynamicBefore,
-        false,
-        '',
-      );
-    } else {
-      this.changeFromTheBeatAsked(
-        `${String(bar.metre.beatsInBar)}/${String(bar.metre.beatType)}`,
-        bar.crotchetsPerMinute,
-        keyHere,
-        dynamicBefore,
-        false,
-        '',
-      );
-    }
-  }
-
-  /**
-   * Answers a tap on a flag over the ruler, or on a button under the chosen
-   * one; says whether the tap was one. A flag tapped puts the cursor on its
-   * beat; while the sketch is edited it is chosen, and tapped again once
-   * chosen it is asked about in the sheet. Under the chosen flag, the pencil
-   * asks about it and the bin takes it away.
-   */
-  private answerTheFlags(event: Event): boolean {
-    const target = event.target instanceof Element ? event.target : null;
-    const scene = this.drawnScene;
-    const roll = this.theRoll();
-    if (target === null || scene === null || roll === null || target.closest('.roll__marks') === null) {
-      return false;
-    }
-    const origin = rollBeganAtMs(roll);
-    if (target.closest('.roll__mark-change') !== null && this.markChosenAtMs !== null) {
-      if (this.askAboutTheBeatAt(this.markChosenAtMs)) {
-        this.showTheSheet(this.el.sheetRollMark);
-      }
-      return true;
-    }
-    if (target.closest('.roll__mark-delete') !== null && this.markChosenAtMs !== null) {
-      this.takeTheMarkAway(this.markChosenAtMs);
-      return true;
-    }
-    if (target.closest('.roll__mark-copy') !== null || target.closest('.roll__mark-cut') !== null) {
-      this.copyTheMarkChosen(target.closest('.roll__mark-cut') !== null);
-      return true;
-    }
-    const flag = target.closest<HTMLElement>('.roll__mark');
-    const mark = flag === null ? undefined : scene.marks[Number(flag.dataset['mark'])];
-    if (mark === undefined) {
-      return true;
-    }
-    const atMs = mark.atMs + origin;
-    this.putTheHeadAt(mark.atMs);
-    if (this.theOtherRollShowing?.sketch?.editing !== true) {
-      return true;
-    }
-    if (this.markChosenAtMs !== null && Math.abs(this.markChosenAtMs - atMs) < 1) {
-      if (this.askAboutTheBeatAt(atMs)) {
-        this.showTheSheet(this.el.sheetRollMark);
-      }
-    } else {
-      this.chooseTheMark(atMs);
-    }
-    return true;
-  }
-
-  /** Chooses the flag at a moment on the run's own clock, or lets go of the one chosen. */
-  chooseTheMark(atMs: number | null): void {
-    if (atMs === this.markChosenAtMs) {
-      return;
-    }
-    this.markChosenAtMs = atMs;
-    // One thing chosen at a time, so a copy, a cut or Delete is never a guess at which.
-    if (atMs !== null && this.sketchEditing.theNotesChosen().length > 0) {
-      this.sketchEditing.choose([]);
-    }
-    this.showTheMarkChosen();
-  }
-
-  /**
-   * The chosen flag pressed, and the two buttons under it; the bin dimmed,
-   * with the reason, over the first beat, whose key, metre and pace are the
-   * sketch's own and only changed.
-   */
-  private showTheMarkChosen(): void {
-    const scene = this.drawnScene;
-    const roll = this.theRoll();
-    const marks = this.rollHeads?.marks;
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    if (marks === undefined || scene === null || roll === null) {
-      return;
-    }
-    // Where each flag is, as its title says it: a bar, or a beat inside one.
-    const placeOf = (atMs: number): string => {
-      const beat = stored === null ? null : theBeatOfTheClickAt(stored.events, stored.beats, atMs);
-      return beat === null ? '' : thePlaceOfTheBeat(beat);
-    };
-    const origin = rollBeganAtMs(roll);
-    const chosenAt = this.markChosenAtMs;
-    const chosen = chosenAt === null ? -1 : scene.marks.findIndex((mark) => Math.abs(mark.atMs + origin - chosenAt) < 1);
-    if (chosen < 0 && chosenAt !== null) {
-      // Taken away, or moved off: nothing is chosen any more.
-      this.markChosenAtMs = null;
-    }
-    marks.querySelectorAll<HTMLElement>('.roll__mark').forEach((flag) => {
-      flag.setAttribute('aria-pressed', String(Number(flag.dataset['mark']) === chosen));
-      const mark = scene.marks[Number(flag.dataset['mark'])];
-      const place = placeOf((mark?.atMs ?? 0) + origin);
-      flag.title = `${place.charAt(0).toUpperCase()}${place.slice(1)}: ${mark?.says ?? ''}. Tap to choose it, and again to change it.`;
-      flag.setAttribute('aria-label', flag.title);
-    });
-    const tools = marks.querySelector<HTMLElement>('.roll__mark-tools');
-    const mark = scene.marks[chosen];
-    if (tools === null) {
-      return;
-    }
-    tools.hidden = mark === undefined;
-    if (mark === undefined) {
-      return;
-    }
-    tools.style.setProperty('--roll-at', (mark.atMs / 1000).toFixed(3));
-    const place = placeOf(mark.atMs + origin);
-    const change = tools.querySelector<HTMLButtonElement>('.roll__mark-change');
-    const copy = tools.querySelector<HTMLButtonElement>('.roll__mark-copy');
-    const cut = tools.querySelector<HTMLButtonElement>('.roll__mark-cut');
-    const remove = tools.querySelector<HTMLButtonElement>('.roll__mark-delete');
-    if (change !== null) {
-      change.title = `Change what ${place} is in`;
-      change.setAttribute('aria-label', change.title);
-    }
-    if (copy !== null) {
-      sayWhetherIdle(copy, `Copy the change at ${place}, to paste where the cursor is`, false);
-    }
-    if (cut !== null) {
-      sayWhetherIdle(
-        cut,
-        chosen === 0
-          ? "Cut this change. The first bar's key, metre and pace are the sketch's own: copy them instead."
-          : `Cut the change at ${place}, to paste where the cursor is`,
-        chosen === 0,
-      );
-    }
-    if (remove !== null) {
-      sayWhetherIdle(
-        remove,
-        chosen === 0
-          ? "Take this change away. The first bar's key, metre and pace are the sketch's own: change them instead."
-          : `Take the change at ${place} away`,
-        chosen === 0,
-      );
-    }
-  }
-
-  /**
-   * Copies what the chosen flag changes to the clipboard, as text a paste
-   * here can read back - into this sketch or another - and kept in the page
-   * for the paste button; cutting, takes it away too. The first beat's are
-   * the sketch's own, and are copied but never cut.
-   */
-  copyTheMarkChosen(cutting: boolean): void {
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    const atMs = this.markChosenAtMs;
-    const beat = stored === null || atMs === null ? null : theBeatOfTheClickAt(stored.events, stored.beats, atMs);
-    if (stored === null || atMs === null || beat === null) {
-      return;
-    }
-    if (cutting && beat.before === null) {
-      return;
-    }
-    const begunIn = this.theKeyTheSketchBeginsIn(stored);
-    const key = theKeyOfTheMusicAt(stored.events, begunIn, beat.atMs);
-    const keyBefore = beat.before === null ? null : theKeyOfTheMusicAt(stored.events, begunIn, beat.atMs - 1);
-    const before = beat.before;
-    const change: ChangeCopied = {
-      ...(keyBefore === null || keyBefore.fifths !== key.fifths || keyBefore.scale !== key.scale ? { key } : {}),
-      ...(before === null || before.metre.beatsInBar !== beat.metre.beatsInBar || before.metre.beatType !== beat.metre.beatType
-        ? { metre: beat.metre }
-        : {}),
-      ...(before === null || before.crotchetsPerMinute !== beat.crotchetsPerMinute ? { crotchetsPerMinute: beat.crotchetsPerMinute } : {}),
-      ...theDynamicMarkedAt(stored.events, beat.atMs),
-      ...(theSectionAt(stored.events, beat.atMs) === '' ? {} : { section: theSectionAt(stored.events, beat.atMs) }),
-    };
-    this.changeCopiedHere = change;
-    this.notesCopiedHere = null;
-    this.sayWhetherThereIsAnythingToPaste();
-    // A page not served securely has no clipboard, and a cut there would only take away, as a cut of notes would.
-    const clipboard = this.doc.defaultView?.navigator?.clipboard;
-    if (clipboard === undefined) {
-      return;
-    }
-    void clipboard.writeText(theClipboardTextOfTheChange(change)).catch(() => undefined);
-    if (cutting) {
-      this.takeTheMarkAway(atMs);
-    }
-  }
-
-  /**
-   * Changes the music from the beat the cursor is on or after to what a
-   * change copied says, as the sheet would: what it does not say stays as it
-   * is there. One change, put back as one; its flag chosen.
-   */
-  pasteTheChange(change: ChangeCopied): void {
-    const roll = this.theRoll();
-    if (roll === null || !this.askAboutTheBeatAt(this.headIsAtMs() + rollBeganAtMs(roll))) {
-      return;
-    }
-    const beat = this.beatAskedAbout;
-    const keyHere = this.keyAskedAbout?.here;
-    if (beat === null || keyHere === undefined) {
-      return;
-    }
-    const metre = change.metre ?? beat.metre;
-    this.changeFromTheBeatAsked(
-      `${String(metre.beatsInBar)}/${String(metre.beatType)}`,
-      change.crotchetsPerMinute ?? beat.crotchetsPerMinute,
-      change.key ?? keyHere,
-      change.dynamic ?? this.dynamicAskedAbout?.here ?? null,
-      change.dynamic === undefined ? this.dynamicAskedAbout?.graduallyHere === true : change.gradually === true,
-      // A section where the change copied begins one; otherwise the one here stays.
-      change.section ?? this.sectionAskedAbout,
-    );
-    this.chooseTheMark(beat.atMs);
-  }
-
-  /** Takes the changes at a flag away, its beat given back what the beat before it is in. The first has none before it, and keeps its own. */
-  takeTheMarkAway(atMs: number): void {
-    if (this.askAboutTheBeatAt(atMs)) {
-      this.takeTheChangeAway();
-    }
-  }
-
-  /**
-   * Changes the key, the metre, the pace and the dynamic from the beat asked
-   * about, as far as the next change of each: one change, put back as one. A
-   * metre is counted from the first beat of the beat's bar. A pace past what
-   * a metronome offers is held to it. No dynamic takes away the one marked
-   * on the beat; one is reached gradually from the dynamic before it only
-   * where there is one, and another.
-   */
-  private changeFromTheBeatAsked(
-    metre: string,
-    crotchetsPerMinute: number,
-    key: KeyOfTheMusic,
-    dynamic: DynamicLevel | null,
-    gradually: boolean,
-    section: string,
-  ): void {
-    const bar = this.beatAskedAbout;
-    const sectionHere = this.sectionAskedAbout;
-    this.sectionAskedAbout = '';
-    const keyHere = this.keyAskedAbout?.here ?? null;
-    const dynamicHere = this.dynamicAskedAbout?.here ?? null;
-    const dynamicBefore = this.dynamicAskedAbout?.before ?? null;
-    const graduallyHere = this.dynamicAskedAbout?.graduallyHere === true;
-    this.dynamicAskedAbout = null;
-    const showing = this.theOtherRollShowing;
-    const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    const [beatsInBar, beatType] = metre.split('/').map(Number);
-    this.el.sheetRollMark.hidden = true;
-    this.beatAskedAbout = null;
-    this.keyAskedAbout = null;
-    if (bar === null || keyHere === null || sketch === undefined || stored === null || beatsInBar === undefined || beatType === undefined) {
-      return;
-    }
-    const pace = Number.isFinite(crotchetsPerMinute) && crotchetsPerMinute > 0
-      ? Math.min(FASTEST_SKETCH_BPM, Math.max(SLOWEST_SKETCH_BPM, Math.round(crotchetsPerMinute)))
-      : bar.crotchetsPerMinute;
-    const metreChanges = beatsInBar !== bar.metre.beatsInBar || beatType !== bar.metre.beatType;
-    const paceChanges = pace !== bar.crotchetsPerMinute;
-    const keyChanges = key.fifths !== keyHere.fifths || key.scale !== keyHere.scale;
-    const reachedGradually = gradually && dynamic !== null && dynamicBefore !== null && dynamic !== dynamicBefore;
-    const dynamicChanges = dynamic !== dynamicHere || reachedGradually !== graduallyHere;
-    const sectionChanges = section.trim() !== sectionHere;
-    if (!metreChanges && !paceChanges && !keyChanges && !dynamicChanges && !sectionChanges) {
-      return;
-    }
-    // The first beat's key is the sketch's own, which the drawer's lists say;
-    // any other beat's is a change among the notes, which moves with them.
-    let events = stored.events;
-    if (keyChanges && bar.before === null) {
-      this.runtime.sketches.changeTheKey(sketch.id, aKeyInTheScale(key.fifths, key.scale));
-      events = takeWithTheKeyFrom(events, key, bar.atMs, key);
-    } else if (keyChanges) {
-      events = takeWithTheKeyFrom(events, this.theKeyTheSketchBeginsIn(stored), bar.atMs, key);
-    }
-    if (dynamicChanges) {
-      events = takeWithTheDynamicFrom(events, bar.atMs, dynamic, reachedGradually);
-    }
-    if (sectionChanges) {
-      events = takeWithTheSectionAt(events, bar.atMs, section);
-    }
-    // The bar keeps its first beat whatever its metre, and its later beats where they fall, so the pace changes from the same place.
-    const counted = metreChanges
-      ? theClickInAnotherMetre(events, stored.beats, beatsInBar, beatType, bar.atMs)
-      : stored.beats;
-    const paced = paceChanges
-      ? thePlayingAtAnotherPace(events, counted, pace, bar.atMs)
-      : { events, beats: counted };
-    if (paced.events === stored.events && paced.beats === stored.beats) {
-      // Only the sketch's own key changed, which the lists say and the drawing lights.
-      this.sayHowLoudTheChosenAre();
-      this.chordsBeside.nameTheChosenChord();
-      this.chordsBeside.showTheChordsOfTheKey();
-      this.drawTheRollInto();
-      return;
-    }
-    this.changeTheSketchShowing(
-      paced.events,
-      [...sketch.before, asItWas(stored, sketch.chosen)],
-      this.theChosenMovedWith(stored.events, paced.events, sketch.chosen),
-      paced.beats,
-    );
-  }
-
   /** The chosen notes, named by when they begin, as far as the notes have moved. */
-  private theChosenMovedWith(
+  theChosenMovedWith(
     was: readonly MidiFileEvent[],
     now: readonly MidiFileEvent[],
     chosen: readonly KeyNamed[],
@@ -15578,6 +15025,10 @@ export class AppView {
     });
   }
 
+  /**
+   * Counts the sketch on the drawing in another metre: its bars laid afresh,
+   * its notes where they were. Kept with the sketch, as its key is.
+   */
   private countTheSketchIn(metre: string): void {
     const showing = this.theOtherRollShowing;
     const sketch = showing?.sketch;
@@ -16396,7 +15847,7 @@ export class AppView {
     // A new strip of keys, none of them lit yet, but for those of the scale the cursor is in.
     this.soundingRowsSaid = '';
     this.markTheScaleOnTheStrip();
-    this.showTheMarkChosen();
+    this.changesAtABeat.showTheMarkChosen();
     this.showTheSlice();
     this.drumLoops.showTheLoops();
     this.rollPitches = thePitchesOfTheRun(roll, ghosts, this.theOtherRollShowing?.sketch?.editing === true, {

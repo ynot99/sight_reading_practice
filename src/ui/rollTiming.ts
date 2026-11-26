@@ -1,6 +1,7 @@
 /*
  * Times and names the drawing of a run and what plays it share: the view,
- * its playback and a recording into a sketch.
+ * its playback and a recording into a sketch - and the paces a sketch
+ * may be set to.
  */
 
 /** How often the take slider is moved while something is sounding. */
@@ -30,3 +31,7 @@ export const RUN_ROLL_ID = 'the run just played';
  * stopping does not leave one sounding after the picture has gone quiet.
  */
 export const ROLL_CLICK_LEAD_MS = 100;
+
+/** The paces a sketch may be set to, in crotchets a minute: those a metronome offers. */
+export const SLOWEST_SKETCH_BPM = 20;
+export const FASTEST_SKETCH_BPM = 400;

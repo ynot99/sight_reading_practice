@@ -228,6 +228,11 @@ export class PointerOnTheDrawing {
       if (event.pointerType === 'mouse' && event.button === 2) {
         return;
       }
+      // With the selection tool, Shift is the hand: a button held with it
+      // moves the drawing from wherever it goes down, as the middle one
+      // does, and the notes chosen stay chosen. Ctrl is what adds to them.
+      const hand = event.shiftKey && this.host.sketchEditing.theSelectionToolIsHeld();
+      const moves = middle || hand;
       // A flag is answered as it is pressed, before the drawing takes the
       // pointer for a drag - which would then take the click as well.
       if (event.button === 0 && this.host.changesAtABeat.answerTheFlags(event)) {
@@ -249,7 +254,7 @@ export class PointerOnTheDrawing {
         return;
       }
       if (
-        !middle &&
+        !moves &&
         this.host.rollNavigation.fingersDown === 0 &&
         (this.host.holdTheKeyOnTheStrip(event) ||
           this.host.sketchEditing.takeHoldOfThePedal(event) ||
@@ -263,14 +268,16 @@ export class PointerOnTheDrawing {
         // Or the browser starts scrolling the page by it.
         event.preventDefault();
       }
-      this.host.sketchEditing.holdTheRowPressed(event);
+      if (!hand) {
+        this.host.sketchEditing.holdTheRowPressed(event);
+      }
       // One finger, or a pen, moves the drawing, and so does a mouse over a
       // sketch being edited without the selection tool, as over any editor's
       // empty space; listening, a mouse points at it, as it always has. A
       // second finger makes a pan a pinch.
       const editingWithThePencil =
         this.host.theOtherRollShowing?.sketch?.editing === true && this.host.theOtherRollShowing.sketch.tool === 'pencil';
-      this.host.rollNavigation.fingerDown(event, event.pointerType !== 'mouse' || middle || editingWithThePencil);
+      this.host.rollNavigation.fingerDown(event, event.pointerType !== 'mouse' || moves || editingWithThePencil);
     });
   }
 

@@ -119,7 +119,8 @@ function theBoxCornerAt(
 /**
  * Whether a press on a sketch adds to the notes chosen rather than choosing
  * alone: with Ctrl, Cmd or Shift held, as any editor has it. A finger chooses
- * several with the selection tool's box.
+ * several with the selection tool's box. With that tool Shift moves the
+ * drawing instead, so there only Ctrl and Cmd add: see `listenToThePresses`.
  */
 function addsToTheChoice(event: PointerEvent): boolean {
   return event.ctrlKey || event.metaKey || event.shiftKey;
@@ -523,21 +524,23 @@ export class SketchEditing {
   }
 
   /**
+   * Whether the selection tool is the one in hand: for a mouse as for a
+   * finger, on a sketch only while it is edited. Without it, a finger's drag
+   * from empty space moves the drawing, and a mouse's, where nothing else
+   * answers it, points.
+   */
+  theSelectionToolIsHeld(): boolean {
+    const sketch = this.host.theOtherRollShowing?.sketch;
+    return sketch === undefined ? this.host.boxOnTheViewer : sketch.editing && sketch.tool === 'selection';
+  }
+
+  /**
    * Begins a box to choose notes by, where a mouse goes down on a sketch being
    * edited and no note is under it. Says whether it did. A finger moves the
    * drawing there instead, as it always has: a tablet has no other way to.
    */
   beginABox(event: PointerEvent): boolean {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    if (event.button !== 0 || this.rollBoxDrawn !== null) {
-      return false;
-    }
-    // With the selection tool, for a mouse as for a finger - on a sketch
-    // only while it is edited. Without it, a finger's drag from empty space
-    // moves the drawing, and a mouse's, where nothing else answers it,
-    // points.
-    const boxes = sketch === undefined ? this.host.boxOnTheViewer : sketch.editing && sketch.tool === 'selection';
-    if (!boxes) {
+    if (event.button !== 0 || this.rollBoxDrawn !== null || !this.theSelectionToolIsHeld()) {
       return false;
     }
     if (this.host.isOnTheRuler(event)) {

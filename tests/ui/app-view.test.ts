@@ -6021,8 +6021,11 @@ describe('AppView', () => {
       drag('mouse', at(-100, 69), at(700, 59));
       expect(chosen()).toEqual([60, 64]);
       expect(copy.dataset['idle']).toBeUndefined();
-      // With Shift, the G added; and the three are named.
+      // With Shift, the drawing moves instead, and they stay chosen.
       drag('mouse', at(900, 69), at(1_400, 66), { shiftKey: true });
+      expect(chosen()).toEqual([60, 64]);
+      // With Ctrl, the G added; and the three are named.
+      drag('mouse', at(900, 69), at(1_400, 66), { ctrlKey: true });
       expect(chosen()).toEqual([60, 64, 67]);
       expect(chord.hidden ? null : chord.textContent).toBe('C');
       // Escape lets go of them, and the sheet stays.
@@ -6869,6 +6872,78 @@ describe('AppView', () => {
       await aFrameLater();
       expect(along()).toBe(300);
       expect(count()).toBe(2);
+    });
+
+    it('moves the drawing with Shift and the selection tool from wherever it goes down, the notes chosen kept', async () => {
+      const { view, sketches, instrument } = createRig();
+      await view.initialize();
+      const sketch = sketches.begin(
+        {
+          events: [
+            [0, 60],
+            [500, 62],
+          ].flatMap(([atMs = 0, midi = 0]) => [
+            { kind: 'noteOn' as const, atMs, midi, velocity: 0.5 },
+            { kind: 'noteOff' as const, atMs: atMs + 400, midi },
+          ]),
+          beats: [0, 500].map((atMs, beat) => ({ atMs, beat, beatsInBar: 4 })),
+        },
+        'Two',
+        1,
+      );
+      element<HTMLButtonElement>('focus-scores').click();
+      element<HTMLButtonElement>('scores-show-sketches').click();
+      await editTheSketch();
+      const zoom = Number(element<HTMLInputElement>('roll-zoom').value);
+      const highest = view.rollScene?.highest ?? 0;
+      const scrolledDown =
+        Number.parseFloat(
+          element('roll-body').querySelector<HTMLElement>('.roll__keys-strip')?.style.getPropertyValue('--roll-y') ?? '0',
+        ) || 0;
+      const at = (ms: number, midi: number): { clientX: number; clientY: number } => ({
+        clientX: (ms / 1000) * zoom,
+        clientY: (highest - midi + 0.5) * 13 - scrolledDown,
+      });
+      const body = element('roll-body');
+      const box = element('roll-box');
+      const notes = (): string =>
+        JSON.stringify((view.rollScene?.notes ?? []).map((note) => [note.fromMs, highest - note.row, note.chosen === true]));
+      const along = (): number =>
+        Number.parseFloat(body.querySelector<HTMLElement>('.roll__head')?.style.getPropertyValue('--roll-x') ?? '0') || 0;
+      const aFrameLater = async (): Promise<void> =>
+        new Promise((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => done()));
+        });
+      const shiftDrag = async (from: { clientX: number; clientY: number }, by: number): Promise<void> => {
+        const init = { bubbles: true, pointerId: 84, pointerType: 'mouse', button: 0, shiftKey: true };
+        const to = { clientX: from.clientX - by, clientY: from.clientY };
+        body.dispatchEvent(new PointerEvent('pointerdown', { ...init, ...from }));
+        body.dispatchEvent(new PointerEvent('pointermove', { ...init, ...to }));
+        expect(box.hidden).toBe(true);
+        body.dispatchEvent(new PointerEvent('pointerup', { ...init, ...to }));
+        body.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true, ...to }));
+        await aFrameLater();
+      };
+
+      tapTheDrawing({ pointerType: 'mouse', button: 0, ...at(100, 60) });
+      element<HTMLButtonElement>('roll-select').click();
+      const before = notes();
+      instrument.played.length = 0;
+      expect(before).toBe(JSON.stringify([[0, 60, true], [500, 62, false]]));
+
+      // From a note that is not chosen: the drawing moves, the note does not,
+      // and it is not added to the notes chosen.
+      await shiftDrag(at(600, 62), 200);
+      expect(along()).toBe(200);
+      expect(notes()).toBe(before);
+      // From the note chosen, and from empty space, the same.
+      await shiftDrag(at(100, 60), 50);
+      await shiftDrag(at(1_500, 67), 50);
+      expect(along()).toBe(300);
+      expect(notes()).toBe(before);
+      expect(sketches.find(sketch.id)?.noteCount).toBe(2);
+      // A hand holds nothing, so nothing it went down on was heard.
+      expect(instrument.played).toEqual([]);
     });
 
     it('edits by the keys: all chosen, let go of, moved by the grid and by pitch, undone and redone, and back to the marker', async () => {

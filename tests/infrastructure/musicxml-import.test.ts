@@ -1736,6 +1736,49 @@ const heldOver = `<?xml version="1.0" encoding="UTF-8"?>
     );
   });
 
+  it('reads a rest lasting a whole bar of 5/4 as the bar rest, marked or not', () => {
+    // MuseScore 2 writes the bar rest with a length and no value. In 5/4 the
+    // length is five crotchets, which no single value lasts.
+    const fiveFour = (rest: string): string =>
+      '<measure number="2"><attributes><time><beats>5</beats><beat-type>4</beat-type>' +
+      '</time></attributes>' +
+      rest +
+      '</measure>';
+    const read = (rest: string) =>
+      importer.read(scoreXml(note('C', 4, 96, 'whole')).replace('</measure>', '</measure>' + fiveFour(rest)));
+    const unmarked = read('<note><rest/><duration>120</duration><voice>1</voice></note>');
+    const marked = read('<note><rest measure="yes"/><duration>120</duration><voice>1</voice></note>');
+
+    expect(measureTicks(unmarked.exercise.staves[0]?.measures[1] ?? { entries: [] })).toBe(
+      5 * Duration.QUARTER.ticks,
+    );
+    expect(unmarked.exercise.staves[0]?.measures[1]).toEqual(marked.exercise.staves[0]?.measures[1]);
+    expect(unmarked.warnings).toEqual(marked.warnings);
+  });
+
+  it('still refuses a length of no value that is no bar rest', () => {
+    const read = (beats: number, body: string) =>
+      importer.read(
+        scoreXml(note('C', 4, 96, 'whole')).replace(
+          '</measure>',
+          `</measure><measure number="2"><attributes><time><beats>${beats}</beats>` +
+            `<beat-type>4</beat-type></time></attributes>${body}</measure>`,
+        ),
+      );
+    // Five crotchets in a bar of six is no bar rest, and no value either.
+    expect(() =>
+      read(
+        6,
+        '<note><rest/><duration>120</duration><voice>1</voice></note>' +
+          '<note><rest/><duration>24</duration><voice>1</voice></note>',
+      ),
+    ).toThrow(/sixty-fourth notes/);
+    // A note filling a bar of 5/4 is no rest at all.
+    expect(() =>
+      read(5, '<note><pitch><step>C</step><octave>4</octave></pitch><duration>120</duration><voice>1</voice></note>'),
+    ).toThrow(/sixty-fourth notes/);
+  });
+
   it('reads back a piece that widens its metre, both staves in step', () => {
     // The reader's report: nausicaa opened and drew nothing, and opening it
     // again from the library failed outright. Both were the same fault - the

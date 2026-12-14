@@ -1309,12 +1309,17 @@ function readMeasureNotes(
     const where = `Bar ${measureIndex + 1}`;
     const isChord = hasChild(node, 'chord');
     const rawDuration = childNumber(node, 'duration');
-    const isWholeMeasureRest =
-      hasChild(node, 'rest') && attribute(child(node, 'rest'), 'measure') === 'yes';
+    const isRest = hasChild(node, 'rest');
+    const markedWholeMeasureRest = isRest && attribute(child(node, 'rest'), 'measure') === 'yes';
     const ticks =
-      rawDuration === null && isWholeMeasureRest
+      rawDuration === null && markedWholeMeasureRest
         ? barTicksAt(header, measureIndex)
         : toTicks(rawDuration ?? 0, header.divisions, where);
+    // A rest lasting the whole bar is the whole-bar rest whether or not it
+    // says so. MuseScore 2 wrote it unmarked, with a length and no value, and
+    // in 5/4 that length is five crotchets, which no single value lasts.
+    const isWholeMeasureRest =
+      markedWholeMeasureRest || (isRest && ticks === barTicksAt(header, measureIndex));
 
     const staff = childNumber(node, 'staff') ?? 1;
     const voice = childNumber(node, 'voice') ?? 1;

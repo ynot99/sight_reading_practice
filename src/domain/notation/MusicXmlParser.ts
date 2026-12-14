@@ -56,6 +56,7 @@ export interface ImportWarning {
     | 'unsupported-clef'
     | 'dropped-tie'
     | 'padded-measure'
+    | 'doubled-pitch'
     | 'repeats-unrolled'
     | 'measured-metre'
     // What reading a *performance* has to decide rather than read. Kept in one
@@ -1431,6 +1432,8 @@ function buildMeasure(
   notes: readonly RawNote[],
   isPickup: boolean,
   ticksPerMeasure: number,
+  where: string,
+  warnings: ImportWarning[],
 ): Measure {
   const byOnset = new Map<number, RawNote[]>();
   for (const note of notes) {
@@ -1456,9 +1459,21 @@ function buildMeasure(
       }
       cursor = onset;
     }
-    const pitches = group
+    const written = group
       .map((note) => note.pitch)
       .filter((pitch): pitch is Pitch => pitch !== null);
+    // A chord with one key written twice in it is a notehead drawn twice,
+    // which a pianist plays once. Refusing it cost a whole piece over one
+    // head; the marks and ties of both heads still reach the chord below.
+    const pitches = written.filter(
+      (pitch, at) => written.findIndex((other) => other.midi === pitch.midi) === at,
+    );
+    if (pitches.length < written.length) {
+      warnings.push({
+        kind: 'doubled-pitch',
+        detail: `${where} wrote a key twice in one chord, and it is played once.`,
+      });
+    }
     // What it *sounds*, which is not always what it is written as: a note may
     // carry a `<type>` of one value and a `<duration>` of another, and the
     // duration is the truth about the music. Written as the type alone, the
@@ -1472,9 +1487,13 @@ function buildMeasure(
         entries.push(first.invisible ? silenceEntry(value) : restEntry(value));
       }
     } else {
-      const tied = group
-        .filter((note) => note.tieStart && note.pitch !== null)
-        .map((note) => note.pitch?.midi ?? 0);
+      const tied = [
+        ...new Set(
+          group
+            .filter((note) => note.tieStart && note.pitch !== null)
+            .map((note) => note.pitch?.midi ?? 0),
+        ),
+      ];
       // The roll belongs to the chord, so any note carrying the mark rolls
       // it - and so do the hold and the breath, for the same reason: a
       // writer marks one note of a chord and means the chord.
@@ -1769,7 +1788,13 @@ function buildStaves(
       if (mine.length === 0) {
         return measureOf([]);
       }
-      return buildMeasure(mine, pickup && measureIndex === 0, barTicksAt(header, measureIndex));
+      return buildMeasure(
+        mine,
+        pickup && measureIndex === 0,
+        barTicksAt(header, measureIndex),
+        `Bar ${measureIndex + 1}`,
+        warnings,
+      );
     });
 
     return {

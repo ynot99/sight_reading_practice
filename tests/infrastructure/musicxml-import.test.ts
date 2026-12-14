@@ -1756,6 +1756,35 @@ const heldOver = `<?xml version="1.0" encoding="UTF-8"?>
     expect(unmarked.warnings).toEqual(marked.warnings);
   });
 
+  it('plays a key written twice in one chord once, keeping what either head carried', () => {
+    // Both heads of E4 are tied on, as a head drawn twice is, and the tie is
+    // still one. Only the second has the dot, so dropping that head rather
+    // than merging it would lose the dot.
+    const chord =
+      note('C', 4, 96, 'whole') +
+      '<note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>96</duration>' +
+      '<tie type="start"/><voice>1</voice><type>whole</type></note>' +
+      '<note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>96</duration>' +
+      '<tie type="start"/><voice>1</voice><type>whole</type>' +
+      '<notations><articulations><staccato/></articulations></notations></note>';
+    const held = '<measure number="2">' + note('E', 4, 96, 'whole', '<tie type="stop"/>') + '</measure>';
+
+    const { exercise, warnings } = importer.read(
+      scoreXml(chord).replace('</measure>', '</measure>' + held),
+    );
+
+    const [entry] = exercise.staves[0]?.measures[0]?.entries ?? [];
+    expect(entry?.kind === 'note' ? entry.pitches.map((pitch) => pitch.toString()) : []).toEqual([
+      'C4',
+      'E4',
+    ]);
+    expect(entry?.kind === 'note' ? entry.tiedForward : []).toEqual([Pitch.parse('E4').midi]);
+    expect(entry?.kind === 'note' && entry.staccato).toBe(true);
+    expect(warnings.filter((warning) => warning.kind === 'doubled-pitch')).toEqual([
+      { kind: 'doubled-pitch', detail: 'Bar 1 wrote a key twice in one chord, and it is played once.' },
+    ]);
+  });
+
   it('still refuses a length of no value that is no bar rest', () => {
     const read = (beats: number, body: string) =>
       importer.read(

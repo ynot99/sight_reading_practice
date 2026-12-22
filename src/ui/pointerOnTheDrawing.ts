@@ -13,19 +13,16 @@ export type TheViewUnderThePointer = Pick<
   | 'drumLoops'
   | 'el'
   | 'followThePointerPastTheDrawing'
-  | 'holdTheKeyOnTheStrip'
   | 'isOnTheChords'
   | 'isOnThePedal'
   | 'isOnTheRuler'
-  | 'keyHeldOnTheStrip'
-  | 'letGoOfTheKeyOnTheStrip'
+  | 'keysOnTheStrip'
   | 'listen'
   | 'panned'
   | 'putTheHeadWhereItWasTapped'
   | 'rollNavigation'
   | 'sketchEditing'
   | 'sliceOnTheRuler'
-  | 'slideAlongTheStrip'
   | 'theKeyUnder'
   | 'theMomentUnder'
   | 'theOtherRollShowing'
@@ -99,8 +96,8 @@ export class PointerOnTheDrawing {
 
   /** Lets go, as it was, of what a finger held on the drawing: a note, the pedal, a box or a key of the strip. */
   private letGoOfWhatTheFingerHeld(pointerId: number, event: PointerEvent): void {
-    if (this.host.keyHeldOnTheStrip?.pointerId === pointerId) {
-      this.host.letGoOfTheKeyOnTheStrip();
+    if (this.host.keysOnTheStrip.keyHeldOnTheStrip?.pointerId === pointerId) {
+      this.host.keysOnTheStrip.letGoOfTheKeyOnTheStrip();
     } else if (this.host.sketchEditing.rollDrag?.pointerId === pointerId) {
       this.host.sketchEditing.letGoOfTheHeldKey(null);
     } else if (this.host.sketchEditing.rollPedalDrag?.pointerId === pointerId) {
@@ -249,7 +246,7 @@ export class PointerOnTheDrawing {
       if (
         !moves &&
         this.host.rollNavigation.fingersDown === 0 &&
-        (this.host.holdTheKeyOnTheStrip(event) ||
+        (this.host.keysOnTheStrip.holdTheKeyOnTheStrip(event) ||
           this.host.sketchEditing.takeHoldOfThePedal(event) ||
           // A note is read off where the pointer is, which over the lane of
           // chords is a row under the edge of the grid: nothing there is a note.
@@ -283,8 +280,8 @@ export class PointerOnTheDrawing {
       if (this.host.sliceOnTheRuler.dragTheSlice(event) || this.host.sliceOnTheRuler.dragAnEndOfTheSlice(event) || this.host.drumLoops.dragAnEnd(event)) {
         return;
       }
-      if (this.host.keyHeldOnTheStrip?.pointerId === event.pointerId) {
-        this.host.slideAlongTheStrip(event);
+      if (this.host.keysOnTheStrip.keyHeldOnTheStrip?.pointerId === event.pointerId) {
+        this.host.keysOnTheStrip.slideAlongTheStrip(event);
         return;
       }
       if (this.host.sketchEditing.rollPedalDrag?.pointerId === event.pointerId) {
@@ -316,8 +313,8 @@ export class PointerOnTheDrawing {
         if (this.host.sliceOnTheRuler.letGoOfTheSliceHold(event) || this.host.sliceOnTheRuler.letGoOfAnEndOfTheSlice(event) || this.host.drumLoops.letGoOfAnEnd(event, ending === 'pointerup')) {
           return;
         }
-        if (this.host.keyHeldOnTheStrip?.pointerId === event.pointerId) {
-          this.host.letGoOfTheKeyOnTheStrip();
+        if (this.host.keysOnTheStrip.keyHeldOnTheStrip?.pointerId === event.pointerId) {
+          this.host.keysOnTheStrip.letGoOfTheKeyOnTheStrip();
           return;
         }
         if (this.host.sketchEditing.rollPedalDrag?.pointerId === event.pointerId) {

@@ -191,6 +191,7 @@ import { ChosenNotes } from './chosenNotes.js';
 import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { SliceOnTheRuler } from './sliceOnTheRuler.js';
+import { KeysOnTheStrip } from './keysOnTheStrip.js';
 import { describeWhen, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import { ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
@@ -1572,7 +1573,7 @@ export class AppView {
   drawnScene: RollScene | null = null;
   /** The canvases it is painted on and the strip of keys, found once as it is drawn. */
   rollCanvases: RollCanvases | null = null;
-  private rollKeysStrip: HTMLElement | null = null;
+  rollKeysStrip: HTMLElement | null = null;
   /** Where the view stands on the drawing: see `RollScroller`. */
   readonly rollScroller = new RollScroller();
   /** The keys a run is shown again over. See `showTheReplaysKeys`. */
@@ -1675,8 +1676,6 @@ export class AppView {
    * was not one.
    */
   panned = false;
-  /** A key of the strip beside the drawing held down by a pointer, and sounding till it is let go of. */
-  keyHeldOnTheStrip: { readonly pointerId: number; readonly midi: number; readonly velocity: number } | null = null;
   /** The rows of the keys sounding now: see `lightTheSoundingRows`. */
   private soundingRows: readonly number[] = [];
 
@@ -2355,6 +2354,7 @@ export class AppView {
   readonly keyMetreAndPace = new KeyMetreAndPace(this);
   readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
   readonly sliceOnTheRuler = new SliceOnTheRuler(this);
+  readonly keysOnTheStrip = new KeysOnTheStrip(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
   readonly drumLoops = new DrumLoopEditing(this);
   private readonly sketchVersionsSheet = new SketchVersionsSheet(this);
@@ -12069,7 +12069,7 @@ export class AppView {
   theKeysHeld(): readonly number[] {
     return [
       ...this.runtime.recorder.keysDown,
-      ...[this.keyHeldOnTheStrip, this.sketchEditing.rowHeld].flatMap((key) => (key === null ? [] : [key.midi])),
+      ...[this.keysOnTheStrip.keyHeldOnTheStrip, this.sketchEditing.rowHeld].flatMap((key) => (key === null ? [] : [key.midi])),
     ];
   }
 
@@ -12199,22 +12199,6 @@ export class AppView {
     return aKeyInTheScale(key.fifths, key.scale);
   }
 
-  /** Marks on the strip the keys of the scale the cursor is in. */
-  private markTheScaleOnTheStrip(): void {
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    const key = stored === null || this.theDrumsAreWritten() ? null : this.theKeyAtTheHead(stored);
-    const inTheScale = new Set(key === null ? [] : thePitchClassesOfTheScale(key.fifths, theScaleOfTheKey(key)));
-    this.rollKeysStrip?.querySelectorAll<HTMLElement>('.roll__key').forEach((each) => {
-      const midi = Number(each.dataset['midi']);
-      if (inTheScale.has(((midi % 12) + 12) % 12)) {
-        each.dataset['inScale'] = 'true';
-      } else {
-        delete each.dataset['inScale'];
-      }
-    });
-  }
-
   /**
    * Follows the head into another key wherever it has gone: put there, or
    * carried past a change of key by a playback or a recording. Only when
@@ -12235,7 +12219,7 @@ export class AppView {
 
   /** What follows the cursor into another key: the drawer's chords, the strip's marks, the chosen chord's spelling. */
   private followTheKeyAtTheHead(): void {
-    this.markTheScaleOnTheStrip();
+    this.keysOnTheStrip.markTheScaleOnTheStrip();
     this.chordsBeside.showTheChordsOfTheKey();
     this.chordsBeside.nameTheChosenChord();
   }
@@ -12653,72 +12637,6 @@ export class AppView {
     return atMs === null || row === null ? null : { atMs, row };
   }
 
-  /** The key of the strip beside the drawing an event is on, or `null` off it. */
-  private theKeyOfTheStripUnder(event: Event): number | null {
-    const key = event.target instanceof Element ? event.target.closest<HTMLElement>('.roll__key') : null;
-    const midi = Number(key?.dataset['midi']);
-    return key !== null && Number.isInteger(midi) ? midi : null;
-  }
-
-  /**
-   * Sounds the key of the strip beside the drawing a finger, a pen or the
-   * mouse goes down on, as loud as the notes drawn are on the whole, until it
-   * is let go of - and lights its row while it sounds; slid up or down, the
-   * keys it comes to in turn (see `slideAlongTheStrip`). Says whether it
-   * did. The click that follows is taken as answered: a key is no place to
-   * put the marker. The drawing is moved up and down on the drawing itself.
-   */
-  holdTheKeyOnTheStrip(event: PointerEvent): boolean {
-    const midi = this.theKeyOfTheStripUnder(event);
-    const roll = this.theRoll();
-    if (midi === null || roll === null || (event.pointerType === 'mouse' && event.button !== 0)) {
-      return false;
-    }
-    this.letGoOfTheKeyOnTheStrip();
-    const velocity = theUsualLoudness(rollAsEvents(roll));
-    this.sketchEditing.theEditingsInstrument.play(midi, velocity);
-    this.keyHeldOnTheStrip = { pointerId: event.pointerId, midi, velocity };
-    this.panned = true;
-    this.lightTheSoundingRows();
-    return true;
-  }
-
-  /**
-   * Takes the key held on the strip to the one at the height the pointer
-   * has slid to, letting go of the one before as a hand sliding over keys
-   * does. Read by height alone, so a slide that strays onto the drawing
-   * goes on over the keys of its rows, and one past the top or the bottom
-   * stays on the last key there is.
-   */
-  slideAlongTheStrip(event: PointerEvent): void {
-    const held = this.keyHeldOnTheStrip;
-    const scene = this.drawnScene;
-    const grid = this.el.rollBody.firstElementChild?.querySelector<HTMLElement>('.roll__grid') ?? null;
-    const row = grid === null ? null : rowFromTap(event.clientY - grid.getBoundingClientRect().top + this.rollScroller.y, this.rollLook.rowPx);
-    if (held === null || scene === null || row === null) {
-      return;
-    }
-    const midi = scene.highest - Math.min(scene.rows - 1, Math.max(0, row));
-    if (midi === held.midi) {
-      return;
-    }
-    this.runtime.pitchPlayer.stop(held.midi);
-    this.sketchEditing.theEditingsInstrument.play(midi, held.velocity);
-    this.keyHeldOnTheStrip = { ...held, midi };
-    this.lightTheSoundingRows();
-  }
-
-  /** Lets go of the key held on the strip, if one is. */
-  letGoOfTheKeyOnTheStrip(): void {
-    const held = this.keyHeldOnTheStrip;
-    if (held === null) {
-      return;
-    }
-    this.keyHeldOnTheStrip = null;
-    this.runtime.pitchPlayer.stop(held.midi);
-    this.lightTheSoundingRows();
-  }
-
   /**
    * Whether an event is on the ruler over the notes. The ruler stands over
    * the top of them, so a note scrolled under it is not to be taken hold of
@@ -13003,7 +12921,7 @@ export class AppView {
     this.rollInks = null;
     // A new strip of keys, none of them lit yet, but for those of the scale the cursor is in.
     this.soundingRowsSaid = '';
-    this.markTheScaleOnTheStrip();
+    this.keysOnTheStrip.markTheScaleOnTheStrip();
     this.changesAtABeat.showTheMarkChosen();
     this.sliceOnTheRuler.showTheSlice();
     this.drumLoops.showTheLoops();

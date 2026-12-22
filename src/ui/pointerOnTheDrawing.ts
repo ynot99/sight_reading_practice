@@ -10,8 +10,6 @@ export type TheViewUnderThePointer = Pick<
   AppView,
   | 'changesAtABeat'
   | 'chordsBeside'
-  | 'dragAnEndOfTheSlice'
-  | 'dragTheSlice'
   | 'drumLoops'
   | 'el'
   | 'followThePointerPastTheDrawing'
@@ -20,22 +18,17 @@ export type TheViewUnderThePointer = Pick<
   | 'isOnThePedal'
   | 'isOnTheRuler'
   | 'keyHeldOnTheStrip'
-  | 'letGoOfAnEndOfTheSlice'
   | 'letGoOfTheKeyOnTheStrip'
-  | 'letGoOfTheSliceHold'
   | 'listen'
   | 'panned'
   | 'putTheHeadWhereItWasTapped'
   | 'rollNavigation'
   | 'sketchEditing'
-  | 'sliceByAClick'
-  | 'sliceLaidByThePress'
+  | 'sliceOnTheRuler'
   | 'slideAlongTheStrip'
-  | 'takeHoldOfAnEndOfTheSlice'
   | 'theKeyUnder'
   | 'theMomentUnder'
   | 'theOtherRollShowing'
-  | 'watchForASliceHold'
 >;
 
 /**
@@ -145,8 +138,8 @@ export class PointerOnTheDrawing {
         return;
       }
       // A slice laid by a press held on the ruler, which is not a tap there.
-      if (this.host.sliceLaidByThePress) {
-        this.host.sliceLaidByThePress = false;
+      if (this.host.sliceOnTheRuler.sliceLaidByThePress) {
+        this.host.sliceOnTheRuler.sliceLaidByThePress = false;
         return;
       }
       // A flag pressed was answered as it went down; one clicked by the keys
@@ -166,7 +159,7 @@ export class PointerOnTheDrawing {
       const onTheChords = on instanceof Element && on.closest('.roll__chords') !== null;
       const mouse = event as MouseEvent;
       if (onTheRuler && (mouse.ctrlKey || mouse.metaKey || mouse.altKey)) {
-        this.host.sliceByAClick(mouse);
+        this.host.sliceOnTheRuler.sliceByAClick(mouse);
         return;
       }
       // Two on the ruler of a sketch being edited ask about the beat there,
@@ -239,14 +232,14 @@ export class PointerOnTheDrawing {
         event.preventDefault();
         return;
       }
-      this.host.sliceLaidByThePress = false;
+      this.host.sliceOnTheRuler.sliceLaidByThePress = false;
       this.host.followThePointerPastTheDrawing(event);
-      if (event.button === 0 && this.host.isOnTheRuler(event) && this.host.takeHoldOfAnEndOfTheSlice(event)) {
+      if (event.button === 0 && this.host.isOnTheRuler(event) && this.host.sliceOnTheRuler.takeHoldOfAnEndOfTheSlice(event)) {
         event.preventDefault();
         return;
       }
       if (event.button === 0 && this.host.isOnTheRuler(event)) {
-        this.host.watchForASliceHold(event);
+        this.host.sliceOnTheRuler.watchForASliceHold(event);
       }
       // The end of a loop of drums, pulled to repeat it.
       if (event.button === 0 && this.host.drumLoops.takeHoldOfAnEnd(event)) {
@@ -287,7 +280,7 @@ export class PointerOnTheDrawing {
       if (this.fingersOnTheDrawing.has(event.pointerId)) {
         this.fingersOnTheDrawing.set(event.pointerId, { x: event.clientX, y: event.clientY });
       }
-      if (this.host.dragTheSlice(event) || this.host.dragAnEndOfTheSlice(event) || this.host.drumLoops.dragAnEnd(event)) {
+      if (this.host.sliceOnTheRuler.dragTheSlice(event) || this.host.sliceOnTheRuler.dragAnEndOfTheSlice(event) || this.host.drumLoops.dragAnEnd(event)) {
         return;
       }
       if (this.host.keyHeldOnTheStrip?.pointerId === event.pointerId) {
@@ -320,7 +313,7 @@ export class PointerOnTheDrawing {
     for (const ending of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
       this.host.listen(this.host.el.rollBody, ending, (event) => {
         this.fingersOnTheDrawing.delete(event.pointerId);
-        if (this.host.letGoOfTheSliceHold(event) || this.host.letGoOfAnEndOfTheSlice(event) || this.host.drumLoops.letGoOfAnEnd(event, ending === 'pointerup')) {
+        if (this.host.sliceOnTheRuler.letGoOfTheSliceHold(event) || this.host.sliceOnTheRuler.letGoOfAnEndOfTheSlice(event) || this.host.drumLoops.letGoOfAnEnd(event, ending === 'pointerup')) {
           return;
         }
         if (this.host.keyHeldOnTheStrip?.pointerId === event.pointerId) {

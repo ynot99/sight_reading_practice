@@ -215,7 +215,7 @@ export type TheViewOfTheSketch = Pick<
   | 'sayWhatCanBeChanged'
   | 'sayWhetherThereIsAnythingToPaste'
   | 'showWhereTheSketchChanged'
-  | 'theGripOnTheSlice'
+  | 'sliceOnTheRuler'
   | 'theKeyUnder'
   | 'theMomentUnder'
   | 'theOtherRollShowing'
@@ -956,7 +956,7 @@ export class SketchEditing {
     const editing = this.host.theOtherRollShowing?.sketch?.editing === true;
     let grip: Grip | null = null;
     if (this.host.isOnTheRuler(event)) {
-      grip = this.host.theGripOnTheSlice(event.clientX);
+      grip = this.host.sliceOnTheRuler.theGripOnTheSlice(event.clientX);
     } else if (editing && this.host.isOnThePedal(event)) {
       const at = this.host.theMomentUnder(event.clientX);
       const press = at === null ? null : this.thePedalPressAt(at);

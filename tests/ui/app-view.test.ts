@@ -8099,7 +8099,7 @@ describe('AppView', () => {
       element<HTMLButtonElement>('focus-scores').click();
       element<HTMLButtonElement>('scores-show-sketches').click();
       await editTheSketch();
-      expect([view.theSliceShown()?.fromMs, view.theSliceShown()?.toMs, length()]).toEqual([0, 6_000, 11_000]);
+      expect([view.sliceOnTheRuler.theSliceShown()?.fromMs, view.sliceOnTheRuler.theSliceShown()?.toMs, length()]).toEqual([0, 6_000, 11_000]);
     });
 
     it('keeps a sketch as it was before the first change since it was opened, and once', async () => {

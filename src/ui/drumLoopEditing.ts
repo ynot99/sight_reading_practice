@@ -20,11 +20,11 @@ export type TheViewOfTheLoops = Pick<
   | 'makeRoomForWhatIsReached'
   | 'rollHeads'
   | 'runtime'
+  | 'sliceOnTheRuler'
   | 'theMomentUnder'
   | 'theOtherRollShowing'
   | 'theRollsGrid'
   | 'theSketchAsDrawn'
-  | 'theSliceShown'
 >;
 
 /**
@@ -150,7 +150,7 @@ export class DrumLoopEditing {
   /** The slice laid on the ruler as moments of the sketch, if one is. */
   private theSlice(): { readonly fromMs: number; readonly toMs: number } | null {
     const roll = this.host.theOtherRollShowing?.roll;
-    const slice = this.host.theSliceShown();
+    const slice = this.host.sliceOnTheRuler.theSliceShown();
     return roll === undefined || slice === null
       ? null
       : { fromMs: slice.fromMs + rollBeganAtMs(roll), toMs: slice.toMs + rollBeganAtMs(roll) };

@@ -175,13 +175,10 @@ import { drawTheShareBar } from './shareBar.js';
 import { findAll, wordsIn, type Found } from './settingsSearch.js';
 import {
   SketchEditing,
-  GRIP_PX,
-  theGripOfAStretch,
   ROOM_IN_A_SKETCH,
   type SketchAsItWas,
   theLoudnessWrittenAt,
   theBeatAt,
-  TAP_SLOP_PX,
 } from './sketchEditing.js';
 import { RollNavigation } from './rollNavigation.js';
 import { SketchRecording } from './sketchRecording.js';
@@ -193,6 +190,7 @@ import { Solfege } from './solfege.js';
 import { ChosenNotes } from './chosenNotes.js';
 import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
+import { SliceOnTheRuler } from './sliceOnTheRuler.js';
 import { describeWhen, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import { ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
@@ -209,10 +207,7 @@ import {
   barsCountedOnItsBeats,
   rollOfTheTake,
   takeWithTheNotesPasted,
-  theMusicsBeats,
   type ArpeggioWay,
-  theBarsAcross,
-  theFurthestASliceGoes,
   type ChangeCopied,
   type NoteCopied,
   type KeyNamed,
@@ -511,9 +506,6 @@ const A_LOUDNESS_HEARD_KEY = 60;
 
 /** How long that note sounds: let go of before the next may come, so each is heard on its own. */
 const A_LOUDNESS_NOTE_MS = 300;
-
-/** The grid of bar lines alone, which a slice's ends go to. */
-const BAR_LINES_ONLY: GridChoice = { beats: false, parts: 1 };
 
 /** What the pencil says where it begins a sketch of a take: in its viewer, and on the page written from it. */
 const BEGIN_A_SKETCH_OF_A_TAKE = 'Begin a sketch of this recording to edit; the recording stays as it was played';
@@ -1626,20 +1618,6 @@ export class AppView {
   private rollLapClicked = 0;
   /** And how many clicks of the lap after it were handed over ahead, as its notes are. */
   private rollClicksOfTheNextLap = 0;
-  /**
-   * The bars of the drawing a playback goes round, in milliseconds from its
-   * beginning, and which drawing they are of - so another one shown has
-   * none until one is laid on it. Kept while the page is, and no longer.
-   */
-  private rollSlice: { readonly of: string; readonly fromMs: number; readonly toMs: number } | null = null;
-  /**
-   * The piece on the page whose drawings go round the whole of it, as
-   * `practiceKey` names it, or `null`: a slice laid over every bar, which
-   * the page has no passage for - every bar of it is the whole piece, and
-   * the whole piece is no passage at all. A passage chosen ends it, and so
-   * does another piece opened, as either ends a passage.
-   */
-  private wholePieceGoneRound: string | null = null;
   /** The notes' loudness heard as its slider is moved: see `soundTheLoudness`. */
   private readonly notesLoudnessHeard = new LoudnessHeard((atMs) => {
     this.runtime.pitchPlayer.play(A_LOUDNESS_HEARD_KEY, DYNAMIC_VELOCITY.mf, atMs);
@@ -1649,25 +1627,8 @@ export class AppView {
   private readonly clickLoudnessHeard = new LoudnessHeard((atMs) => {
     this.runtime.metronomeClick.click(atMs, 'beat');
   });
-  /** An end of the slice held by a pointer on the ruler, and where its other end stays: see `takeHoldOfAnEndOfTheSlice`. */
-  private sliceEndHeld: { readonly pointerId: number; readonly otherMs: number } | null = null;
   /** Where the marker stood as the drawing was shown, so shutting it carries the marker only where it was put: see `closeTheRoll`. */
   private headWhereShown: number | null = null;
-  /**
-   * A press on the ruler that may lay a slice: held still long enough it
-   * does, and then the finger drags the slice's far end until it is let go.
-   * Where it was held, once it has been, or `null` where that took a slice away.
-   */
-  private sliceHold: {
-    readonly pointerId: number;
-    readonly clientX: number;
-    readonly clientY: number;
-    timer: ReturnType<typeof setTimeout> | null;
-    held: boolean;
-    anchorMs: number | null;
-  } | null = null;
-  /** Whether the click that ends a press which laid a slice is to be let pass. */
-  sliceLaidByThePress = false;
   /**
    * A run being shown again on the notes, and where the showing has got to.
    * See `replayTheRun`.
@@ -2393,6 +2354,7 @@ export class AppView {
   readonly chosenNotes = new ChosenNotes(this);
   readonly keyMetreAndPace = new KeyMetreAndPace(this);
   readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
+  readonly sliceOnTheRuler = new SliceOnTheRuler(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
   readonly drumLoops = new DrumLoopEditing(this);
   private readonly sketchVersionsSheet = new SketchVersionsSheet(this);
@@ -7099,11 +7061,7 @@ export class AppView {
       // and a run beginning or ending changes it without any control at all.
       controller.events.on('settingsChanged', ({ settings }) => {
         this.showTheListening();
-        // A passage chosen, wherever it was chosen, is the slice from now on:
-        // going round the whole piece ends with it, not to come back after.
-        if (settings.rangeFromBar !== null || settings.rangeToBar !== null) {
-          this.wholePieceGoneRound = null;
-        }
+        this.sliceOnTheRuler.forgetTheWholeWhereAPassageIs(settings);
         // Asked from the circle of fifths as well: the button in free play says so.
         this.chordsBeside.showWhetherTheChordIsNamed();
         // The rung and the readings in a row at it are both settings.
@@ -7126,11 +7084,7 @@ export class AppView {
       controller.events.on('exerciseLoaded', ({ exercise }) => {
         this.hasLooked = false;
         this.placedOnBar = null;
-        // Gone round as the passage is kept: through the same piece written
-        // again, and no further - another piece is other bars.
-        if (this.wholePieceGoneRound !== controller.practiceKey()) {
-          this.wholePieceGoneRound = null;
-        }
+        this.sliceOnTheRuler.forgetTheWholeOfAnotherPiece();
         // The verdict is of a run of the music as it was, and stood over
         // whatever was opened after it - another round of the Solfege list
         // from its own button, another piece from the list - where only the
@@ -11653,7 +11607,7 @@ export class AppView {
     this.syncControlsFromSettings();
     this.sayWhatWouldBePractised();
     // And the slice in the drawing, which is the passage.
-    this.followTheSlice();
+    this.sliceOnTheRuler.followTheSlice();
   }
 
   /**
@@ -11725,7 +11679,7 @@ export class AppView {
    * is of the page written down from it, whose bars are its bars counted on
    * its beats, as the writing counts them.
    */
-  private theBarOnThePageAt(atMs: number): number | null {
+  theBarOnThePageAt(atMs: number): number | null {
     const roll = this.theRoll();
     const showing = this.theOtherRollShowing;
     if (roll === null) {
@@ -11743,7 +11697,7 @@ export class AppView {
   }
 
   /** Where a bar of the music on the page begins in the drawing shown, from its beginning: see `theBarOnThePageAt`. */
-  private theMomentOfTheBarOnThePage(measureIndex: number): number | null {
+  theMomentOfTheBarOnThePage(measureIndex: number): number | null {
     const roll = this.theRoll();
     const showing = this.theOtherRollShowing;
     if (roll === null) {
@@ -11760,7 +11714,7 @@ export class AppView {
   }
 
   /** The sketch shown, as it is kept, where the page is the one written down from it; none otherwise. */
-  private theSketchShownOnThePage(): StoredSketch | null {
+  theSketchShownOnThePage(): StoredSketch | null {
     const sketch = this.theOtherRollShowing?.sketch;
     return sketch === undefined || this.theSketchOfThePage()?.sketch.id !== sketch.id ? null : this.runtime.sketches.find(sketch.id);
   }
@@ -12836,7 +12790,7 @@ export class AppView {
    */
   theRollOfTheSketch(take: Pick<StoredSketch, 'id' | 'events' | 'beats'>): RunRoll {
     const roll = rollOfTheTake(take, ROOM_IN_A_SKETCH);
-    const slice = this.rollSlice;
+    const slice = this.sliceOnTheRuler.rollSlice;
     const reached = Math.max(
       slice === null || slice.of !== take.id ? Number.NEGATIVE_INFINITY : slice.toMs + rollBeganAtMs(roll),
       this.drumLoops.theEndHeldMs() ?? Number.NEGATIVE_INFINITY,
@@ -12981,7 +12935,7 @@ export class AppView {
   }
 
   /** Says which bars the buttons have settled on, and whether there is one. */
-  private sayWhatWouldBePractised(): void {
+  sayWhatWouldBePractised(): void {
     const { rangeFromBar, rangeToBar } = this.runtime.controller.settings;
     const chosen = rangeFromBar !== null || rangeToBar !== null;
     const { firstBar, lastBar } = this.runtime.controller.pieceBarRange;
@@ -13050,7 +13004,7 @@ export class AppView {
     this.soundingRowsSaid = '';
     this.markTheScaleOnTheStrip();
     this.changesAtABeat.showTheMarkChosen();
-    this.showTheSlice();
+    this.sliceOnTheRuler.showTheSlice();
     this.drumLoops.showTheLoops();
     this.rollPitches = thePitchesOfTheRun(roll, ghosts, this.theOtherRollShowing?.sketch?.editing === true, {
       freely: this.nothingOnTheDrawingIsJudged(),
@@ -13379,7 +13333,7 @@ export class AppView {
     this.clicksHandedOver(clicksBefore(roll, this.rollAtMs, this.theRollsGrid()));
     this.runtime.takePlayer.setSpeed(this.theRollsSpeed());
     const drums = kept !== null && this.runtime.controller.settings.drumsHeard ? this.runtime.drumKit : null;
-    this.runtime.takePlayer.play(RUN_ROLL_ID, events, this.rollAtMs, this.theSliceGoneRoundFrom(this.rollAtMs), undefined, drums);
+    this.runtime.takePlayer.play(RUN_ROLL_ID, events, this.rollAtMs, this.sliceOnTheRuler.theSliceGoneRoundFrom(this.rollAtMs), undefined, drums);
     this.clickAheadOfTheRoll();
     if (this.rollTick === null) {
       this.rollTick = setInterval(() => this.followTheRoll(), TAKE_TICK_MS);
@@ -13428,7 +13382,7 @@ export class AppView {
    * each lap begins there - and to the marker otherwise.
    */
   private whereTheMarkerGoesBackTo(): number {
-    const slice = this.theSliceGoneRoundFrom(this.rollPlacedAtMs);
+    const slice = this.sliceOnTheRuler.theSliceGoneRoundFrom(this.rollPlacedAtMs);
     return slice === null ? this.rollPlacedAtMs : slice.fromMs;
   }
 
@@ -13465,325 +13419,6 @@ export class AppView {
   /** What a row of the drawing is called: its key, or where the drums are written, its drum. */
   private theNameOfTheRow(midi: number): string {
     return this.theDrumsAreWritten() ? (theDrumOf(midi)?.name ?? midiToLabel(midi)) : midiToLabel(midi);
-  }
-
-  /** Which drawing is shown, as a slice laid on it is kept by: a sketch, a recording, or whatever else by what it is. */
-  private theDrawingsName(): string {
-    const showing = this.theOtherRollShowing;
-    if (showing === null) {
-      return 'the run just played';
-    }
-    return showing.sketch?.id ?? showing.recording ?? `${showing.what} ${showing.why}`;
-  }
-
-  /**
-   * The slice laid on the drawing shown, or none. On a drawing of the music
-   * on the page it is the passage chosen there: one answer to which bars are
-   * being worked on, laid on the page or in the drawing alike - or, laid
-   * over every bar, the whole piece. On any other, the drawing's own.
-   */
-  theSliceShown(): { readonly fromMs: number; readonly toMs: number } | null {
-    if (this.theDrawingIsOfThePage()) {
-      return this.thePassageInTheDrawing() ?? this.theWholePieceGoneRound();
-    }
-    const slice = this.rollSlice;
-    return slice !== null && slice.of === this.theDrawingsName() ? slice : null;
-  }
-
-  /** Whether the drawing shown is of the music on the page: see `theBarOnThePageAt`. */
-  private theDrawingIsOfThePage(): boolean {
-    const showing = this.theOtherRollShowing;
-    return showing === null || showing.ofTheOpenScore || this.theSketchShownOnThePage() !== null;
-  }
-
-  /**
-   * The passage chosen on the page, where it stands in the drawing shown:
-   * from the line its first bar begins on to the one after its last, or to
-   * the drawing's end where that bar is its last. None where there is no
-   * passage, or the drawing has none of it.
-   */
-  private thePassageInTheDrawing(): { readonly fromMs: number; readonly toMs: number } | null {
-    const controller = this.runtime.controller;
-    const { rangeFromBar, rangeToBar } = controller.settings;
-    if (rangeFromBar === null && rangeToBar === null) {
-      return null;
-    }
-    const { firstBar, lastBar } = controller.pieceBarRange;
-    return this.theBarsOfThePageInTheDrawing(rangeFromBar ?? firstBar, rangeToBar ?? lastBar);
-  }
-
-  /** The whole piece on the page, where its drawings go round it: see `wholePieceGoneRound`. */
-  private theWholePieceGoneRound(): { readonly fromMs: number; readonly toMs: number } | null {
-    const controller = this.runtime.controller;
-    if (this.wholePieceGoneRound === null) {
-      return null;
-    }
-    const { firstBar, lastBar } = controller.pieceBarRange;
-    return this.theBarsOfThePageInTheDrawing(firstBar, lastBar);
-  }
-
-  /**
-   * Bars of the page, where they stand in the drawing shown: from the line
-   * the first begins on to the one after the last, or to the drawing's end
-   * where that bar is its last. None where the drawing has none of them.
-   */
-  private theBarsOfThePageInTheDrawing(fromBar: number, toBar: number): { readonly fromMs: number; readonly toMs: number } | null {
-    const roll = this.theRoll();
-    if (roll === null) {
-      return null;
-    }
-    const fromMs = this.theMomentOfTheBarOnThePage(fromBar - 1);
-    const toMs = this.theMomentOfTheBarOnThePage(toBar) ?? rollEndedAtMs(roll) - rollBeganAtMs(roll);
-    return fromMs === null || toMs <= fromMs ? null : { fromMs, toMs };
-  }
-
-  /** The slice a playback from a moment goes round: the one it is inside, or none - from anywhere else it plays on as it always has. */
-  private theSliceGoneRoundFrom(atMs: number): { readonly fromMs: number; readonly toMs: number } | null {
-    const slice = this.theSliceShown();
-    return slice !== null && atMs >= slice.fromMs - SLICE_EDGE_MS && atMs < slice.toMs - SLICE_EDGE_MS ? slice : null;
-  }
-
-  /**
-   * Lays a slice on the drawing shown, or takes it away; a playback going
-   * on goes round it from now on where it is inside it, and its clicks are
-   * counted again from where it is.
-   */
-  private sliceTheDrawing(slice: { readonly fromMs: number; readonly toMs: number } | null): void {
-    if (this.theDrawingIsOfThePage()) {
-      // The passage, in the bars it takes in: the page and its markers say so at once.
-      const controller = this.runtime.controller;
-      const from = slice === null ? null : this.theBarOnThePageAt(slice.fromMs + SLICE_EDGE_MS);
-      const to = slice === null ? null : this.theBarOnThePageAt(slice.toMs - SLICE_EDGE_MS);
-      if (slice === null) {
-        this.wholePieceGoneRound = null;
-        controller.updateSettings({ rangeFromBar: null, rangeToBar: null });
-      } else if (from !== null && to !== null) {
-        const chosen = controller.choosePassage(from + 1, to + 1);
-        // Over every bar it is no passage, and the page says so; the
-        // drawings go round it all the same. Any other is a passage.
-        if (chosen.fromBar === null && chosen.toBar === null) {
-          this.wholePieceGoneRound = controller.practiceKey();
-        }
-      }
-      this.syncControlsFromSettings();
-      this.sayWhatWouldBePractised();
-    } else {
-      this.rollSlice = slice === null ? null : { of: this.theDrawingsName(), fromMs: slice.fromMs, toMs: slice.toMs };
-      // A sketch has room past it, wherever it now ends.
-      this.makeRoomForWhatIsReached();
-    }
-    this.followTheSlice();
-  }
-
-  /**
-   * Shows the slice where it now is, and has a playback going on go round
-   * it from now on where it is inside it, its clicks counted again from
-   * where it is.
-   */
-  private followTheSlice(): void {
-    this.showTheSlice();
-    const player = this.runtime.takePlayer;
-    const roll = this.theRoll();
-    if (player.playing === RUN_ROLL_ID && roll !== null) {
-      player.setLoop(this.theSliceGoneRoundFrom(player.positionMs));
-      this.takeBackTheRollsClicks();
-      this.clicksHandedOver(clicksBefore(roll, player.positionMs, this.theRollsGrid()));
-      this.clickAheadOfTheRoll();
-    }
-  }
-
-  /** Places the band over the ruler where the slice is, or hides it. */
-  private showTheSlice(): void {
-    const band = this.rollHeads?.slice;
-    const slice = this.theSliceShown();
-    if (band === undefined) {
-      return;
-    }
-    band.hidden = slice === null;
-    if (slice !== null) {
-      band.style.setProperty('--roll-at', (slice.fromMs / 1000).toFixed(3));
-      band.style.setProperty('--roll-span', ((slice.toMs - slice.fromMs) / 1000).toFixed(3));
-    }
-    // A loop of drums is made of it.
-    this.drumLoops.sayWhatTheButtonDoes();
-  }
-
-  /**
-   * Which end of the slice a point on the ruler is on: within a grip of it,
-   * inside or just outside it - a third of a slice too narrow for that - or
-   * neither.
-   */
-  theGripOnTheSlice(clientX: number): 'start' | 'end' | null {
-    const slice = this.theSliceShown();
-    const at = this.theMomentUnder(clientX);
-    if (slice === null || at === null) {
-      return null;
-    }
-    const pxPerMs = Number(this.el.rollZoom.value) / 1000;
-    const reachMs = GRIP_PX / pxPerMs;
-    if (at < slice.fromMs - reachMs || at > slice.toMs + reachMs) {
-      return null;
-    }
-    const grip = theGripOfAStretch(slice.fromMs, slice.toMs, at, pxPerMs);
-    return grip === 'whole' ? null : grip;
-  }
-
-  /**
-   * Takes hold of an end of the slice where a pointer goes down on the
-   * ruler by it, to take it to another bar line, the other end staying
-   * where it is. Says whether it did.
-   */
-  takeHoldOfAnEndOfTheSlice(event: PointerEvent): boolean {
-    const grip = this.theGripOnTheSlice(event.clientX);
-    const slice = this.theSliceShown();
-    if (grip === null || slice === null) {
-      return false;
-    }
-    this.sliceEndHeld = { pointerId: event.pointerId, otherMs: grip === 'start' ? slice.toMs : slice.fromMs };
-    return true;
-  }
-
-  /**
-   * Takes the end of the slice held to the bar line nearest the pointer, or
-   * where a slice goes no further (`theFurthestASliceGoes`), as a note's end
-   * goes to the beat nearest: past the other end, it is the other end, and
-   * on it, the slice keeps a bar. Taken to a sketch's last bar line, the
-   * sketch is given room past it, and the end can be taken on. Says whether
-   * the move was its.
-   */
-  dragAnEndOfTheSlice(event: PointerEvent): boolean {
-    const held = this.sliceEndHeld;
-    if (held === null || held.pointerId !== event.pointerId) {
-      return false;
-    }
-    const roll = this.theRoll();
-    const at = this.theMomentUnder(event.clientX);
-    if (roll !== null && at !== null) {
-      const began = rollBeganAtMs(roll);
-      const lines = [...theMusicsBeats(roll, BAR_LINES_ONLY).map((line) => line.atMs - began), theFurthestASliceGoes(roll)];
-      const nearest = lines.reduce((best, line) => (Math.abs(line - at) < Math.abs(best - at) ? line : best));
-      const slice = { fromMs: Math.min(held.otherMs, nearest), toMs: Math.max(held.otherMs, nearest) };
-      const shown = this.theSliceShown();
-      if (slice.toMs > slice.fromMs && (shown === null || shown.fromMs !== slice.fromMs || shown.toMs !== slice.toMs)) {
-        this.sliceTheDrawing(slice);
-      }
-    }
-    return true;
-  }
-
-  /** Lets go of the end of the slice held; says whether it was one, whose click is then let pass. */
-  letGoOfAnEndOfTheSlice(event: PointerEvent): boolean {
-    if (this.sliceEndHeld?.pointerId !== event.pointerId) {
-      return false;
-    }
-    this.sliceEndHeld = null;
-    this.sliceLaidByThePress = true;
-    return true;
-  }
-
-  /** Starts the clock on a press on the ruler, which held still long enough lays a slice. */
-  watchForASliceHold(event: PointerEvent): void {
-    this.letGoOfTheSliceHold(null);
-    const hold: NonNullable<AppView['sliceHold']> = {
-      pointerId: event.pointerId,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      timer: null,
-      held: false,
-      anchorMs: null,
-    };
-    this.sliceHold = hold;
-    hold.timer = setTimeout(() => {
-      hold.timer = null;
-      this.holdTheRuler(hold);
-    }, HOLD_MS);
-  }
-
-  /**
-   * A press on the ruler held long enough: on the slice, takes it away;
-   * anywhere else, lays one on the bar under it, whose far end the finger
-   * then drags. The finger is the slice's from now on, not the drawing's.
-   */
-  private holdTheRuler(hold: NonNullable<AppView['sliceHold']>): void {
-    const roll = this.theRoll();
-    const at = this.theMomentUnder(hold.clientX);
-    if (roll === null || at === null || this.sliceHold !== hold) {
-      return;
-    }
-    hold.held = true;
-    this.rollNavigation.forgetTheFinger(hold.pointerId);
-    this.rollNavigation.letGoOfThePan();
-    const shown = this.theSliceShown();
-    if (shown !== null && at >= shown.fromMs && at < shown.toMs) {
-      this.sliceTheDrawing(null);
-      return;
-    }
-    hold.anchorMs = at;
-    this.sliceTheDrawing(theBarsAcross(roll, at, at));
-  }
-
-  /**
-   * Follows a press on the ruler: one that wanders before it is held is
-   * a drag, and no slice; one held drags the slice's far end to the bar
-   * under it. Says whether the move was the slice's.
-   */
-  dragTheSlice(event: PointerEvent): boolean {
-    const hold = this.sliceHold;
-    if (hold === null || hold.pointerId !== event.pointerId) {
-      return false;
-    }
-    if (!hold.held) {
-      if (Math.hypot(event.clientX - hold.clientX, event.clientY - hold.clientY) > TAP_SLOP_PX) {
-        this.letGoOfTheSliceHold(null);
-      }
-      return false;
-    }
-    const roll = this.theRoll();
-    const at = this.theMomentUnder(event.clientX);
-    if (hold.anchorMs !== null && roll !== null && at !== null) {
-      const slice = theBarsAcross(roll, hold.anchorMs, at);
-      const shown = this.theSliceShown();
-      if (shown === null || shown.fromMs !== slice.fromMs || shown.toMs !== slice.toMs) {
-        this.sliceTheDrawing(slice);
-      }
-    }
-    return true;
-  }
-
-  /**
-   * Lets go of a press on the ruler, or of any where none is named; says
-   * whether it was one that was held, whose click is then let pass.
-   */
-  letGoOfTheSliceHold(event: PointerEvent | null): boolean {
-    const hold = this.sliceHold;
-    if (hold === null || (event !== null && hold.pointerId !== event.pointerId)) {
-      return false;
-    }
-    if (hold.timer !== null) {
-      clearTimeout(hold.timer);
-    }
-    this.sliceHold = null;
-    this.sliceLaidByThePress = hold.held;
-    return hold.held;
-  }
-
-  /**
-   * A click on the ruler with a key held, as an editor on a computer takes
-   * one: with Ctrl or Cmd the slice begins at the bar clicked, with Alt it
-   * ends with it - the other end kept where it still can be.
-   */
-  sliceByAClick(event: MouseEvent): void {
-    const roll = this.theRoll();
-    const at = this.theMomentUnder(event.clientX);
-    if (roll === null || at === null) {
-      return;
-    }
-    const shown = this.theSliceShown();
-    const fromHere = event.ctrlKey || event.metaKey;
-    const other = fromHere
-      ? shown !== null && shown.toMs > at + SLICE_EDGE_MS ? shown.toMs - SLICE_EDGE_MS : at
-      : shown !== null && shown.fromMs < at ? shown.fromMs : at;
-    this.sliceTheDrawing(theBarsAcross(roll, at, other));
   }
 
   /** Says which of the two the button would do, and dims it where neither has anywhere to go. */
@@ -13837,7 +13472,7 @@ export class AppView {
    * Only while the drawing is being played: the metronome's one-off clicks are
    * also how the mode with no pulse places its beats.
    */
-  private takeBackTheRollsClicks(): void {
+  takeBackTheRollsClicks(): void {
     if (this.rollTick !== null) {
       this.runtime.metronomeClick.takeBackTheClicks();
     }
@@ -13896,7 +13531,7 @@ export class AppView {
     if (this.runtime.takePlayer.playing === RUN_ROLL_ID) {
       this.runtime.takePlayer.seek(at);
       // Put inside the slice it goes round it; put outside, it plays on.
-      this.runtime.takePlayer.setLoop(this.theSliceGoneRoundFrom(at));
+      this.runtime.takePlayer.setLoop(this.sliceOnTheRuler.theSliceGoneRoundFrom(at));
       this.clickAheadOfTheRoll();
     }
     this.describeTheRoll();
@@ -13946,7 +13581,7 @@ export class AppView {
    * start was placed that far behind the sound and heard late, while every
    * beat after it went out ahead in time.
    */
-  private clickAheadOfTheRoll(): void {
+  clickAheadOfTheRoll(): void {
     const player = this.runtime.takePlayer;
     if (player.playing === RUN_ROLL_ID) {
       this.soundTheBeat(player.positionMs);
@@ -13984,7 +13619,7 @@ export class AppView {
   }
 
   /** Counts afresh the clicks handed over, from a place the head was put or began at. */
-  private clicksHandedOver(sent: number): void {
+  clicksHandedOver(sent: number): void {
     this.rollClicksSent = sent;
     this.rollLapClicked = 0;
     this.rollClicksOfTheNextLap = 0;

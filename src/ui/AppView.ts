@@ -1632,6 +1632,14 @@ export class AppView {
    * none until one is laid on it. Kept while the page is, and no longer.
    */
   private rollSlice: { readonly of: string; readonly fromMs: number; readonly toMs: number } | null = null;
+  /**
+   * The piece on the page whose drawings go round the whole of it, as
+   * `practiceKey` names it, or `null`: a slice laid over every bar, which
+   * the page has no passage for - every bar of it is the whole piece, and
+   * the whole piece is no passage at all. A passage chosen ends it, and so
+   * does another piece opened, as either ends a passage.
+   */
+  private wholePieceGoneRound: string | null = null;
   /** The notes' loudness heard as its slider is moved: see `soundTheLoudness`. */
   private readonly notesLoudnessHeard = new LoudnessHeard((atMs) => {
     this.runtime.pitchPlayer.play(A_LOUDNESS_HEARD_KEY, DYNAMIC_VELOCITY.mf, atMs);
@@ -7089,8 +7097,13 @@ export class AppView {
       // Whoever changed it. The mark follows the *answer*, not the control
       // that happened to be pressed: the setting has a checkbox at the desk,
       // and a run beginning or ending changes it without any control at all.
-      controller.events.on('settingsChanged', () => {
+      controller.events.on('settingsChanged', ({ settings }) => {
         this.showTheListening();
+        // A passage chosen, wherever it was chosen, is the slice from now on:
+        // going round the whole piece ends with it, not to come back after.
+        if (settings.rangeFromBar !== null || settings.rangeToBar !== null) {
+          this.wholePieceGoneRound = null;
+        }
         // Asked from the circle of fifths as well: the button in free play says so.
         this.chordsBeside.showWhetherTheChordIsNamed();
         // The rung and the readings in a row at it are both settings.
@@ -7113,6 +7126,11 @@ export class AppView {
       controller.events.on('exerciseLoaded', ({ exercise }) => {
         this.hasLooked = false;
         this.placedOnBar = null;
+        // Gone round as the passage is kept: through the same piece written
+        // again, and no further - another piece is other bars.
+        if (this.wholePieceGoneRound !== controller.practiceKey()) {
+          this.wholePieceGoneRound = null;
+        }
         // The verdict is of a run of the music as it was, and stood over
         // whatever was opened after it - another round of the Solfege list
         // from its own button, another piece from the list - where only the
@@ -13461,12 +13479,12 @@ export class AppView {
   /**
    * The slice laid on the drawing shown, or none. On a drawing of the music
    * on the page it is the passage chosen there: one answer to which bars are
-   * being worked on, laid on the page or in the drawing alike. On any other,
-   * the drawing's own.
+   * being worked on, laid on the page or in the drawing alike - or, laid
+   * over every bar, the whole piece. On any other, the drawing's own.
    */
   theSliceShown(): { readonly fromMs: number; readonly toMs: number } | null {
     if (this.theDrawingIsOfThePage()) {
-      return this.thePassageInTheDrawing();
+      return this.thePassageInTheDrawing() ?? this.theWholePieceGoneRound();
     }
     const slice = this.rollSlice;
     return slice !== null && slice.of === this.theDrawingsName() ? slice : null;
@@ -13486,14 +13504,36 @@ export class AppView {
    */
   private thePassageInTheDrawing(): { readonly fromMs: number; readonly toMs: number } | null {
     const controller = this.runtime.controller;
-    const roll = this.theRoll();
     const { rangeFromBar, rangeToBar } = controller.settings;
-    if (roll === null || (rangeFromBar === null && rangeToBar === null)) {
+    if (rangeFromBar === null && rangeToBar === null) {
       return null;
     }
     const { firstBar, lastBar } = controller.pieceBarRange;
-    const fromMs = this.theMomentOfTheBarOnThePage((rangeFromBar ?? firstBar) - 1);
-    const toMs = this.theMomentOfTheBarOnThePage(rangeToBar ?? lastBar) ?? rollEndedAtMs(roll) - rollBeganAtMs(roll);
+    return this.theBarsOfThePageInTheDrawing(rangeFromBar ?? firstBar, rangeToBar ?? lastBar);
+  }
+
+  /** The whole piece on the page, where its drawings go round it: see `wholePieceGoneRound`. */
+  private theWholePieceGoneRound(): { readonly fromMs: number; readonly toMs: number } | null {
+    const controller = this.runtime.controller;
+    if (this.wholePieceGoneRound === null) {
+      return null;
+    }
+    const { firstBar, lastBar } = controller.pieceBarRange;
+    return this.theBarsOfThePageInTheDrawing(firstBar, lastBar);
+  }
+
+  /**
+   * Bars of the page, where they stand in the drawing shown: from the line
+   * the first begins on to the one after the last, or to the drawing's end
+   * where that bar is its last. None where the drawing has none of them.
+   */
+  private theBarsOfThePageInTheDrawing(fromBar: number, toBar: number): { readonly fromMs: number; readonly toMs: number } | null {
+    const roll = this.theRoll();
+    if (roll === null) {
+      return null;
+    }
+    const fromMs = this.theMomentOfTheBarOnThePage(fromBar - 1);
+    const toMs = this.theMomentOfTheBarOnThePage(toBar) ?? rollEndedAtMs(roll) - rollBeganAtMs(roll);
     return fromMs === null || toMs <= fromMs ? null : { fromMs, toMs };
   }
 
@@ -13515,9 +13555,15 @@ export class AppView {
       const from = slice === null ? null : this.theBarOnThePageAt(slice.fromMs + SLICE_EDGE_MS);
       const to = slice === null ? null : this.theBarOnThePageAt(slice.toMs - SLICE_EDGE_MS);
       if (slice === null) {
+        this.wholePieceGoneRound = null;
         controller.updateSettings({ rangeFromBar: null, rangeToBar: null });
       } else if (from !== null && to !== null) {
-        controller.choosePassage(from + 1, to + 1);
+        const chosen = controller.choosePassage(from + 1, to + 1);
+        // Over every bar it is no passage, and the page says so; the
+        // drawings go round it all the same. Any other is a passage.
+        if (chosen.fromBar === null && chosen.toBar === null) {
+          this.wholePieceGoneRound = controller.practiceKey();
+        }
       }
       this.syncControlsFromSettings();
       this.sayWhatWouldBePractised();

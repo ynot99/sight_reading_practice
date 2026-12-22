@@ -11813,6 +11813,113 @@ describe('AppView', () => {
       expect(head()).toBe('0.000');
     });
 
+    it('goes round a slice laid over every bar of the page, which is no passage there, until a passage or another piece is chosen', async () => {
+      const { view, sketches, runtime } = createRig();
+      await view.initialize();
+      const ofTwoBars = {
+        events: Array.from({ length: 8 }, (_, at) => [
+          { kind: 'noteOn' as const, atMs: at * 500, midi: 60, velocity: 0.5 },
+          { kind: 'noteOff' as const, atMs: at * 500 + 400, midi: 60 },
+        ]).flat(),
+        beats: [0, 500].map((atMs, beat) => ({ atMs, beat, beatsInBar: 4 })),
+      };
+      const two = sketches.begin(ofTwoBars, 'Two bars', 1);
+      const other = sketches.begin(ofTwoBars, 'Other', 2);
+      const edit = async (title: string): Promise<void> => {
+        element<HTMLButtonElement>('focus-scores').click();
+        element<HTMLButtonElement>('scores-show-sketches').click();
+        await editTheSketch(
+          [...element('sketches-list').querySelectorAll('li')]
+            .find((row) => row.textContent?.includes(title) === true)
+            ?.querySelector<HTMLButtonElement>('button[title="Edit this sketch"]'),
+        );
+      };
+      await edit(two.title);
+      const zoom = Number(element<HTMLInputElement>('roll-zoom').value);
+      const body = (): HTMLElement => element('roll-body');
+      const ruler = (): Element => body().querySelector('.roll__ruler') ?? body();
+      const slice = (): string | null => {
+        // Drawn again, so it is the slice as it now is that is read.
+        element<HTMLInputElement>('roll-slips').dispatchEvent(new Event('change'));
+        const band = body().querySelector<HTMLElement>('.roll__marks > .roll__slice');
+        return band?.hidden === false
+          ? `${band.style.getPropertyValue('--roll-at')}+${band.style.getPropertyValue('--roll-span')}`
+          : null;
+      };
+      const clickTheRuler = (seconds: number, init: MouseEventInit = {}): void => {
+        tapTheDrawing({ pointerType: 'mouse', button: 0, isPrimary: true, clientX: seconds * zoom, clientY: 4, ...init }, ruler());
+      };
+      const touch = (type: string, seconds: number): void => {
+        ruler().dispatchEvent(
+          new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 41, pointerType: 'touch', isPrimary: true, button: 0, clientX: seconds * zoom, clientY: 4 }),
+        );
+      };
+      const passage = (): (number | null)[] => [runtime.controller.settings.rangeFromBar, runtime.controller.settings.rangeToBar];
+      const theWholeOfIt = (): void => {
+        clickTheRuler(0.5, { ctrlKey: true });
+        clickTheRuler(3.5, { altKey: true });
+        expect([slice(), passage()]).toEqual(['0.000+4.000', [null, null]]);
+      };
+
+      vi.useFakeTimers();
+      try {
+        // Held on the first bar and dragged over the second: both bars, which
+        // on the page is the whole piece and no passage - and the band stays.
+        touch('pointerdown', 0.5);
+        vi.advanceTimersByTime(HOLD_MS);
+        expect([slice(), passage()]).toEqual(['0.000+2.000', [1, 1]]);
+        touch('pointermove', 3.5);
+        expect([slice(), passage()]).toEqual(['0.000+4.000', [null, null]]);
+        touch('pointermove', 3.9);
+        touch('pointerup', 3.9);
+        expect(slice()).toBe('0.000+4.000');
+      } finally {
+        vi.useRealTimers();
+      }
+      // A playback from inside it goes round it.
+      clickTheRuler(1.0);
+      element<HTMLButtonElement>('roll-play').click();
+      expect([runtime.takePlayer.goingRound?.fromMs, runtime.takePlayer.goingRound?.toMs]).toEqual([0, 4_000]);
+      element<HTMLButtonElement>('roll-stop').click();
+      // Held on, it is taken away, as any slice is.
+      vi.useFakeTimers();
+      try {
+        touch('pointerdown', 1.5);
+        vi.advanceTimersByTime(HOLD_MS);
+        touch('pointerup', 1.5);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(slice()).toBeNull();
+
+      // A passage chosen on the page is the slice from then on, and taken
+      // away, leaves none: the whole of it does not come back.
+      theWholeOfIt();
+      runtime.controller.choosePassage(2, 2);
+      expect(slice()).toBe('2.000+2.000');
+      runtime.controller.updateSettings({ rangeFromBar: null, rangeToBar: null });
+      expect(slice()).toBeNull();
+
+      // Changed, the page is written again on shutting, and it is still gone round.
+      theWholeOfIt();
+      element<HTMLButtonElement>('roll-mark').click();
+      element<HTMLSelectElement>('roll-mark-dynamic').value = 'f';
+      element<HTMLButtonElement>('roll-mark-yes').click();
+      const before = runtime.controller.openedExercise;
+      element<HTMLButtonElement>('roll-close').click();
+      await vi.waitFor(() => {
+        expect(runtime.controller.openedExercise).not.toBe(before);
+      });
+      await edit(two.title);
+      expect(slice()).toBe('0.000+4.000');
+
+      // Another piece on the page is other bars: its drawing has none.
+      element<HTMLButtonElement>('roll-close').click();
+      await edit(other.title);
+      expect(runtime.controller.openedExercise?.title).toBe('Other');
+      expect(slice()).toBeNull();
+    });
+
     it('lays a slice on the picture of a run played, as on a sketch, and goes round it', async () => {
       const { view, runtime, midi, metronome } = createRig();
       await view.initialize();

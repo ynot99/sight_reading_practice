@@ -268,6 +268,18 @@ function theWaitingAxes(
 }
 
 /**
+ * When each step was entered, where the music waited for the reader.
+ *
+ * A step's own first press, which is where a waiting run's pace is read
+ * from - not the notes' timing, of which such a run keeps none.
+ */
+function theEntriesOf(report: PerformanceReport): readonly number[] {
+  return report.steps
+    .map((step) => step.deviationMs)
+    .filter((entered): entered is number => entered !== null);
+}
+
+/**
  * The shape of a reading: what it was good at, and what it was not.
  *
  * Four axes and not the five he listed, because two of the five are one thing
@@ -281,18 +293,6 @@ function theWaitingAxes(
  * all - and every one carries the number behind it, because a shape says which
  * way a reading leans and never what it was.
  */
-/**
- * When each step was entered, where the music waited for the reader.
- *
- * A step's own first press, which is where a waiting run's pace is read
- * from - not the notes' timing, of which such a run keeps none.
- */
-function theEntriesOf(report: PerformanceReport): readonly number[] {
-  return report.steps
-    .map((step) => step.deviationMs)
-    .filter((entered): entered is number => entered !== null);
-}
-
 export function theProfile(
   report: PerformanceReport,
   velocities: readonly number[],

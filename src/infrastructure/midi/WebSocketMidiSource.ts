@@ -308,22 +308,12 @@ export class WebSocketMidiSource implements IMidiSource, IMidiConnection {
   }
 
   /**
-   * When the key was struck, in this page's own time.
+   * When the key actually went down, on this page's clock.
    *
    * The bridge's stamp is preferred because it was taken at the source: the
    * LAN hop and the tablet's scheduling both land between the press and its
    * arrival here, and neither is steady, so a press exactly on the beat could
-   * read as late by a different amount each time. Taken at the bridge, that
-   * jitter is gone and what remains is the difference between two clocks -
-   * steady, and therefore visible.
-   *
-   * It rests on both machines agreeing about the wall clock, which they do
-   * when both keep time from the network. When they plainly do not, arrival
-   * is used instead: a stamp minutes adrift is not a better measurement than
-   * a slightly late one, it is an unusable app.
-   */
-  /**
-   * When the key actually went down, on this page's clock.
+   * read as late by a different amount each time.
    *
    * The bridge stamps a press with its own wall clock and the page counts in
    * its own, and joining them by the time origin assumes the two machines
@@ -338,6 +328,10 @@ export class WebSocketMidiSource implements IMidiSource, IMidiConnection {
    * one: transport delay is always positive and only ever adds, so the
    * minimum approaches the disagreement between the clocks alone. Subtracting
    * it leaves the moment the key went down.
+   *
+   * Where the two disagree by more than `CLOCKS_DISAGREE_MS`, arrival is used
+   * instead: a stamp minutes adrift is not a better measurement than a
+   * slightly late one, it is an unusable app.
    */
   private stampFor(bridgeAtMs: number | undefined): number {
     const arrived = this.clock.now();

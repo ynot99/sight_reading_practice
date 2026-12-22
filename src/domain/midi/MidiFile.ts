@@ -1061,7 +1061,6 @@ function tempoMark(microsecondsPerQuarter: number): number[] {
   return [0xff, 0x51, 0x03, ...uint32(microsecondsPerQuarter).slice(1)];
 }
 
-/** A bar of `beats` crotchets, with MIDI's ordinary clock and thirty-second counts. */
 /** A bar of `beats` beats of the value `beatType`, with MIDI's ordinary clock and thirty-second counts. */
 function barMark(beats: number, beatType: number): number[] {
   return [0xff, 0x58, 0x04, beats & 0xff, Math.round(Math.log2(beatType)) & 0xff, 24, 8];

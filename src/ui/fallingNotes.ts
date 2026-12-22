@@ -224,7 +224,6 @@ export function theLaneInks(keyboard: HTMLElement): LaneInks {
 
 /** Room left between a note and the next key's, in page pixels. */
 const GAP_PX = 1;
-/** The least a note is drawn tall, so that the shortest still shows. */
 /** A beat of the ruler, or a division of one, at a share of the lane's height. */
 export interface LaneRuling {
   readonly weight: 'beat' | 'division';
@@ -285,6 +284,7 @@ export interface LaneScene {
   readonly ruling: readonly LaneRuling[];
 }
 
+/** The least a note is drawn tall, so that the shortest still shows. */
 const LEAST_TALL_PX = 2;
 const CORNER_PX = 3;
 /**

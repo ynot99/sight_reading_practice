@@ -278,11 +278,6 @@ const CORNER_PX = 2;
 /** How heavy the rim of a chosen note is: enough to find it among its neighbours. */
 const CHOSEN_RIM_PX = 2;
 
-/**
- * The bar of how hard a note was struck: how far in from the note's edges it
- * stands - below the rim of a note chosen, which it would otherwise hide
- * under - and how tall it is. Left off a note too small to hold it.
- */
 /** How thick the line under the row an octave begins on is. */
 const OCTAVE_LINE_PX = 1;
 /** How far apart the lines across a row outside the scale are, and how thick. */
@@ -313,6 +308,11 @@ function hatch(
   }
 }
 
+/**
+ * The bar of how hard a note was struck: how far in from the note's edges it
+ * stands - below the rim of a note chosen, which it would otherwise hide
+ * under - and how tall it is. Left off a note too small to hold it.
+ */
 const VELOCITY_INSET_PX = 3;
 const VELOCITY_TALL_PX = 2;
 /** The pin at the end of the bar of a note at its own level: as wide, and as much again above and below the bar. */
@@ -364,6 +364,13 @@ export function strengthOf(loudness: number): number {
 /** The strength of the softest note drawn by its hand. */
 const FAINTEST_NOTE = 0.3;
 
+/** A note that would be written - by a chord pressed in the drawer - and where, from the drawing's beginning. */
+export interface NoteShownAhead {
+  readonly row: number;
+  readonly fromMs: number;
+  readonly untilMs: number;
+}
+
 /**
  * Paints the part of the grid a canvas covers: see `RollTiles`.
  *
@@ -377,13 +384,6 @@ const FAINTEST_NOTE = 0.3;
  * is an outline nobody can see. His: "чи можеш зробити ghost ноти щоб вони
  * малювалися поверх моїх нот".
  */
-/** A note that would be written - by a chord pressed in the drawer - and where, from the drawing's beginning. */
-export interface NoteShownAhead {
-  readonly row: number;
-  readonly fromMs: number;
-  readonly untilMs: number;
-}
-
 export function paintTheGrid(
   surface: Surface,
   scene: RollScene,

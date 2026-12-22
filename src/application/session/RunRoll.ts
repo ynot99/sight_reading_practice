@@ -453,12 +453,6 @@ export class RollRecorder {
     this.beats.push({ atMs, weight, positionTicks });
   }
 
-  /**
-   * Writes down the reader arriving before the music did.
-   *
-   * Refused where it says nothing: an arrival at the moment the music was ready
-   * is not early, and one the music had already passed is a wait.
-   */
   /** A beat a tapped run missed, as its window closed: see {@link RolledMiss}. */
   missed(miss: RolledMiss): void {
     // No cap of its own: one at most for each step the run finished, and the
@@ -466,6 +460,12 @@ export class RollRecorder {
     this.misses.push(miss);
   }
 
+  /**
+   * Writes down the reader arriving before the music did.
+   *
+   * Refused where it says nothing: an arrival at the moment the music was ready
+   * is not early, and one the music had already passed is a wait.
+   */
   rushed(atMs: number, byMs: number): void {
     if (byMs <= ONE_BREATH_MS || this.rushes.length >= BEAT_CAPACITY) {
       return;

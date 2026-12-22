@@ -1291,6 +1291,12 @@ function theBarsOfTheRoll(roll: RunRoll): readonly BarOfBeats[] {
   return bars;
 }
 
+/** Anything that lasts from one moment of the run to another. */
+interface Lasting {
+  readonly fromMs: number;
+  readonly untilMs: number;
+}
+
 /**
  * How far along a list sorted by where its marks begin each of them reaches.
  *
@@ -1300,12 +1306,6 @@ function theBarsOfTheRoll(roll: RunRoll): readonly BarOfBeats[] {
  * begins long before the screen does and is still on it, and a search on
  * beginnings alone would lose it.
  */
-/** Anything that lasts from one moment of the run to another. */
-interface Lasting {
-  readonly fromMs: number;
-  readonly untilMs: number;
-}
-
 const reaches = new WeakMap<readonly Lasting[], Float64Array>();
 
 function reachOf(marks: readonly Lasting[]): Float64Array {
@@ -1391,15 +1391,6 @@ const POINTER_REACH_PX = 3;
 /** And how narrow anything is drawn, however short: see `.roll__paint`. */
 export const NARROWEST_PX = 2;
 
-/**
- * What the grid says to a pointer resting on it, or `null` where nothing does.
- *
- * The topmost mark there that says anything, in the order they are painted -
- * except the notes the music asked for, which are painted over the presses so
- * they can be seen and must not take the pointer from them: what a finger on a
- * note is asking is what that note was *and* how far off the beat it came, and
- * the outline can answer only the first.
- */
 /** The last of some marks on a row under a point, each as wide as it is drawn. */
 function onTheRow<T extends SceneRowed>(
   marks: readonly T[],
@@ -1472,6 +1463,15 @@ export function theKeysInABox(
   );
 }
 
+/**
+ * What the grid says to a pointer resting on it, or `null` where nothing does.
+ *
+ * The topmost mark there that says anything, in the order they are painted -
+ * except the notes the music asked for, which are painted over the presses so
+ * they can be seen and must not take the pointer from them: what a finger on a
+ * note is asking is what that note was *and* how far off the beat it came, and
+ * the outline can answer only the first.
+ */
 export function whatTheGridSaysAt(
   scene: RollScene,
   atMs: number,

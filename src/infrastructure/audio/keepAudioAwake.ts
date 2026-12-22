@@ -30,6 +30,11 @@ export interface WakingTarget {
  */
 const GESTURES = ['pointerdown', 'touchend', 'keydown', 'mousedown'] as const;
 
+/** The waking, plus the one thing only its owner can do: stop listening. */
+export interface ArmedWaking extends IAudioWaking {
+  stop(): void;
+}
+
 /**
  * Keeps the audio device awake, from the first moment the reader touches the
  * page until they leave it.
@@ -54,11 +59,6 @@ const GESTURES = ['pointerdown', 'touchend', 'keydown', 'mousedown'] as const;
  * again whenever the page comes back, because a tablet suspends the audio of
  * a page it has put away and does not resume it on return.
  */
-/** The waking, plus the one thing only its owner can do: stop listening. */
-export interface ArmedWaking extends IAudioWaking {
-  stop(): void;
-}
-
 export function keepAudioAwake(
   contextFactory: () => WakeableAudioContext,
   page: WakingTarget,

@@ -273,29 +273,15 @@ import { readBackup } from '../application/Backup.js';
 import { calibrationExercise } from '../domain/generation/calibrationExercise.js';
 
 /**
- * How long the page waits after the last tempo press before re-engraving.
- *
- * Long enough that a run of presses costs one redraw rather than one each,
- * short enough that a single press still looks immediate.
- */
-/** How often the bridge pill may redraw while he plays. */
-/**
  * The bar the system draws above the app once it is installed, light and
  * dark: the page's own ground in each, so the bar and the page read as one.
  */
 const SYSTEM_BAR_LIGHT = '#ffffff';
 const SYSTEM_BAR_DARK = '#14181f';
 
+/** How often the bridge pill may redraw while he plays. */
 const HOP_REFRESH_MS = 1_000;
 
-/**
- * How often the time on the page is added up.
- *
- * Often enough that closing the tab loses only a few seconds, rarely enough
- * that it is nothing on a tablet's battery. Nothing is measured *by* this:
- * the gap between two readings of the clock is what is counted, so a slow
- * tick or a throttled one is still the right number of milliseconds.
- */
 /**
  * How often the waiting bar is drained.
  *
@@ -305,6 +291,14 @@ const HOP_REFRESH_MS = 1_000;
  */
 const SURVIVAL_TICK_MS = 100;
 
+/**
+ * How often the time on the page is added up.
+ *
+ * Often enough that closing the tab loses only a few seconds, rarely enough
+ * that it is nothing on a tablet's battery. Nothing is measured *by* this:
+ * the gap between two readings of the clock is what is counted, so a slow
+ * tick or a throttled one is still the right number of milliseconds.
+ */
 const TIME_TICK_MS = 5_000;
 
 /** How many days the row of marks shows. */
@@ -327,12 +321,6 @@ const REST_LENGTH_MS = 3 * 60_000;
 const CHIME_NOTE_MS = 900;
 const CHIME_GAP_MS = 260;
 
-/**
- * What to do with a rest, in his own words.
- *
- * Given in turn rather than at random, so the same one is not offered twice
- * running - a reminder that repeats itself is one that stops being read.
- */
 /** How often a rest may be asked for, and what to call each answer. */
 const REST_INTERVALS: readonly { readonly value: string; readonly label: string }[] = [
   { value: '20', label: 'Every 20 minutes' },
@@ -342,6 +330,12 @@ const REST_INTERVALS: readonly { readonly value: string; readonly label: string 
   { value: '0', label: 'Never' },
 ];
 
+/**
+ * What to do with a rest, in his own words.
+ *
+ * Given in turn rather than at random, so the same one is not offered twice
+ * running - a reminder that repeats itself is one that stops being read.
+ */
 const REST_TIPS: readonly string[] = [
   'Stand up and walk about for a minute.',
   'Shake your hands out, and let the wrists hang.',
@@ -350,6 +344,12 @@ const REST_TIPS: readonly string[] = [
   'Rest your eyes instead: put the playback on and play along without reading.',
 ];
 
+/**
+ * How long the page waits after the last tempo press before re-engraving.
+ *
+ * Long enough that a run of presses costs one redraw rather than one each,
+ * short enough that a single press still looks immediate.
+ */
 const TEMPO_REDRAW_DELAY_MS = 350;
 
 /**
@@ -369,18 +369,6 @@ const MIN_PRESSES_TO_MEASURE = 8;
  */
 const MAX_LATENCY_MS = 600;
 
-/**
- * Whether an average is a tendency rather than an accident of the scatter.
- *
- * The first rule here asked for the scatter to be smaller than the average,
- * which is far too strict for reading at sight: pressing within a tenth of a
- * second either side is a good performance, and it hid a real ninety
- * milliseconds of delay behind ordinary human unevenness. What matters is not
- * how wide the presses were spread but how well *their average* is pinned
- * down, and averaging many of them pins it down better - which is the whole
- * reason a run is worth more than one press. Two standard errors is the
- * ordinary line for "this is not nothing".
- */
 /**
  * The middle value, which is what a run's tendency really is.
  *
@@ -418,6 +406,18 @@ export function spreadAround(values: readonly number[]): number {
   return middle(values.map((value) => Math.abs(value - centre))) * 1.4826;
 }
 
+/**
+ * Whether an average is a tendency rather than an accident of the scatter.
+ *
+ * The first rule here asked for the scatter to be smaller than the average,
+ * which is far too strict for reading at sight: pressing within a tenth of a
+ * second either side is a good performance, and it hid a real ninety
+ * milliseconds of delay behind ordinary human unevenness. What matters is not
+ * how wide the presses were spread but how well *their average* is pinned
+ * down, and averaging many of them pins it down better - which is the whole
+ * reason a run is worth more than one press. Two standard errors is the
+ * ordinary line for "this is not nothing".
+ */
 export function isRealTendency(meanMs: number, spreadMs: number, presses: number): boolean {
   if (presses < 2) {
     return false;
@@ -624,13 +624,6 @@ function describeBarRange(controller: AppRuntime['controller']): string {
 }
 
 /**
- * What each kind of run does, in one sentence.
- *
- * Said in one place because it is said in two: the sheet where the run is
- * chosen and the line under the settings select. Two copies of a sentence
- * are two sentences the first time either is edited.
- */
-/**
  * The frame the app opens in, and so the one it says nothing about.
  *
  * A corner mark and a badge on Start exist to say "this is not the run you
@@ -835,13 +828,6 @@ function readClickNotesOf(value: string): ClickNotesOf {
   return CLICK_NOTES_OF.includes(value as ClickNotesOf) ? (value as ClickNotesOf) : 'my-hand';
 }
 
-/**
- * How much of the run the click sits out, from none of it to all of it.
- *
- * The cycles are symmetric on purpose: an equal stretch of silence is the
- * standard exercise, and it makes each one a number the reader can reason
- * about.
- */
 /** What a beat of the click in free play is, in words. */
 const BEAT_SOUND_SAID: Readonly<Record<BeatSound, string>> = {
   accent: 'marked',
@@ -1112,23 +1098,6 @@ function parseReadAhead(value: string): number | null {
   return Number.isFinite(steps) ? steps : null;
 }
 
-/** The moment it was kept, which is the only name a take has until it earns one. */
-/**
- * How long ago a score was last read, in the words a reader would use.
- *
- * Days and not hours: a list ordered by when things were last opened is only
- * confusing if it does not say why, and "yesterday" is the whole of what
- * anybody wants to know about a piece they might play next. Counted in
- * calendar days rather than in twenty-four hour blocks, so a score read late
- * last night is yesterday's this morning and not "18 hours ago".
- */
-/**
- * One reading in a line: what was played, how it went, and how.
- *
- * The key says the piece and the bars in the shape `practiceKey` writes them,
- * so it is unpicked here rather than stored twice. A generated level says so
- * instead of pretending to a name it does not have.
- */
 /** The piece a key names, as the reader would call it. */
 function pieceRead(key: string): string {
   const [what = ''] = key.split(' bars:');
@@ -1139,6 +1108,13 @@ function pieceRead(key: string): string {
       : what;
 }
 
+/**
+ * One reading in a line: what was played, how it went, and how.
+ *
+ * The key says the piece and the bars in the shape `practiceKey` writes them,
+ * so it is unpicked here rather than stored twice. A generated level says so
+ * instead of pretending to a name it does not have.
+ */
 function describeReading(reading: {
   readonly key: string;
   readonly overall: number;
@@ -1201,19 +1177,13 @@ function thePlayingAsAFile(
   });
 }
 
+/** The moment it was kept, which is the only name a take has until it earns one. */
 function takeName(savedAtMs: number): string {
   const at = new Date(savedAtMs);
   const pad = (value: number): string => String(value).padStart(2, '0');
   return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
-/**
- * What the relay's clock is doing, in words.
- *
- * The number matters most when it is large: a reader looking at a third of a
- * second of lateness has no way of telling a slow keyboard from a computer
- * that thinks it is a different time, and only one of those is theirs.
- */
 /**
  * What to add to the bridge pill about the hop, if anything.
  *
@@ -1232,6 +1202,13 @@ function describeHop(spreadMs: number | null): string {
   return ` · ±${Math.round(spreadMs)} ms`;
 }
 
+/**
+ * What the relay's clock is doing, in words.
+ *
+ * The number matters most when it is large: a reader looking at a third of a
+ * second of lateness has no way of telling a slow keyboard from a computer
+ * that thinks it is a different time, and only one of those is theirs.
+ */
 function describeSkew(skewMs: number | null): string {
   if (skewMs === null) {
     return 'not measured (no relay, or too few presses yet)';
@@ -1311,13 +1288,6 @@ const RIGHT_HAND_STAFF = 1;
 const LEFT_HAND_STAFF = 2;
 
 /**
- * The next answer to "which hand", cycling through all three.
- *
- * Both, then the left alone, then the right alone: one press narrows, and a
- * third gives the music back. A single button can carry that where three
- * would take a row the bar does not have.
- */
-/**
  * Which staves the run is asking for, as a set rather than as one answer.
  *
  * The setting holds one of three: both hands, or the number of the single
@@ -1349,6 +1319,13 @@ function handsAfterToggling(handStaff: number | null, staffNumber: number): numb
   return [...playing][0] ?? null;
 }
 
+/**
+ * The next answer to "which hand", cycling through all three.
+ *
+ * Both, then the left alone, then the right alone: one press narrows, and a
+ * third gives the music back. A single button can carry that where three
+ * would take a row the bar does not have.
+ */
 function nextHand(current: number | null): number | null {
   if (current === null) {
     return LEFT_HAND_STAFF;
@@ -1553,7 +1530,6 @@ export class AppView {
   private restTipAt = 0;
   /** Beats promised but not yet reached; see {@link runTheBeats}. */
   private beatTimers: ReturnType<typeof setTimeout>[] = [];
-  /** Pending return of the pill to what the run is saying. */
   /** Which take the transport is showing, playing or not. */
   private selectedTakeId: string | null = null;
   /** The take being watched on the keys, and its presses; see `watchTheTakeOnTheKeys`. */
@@ -1745,15 +1721,6 @@ export class AppView {
    * difference: it is what says whether the next hold opens a passage.
    */
   placedOnBar: number | null = null;
-  /** Pending redraw of the keep pill: the counter, and the silence closing. */
-  /**
-   * Where the hand the reader is not playing will be, and when.
-   *
-   * Oldest first. The run says this ahead of time - the same numbers the sound
-   * is scheduled on - because the run itself has no clock to wait on: it is
-   * driven by the reader's keys and by a pulse that only exists when they have
-   * asked for a click. The view has one, so the walking is done here.
-   */
   /**
    * The playing the picture is of, or `null` for the run just played.
    *
@@ -1817,8 +1784,17 @@ export class AppView {
   private notesLookedAtFrom: number | null = null;
   /** The reading the sheet over the list is showing, so its buttons know theirs. */
   private theReadingShowing: PracticeReading | null = null;
+  /**
+   * Where the hand the reader is not playing will be, and when.
+   *
+   * Oldest first. The run says this ahead of time - the same numbers the sound
+   * is scheduled on - because the run itself has no clock to wait on: it is
+   * driven by the reader's keys and by a pulse that only exists when they have
+   * asked for a click. The view has one, so the walking is done here.
+   */
   private theOtherHandsWalk: { readonly stepIndex: number; readonly atMs: number }[] = [];
   private theOtherHandsStep: ReturnType<typeof setTimeout> | null = null;
+  /** Pending redraw of the keep pill: the counter, and the silence closing. */
   private silenceWatch: ReturnType<typeof setTimeout> | null = null;
   /** The beat of the click in free play last heard, from nought, or `null` while it is not going. */
   private freeBeatHeard: number | null = null;
@@ -3716,12 +3692,6 @@ export class AppView {
   }
 
   /**
-   * Narrows to the passage a touch names, and re-engraves for it.
-   *
-   * Not while a run is going: the page changing under a reader mid-piece is
-   * never what a stray touch meant.
-   */
-  /**
    * Takes the passage the markers were dragged around.
    *
    * The markers report bars of what is engraved, which is the whole piece:
@@ -3755,14 +3725,6 @@ export class AppView {
     this.syncControlsFromSettings();
   }
 
-  /**
-   * Stands the markers around the passage, inside the whole piece.
-   *
-   * The music is no longer cut down to a passage, so the markers stand where
-   * a pencil would: somewhere in the middle of the page, with the rest of
-   * the piece still around them. Dragging one is a plain drag in either
-   * direction, because the bars on both sides are on the page to drag to.
-   */
   /**
    * Puts the reader's place in the music, where the next run will begin.
    *
@@ -3882,6 +3844,14 @@ export class AppView {
     this.syncControlsFromSettings();
   }
 
+  /**
+   * Stands the markers around the passage, inside the whole piece.
+   *
+   * The music is no longer cut down to a passage, so the markers stand where
+   * a pencil would: somewhere in the middle of the page, with the rest of
+   * the piece still around them. Dragging one is a plain drag in either
+   * direction, because the bars on both sides are on the page to drag to.
+   */
   private showPassageMarkers(): void {
     const bars = this.runtime.controller.currentExercise;
     this.showHandSwitches();
@@ -3915,13 +3885,6 @@ export class AppView {
     );
   }
 
-  /**
-   * Plays the exercise, or stops it if it is already playing.
-   *
-   * Listening and a run share the pulse and the cursor, so the controller
-   * makes them mutually exclusive; the button only has to say which of the two
-   * it is offering.
-   */
   /** Holds the performance where it has got to, to be picked up from there. */
   private holdThePerformance(): void {
     this.runtime.controller.pauseListening();
@@ -3939,6 +3902,13 @@ export class AppView {
     this.runtime.controller.resumeListening();
   }
 
+  /**
+   * Plays the exercise, or stops it if it is already playing.
+   *
+   * Listening and a run share the pulse and the cursor, so the controller
+   * makes them mutually exclusive; the button only has to say which of the two
+   * it is offering.
+   */
   private async toggleListening(): Promise<void> {
     const { controller } = this.runtime;
     // Pressing it again holds the music rather than throwing it away. It is
@@ -4109,22 +4079,6 @@ export class AppView {
   }
 
   /**
-   * What the marker button is showing, for the state the reader is in.
-   *
-   * Said here rather than only when a setting changes, because *which* of the
-   * three answers is being shown changes when the music does - the run ends,
-   * and the button is suddenly reporting a different one.
-   */
-  /**
-   * Redraws everything a performance moves.
-   *
-   * It had a button of its own with three labels - listen, pause listening,
-   * resume listening - which was a second transport beside the one the bar
-   * already had. Listening is a frame now, so Start is what starts it and
-   * Start is what says so; what is left here is the chrome that follows any
-   * music going, whoever is making it.
-   */
-  /**
    * Says, in the start timings, when the browser has actually drawn the page.
    *
    * Everything the page does in answer to a start is timed as it is done, and
@@ -4145,6 +4099,15 @@ export class AppView {
     });
   }
 
+  /**
+   * Redraws everything a performance moves.
+   *
+   * It had a button of its own with three labels - listen, pause listening,
+   * resume listening - which was a second transport beside the one the bar
+   * already had. Listening is a frame now, so Start is what starts it and
+   * Start is what says so; what is left here is the chrome that follows any
+   * music going, whoever is making it.
+   */
   private showThePerformance(): void {
     const controller = this.runtime.controller;
     this.applyPlayingChrome();
@@ -5031,22 +4994,6 @@ export class AppView {
   }
 
   /**
-   * Fullscreen reading, with a pill of controls where a hand can reach it.
-   *
-   * The pill is not a second copy of the app: it exposes only what is needed
-   * once the page is gone - start or pause, stop, next exercise, and the way
-   * out - and it drives exactly the same controller calls as the main buttons.
-   */
-  /**
-   * Gives the speed control its second home.
-   *
-   * The transport row holds five buttons on a phone and no more, and the two
-   * that go are the ones reached for least often. Moved rather than copied:
-   * a second pair of buttons in the drawer would be a second control
-   * answering the same question, and they would disagree the moment one of
-   * them was wired up wrong.
-   */
-  /**
    * Watches for the network coming and going.
    *
    * On the window, because that is where the browser says it. Read once at
@@ -5156,15 +5103,6 @@ export class AppView {
   }
 
   /**
-   * Draws each square as on or off.
-   *
-   * Nothing is out of reach any more. Two of these empty each other - "one
-   * wrong note ends the run" says nothing while "any note counts" - and the
-   * answer used to be that the second square refused and explained itself.
-   * His, and better: both answer, and turning one on turns the other off,
-   * which the reader watches happen.
-   */
-  /**
    * Whether the page is listening for the chord that would begin a run.
    *
    * Its own method because two different things change the answer - a run
@@ -5204,6 +5142,15 @@ export class AppView {
     this.el.scoreListeningText.textContent = awake ? 'Play to start' : 'Tap once, then play';
   }
 
+  /**
+   * Draws each square as on or off.
+   *
+   * Nothing is out of reach any more. Two of these empty each other - "one
+   * wrong note ends the run" says nothing while "any note counts" - and the
+   * answer used to be that the second square refused and explained itself.
+   * His, and better: both answer, and turning one on turns the other off,
+   * which the reader watches happen.
+   */
   showTheModes(): void {
     const settings = this.runtime.controller.settings;
     // One of them lit at most: the frame chosen, where it is not the plain
@@ -5375,6 +5322,15 @@ export class AppView {
     this.showPassageMarkers();
   }
 
+  /**
+   * Gives the speed control its second home.
+   *
+   * The transport row holds five buttons on a phone and no more, and the two
+   * that go are the ones reached for least often. Moved rather than copied:
+   * a second pair of buttons in the drawer would be a second control
+   * answering the same question, and they would disagree the moment one of
+   * them was wired up wrong.
+   */
   private bindNarrowLayout(): void {
     const view = this.doc.defaultView;
     if (view === null || typeof view.matchMedia !== 'function') {
@@ -6195,15 +6151,6 @@ export class AppView {
   }
 
   /**
-   * The space bar starts and pauses, and the arrows turn the pages.
-   *
-   * Ignored while a control has focus: space is how a button is pressed and
-   * how a checkbox is ticked, a number box needs it even less disturbed, and
-   * the arrows belong to a slider or a select entirely. At a desk there is no
-   * swipe, so without this a score read as pages could only be turned with a
-   * mouse held down and dragged across it.
-   */
-  /**
    * Shuts the innermost thing open, and says whether there was one.
    *
    * Asked of the page, and shut by the sheet's *own* closing control, for two
@@ -6300,10 +6247,18 @@ export class AppView {
   }
 
   /**
-   * Space, and space held down with the command key.
+   * The space bar starts and pauses, and the arrows turn the pages.
    *
-   * The pair a transport is: the plain key is the one that goes and stops
-   * going, and the held one is the square button beside it. In front of the
+   * Ignored while a control has focus - space is how a button is pressed and
+   * how a checkbox is ticked, a number box needs it even less disturbed, and
+   * the arrows belong to a slider or a select entirely - unless the pointer
+   * put the focus there. At a desk there is no swipe, so without this a score
+   * read as pages could only be turned with a mouse held down and dragged
+   * across it.
+   *
+   * Space held down with the command key is the other half of the pair a
+   * transport is: the plain key is the one that goes and stops going, and
+   * the held one is the square button beside it. In front of the
    * music that is Stop where something is going and Rewind where nothing is -
    * one key for "put me back", because the two are never both on offer and a
    * reader reaching for the keyboard mid-run does not want to pick. Over the
@@ -7801,7 +7756,6 @@ export class AppView {
     this.el.networkState.dataset['online'] = String(online);
   }
 
-  /** Applies and remembers when the recordings should be fetched. */
   /**
    * The instruments the keys may sound from: the built-in piano, every
    * preset of the soundfont kept, and a way to add one - the one chosen
@@ -7871,6 +7825,7 @@ export class AppView {
     }
   }
 
+  /** Applies and remembers when the recordings should be fetched. */
   private applySampleLoading(mode: SampleLoading): void {
     this.el.sampleLoading.value = mode;
     this.el.sampleLoadingHint.textContent = SAMPLE_LOADING_HINTS[mode];
@@ -7902,13 +7857,6 @@ export class AppView {
     void this.reload(true);
   }
 
-  /**
-   * Pushes both sliders into the audio sources.
-   *
-   * Called on restore as well as on change, so the sound always matches what
-   * the sliders show - reading the stored value into the DOM alone would
-   * leave the audio at its construction default.
-   */
   /**
    * Applies the two input switches, and remembers them.
    *
@@ -7952,6 +7900,13 @@ export class AppView {
     heard[how](slider.value, this.runtime.clock.now());
   }
 
+  /**
+   * Pushes both sliders into the audio sources.
+   *
+   * Called on restore as well as on change, so the sound always matches what
+   * the sliders show - reading the stored value into the DOM alone would
+   * leave the audio at its construction default.
+   */
   private applyVolumes(persist: boolean): void {
     const metronome = Number.parseInt(this.el.metronomeVolume.value, 10) / 100;
     const instrument = Number.parseInt(this.el.instrumentVolume.value, 10) / 100;
@@ -8640,16 +8595,6 @@ export class AppView {
   }
 
   /**
-   * Writes down what was decided about each press, for someone to read.
-   *
-   * Every fault in the judging has been invisible from outside it: a mark in
-   * the wrong colour, in the wrong place, or missing altogether all look the
-   * same on a page - like nothing happening. Guessing from a description of
-   * that costs more than writing the decisions down, so they are written
-   * down, and the settings that shaped them go at the top because half of
-   * these questions have turned out to be a setting.
-   */
-  /**
    * Straight to the clipboard, which is the short way to hand it over.
    *
    * Saving a file and finding it again is several steps on a tablet, and the
@@ -8679,6 +8624,16 @@ export class AppView {
     return `${verb} ${count} press${count === 1 ? '' : 'es'}, and the settings that judged them.`;
   }
 
+  /**
+   * Writes down what was decided about each press, for someone to read.
+   *
+   * Every fault in the judging has been invisible from outside it: a mark in
+   * the wrong colour, in the wrong place, or missing altogether all look the
+   * same on a page - like nothing happening. Guessing from a description of
+   * that costs more than writing the decisions down, so they are written
+   * down, and the settings that shaped them go at the top because half of
+   * these questions have turned out to be a setting.
+   */
   private judgingLogText(): string {
     const { controller } = this.runtime;
     const settings = controller.settings;
@@ -9169,15 +9124,6 @@ export class AppView {
   }
 
   /**
-   * Asks before something cannot be undone.
-   *
-   * Every one of these lists is on a tablet, where the delete sits a few
-   * millimetres from the thing it deletes and there is no undo behind it.
-   * Answered in the page rather than by `window.confirm`, which is
-   * unimplemented in the environment the UI tests run in - and a deletion no
-   * test can take is the wrong one to leave untested.
-   */
-  /**
    * Gives a score the name the reader calls it by.
    *
    * The whole point of it is the library and the page agreeing, so the name
@@ -9187,6 +9133,15 @@ export class AppView {
    * that had not worked.
    */
 
+  /**
+   * Asks before something cannot be undone.
+   *
+   * Every one of these lists is on a tablet, where the delete sits a few
+   * millimetres from the thing it deletes and there is no undo behind it.
+   * Answered in the page rather than by `window.confirm`, which is
+   * unimplemented in the environment the UI tests run in - and a deletion no
+   * test can take is the wrong one to leave untested.
+   */
   askToDelete(question: string): Promise<boolean> {
     return this.ask(question, null);
   }
@@ -10107,25 +10062,6 @@ export class AppView {
   }
 
   /**
-   * Takes the interface away while there is music to attend to.
-   *
-   * What is left is two buttons floating over the score - the one that
-   * pauses and the one that stops - and nothing else: no pill, no drawer, no
-   * handle, and not even the bar they sat in. A reader mid-piece has their
-   * hands on the keys and their eyes on the page, so every control that is
-   * not one of those two is something to look past.
-   *
-   * A pause does not bring it back. Stopping does, which is the difference
-   * between the two buttons: a pause is a place held inside a reading and
-   * the reading is still what is happening.
-   *
-   * The look before a run counts as playing, because the whole point of the
-   * look is to read the page.
-   *
-   * One attribute, and the stylesheet does the rest - nothing here measures
-   * or moves anything.
-   */
-  /**
    * Whether anything is happening to the music.
    *
    * One answer, because everything that stands over the page has to agree about
@@ -10147,6 +10083,25 @@ export class AppView {
     );
   }
 
+  /**
+   * Takes the interface away while there is music to attend to.
+   *
+   * What is left is two buttons floating over the score - the one that
+   * pauses and the one that stops - and nothing else: no pill, no drawer, no
+   * handle, and not even the bar they sat in. A reader mid-piece has their
+   * hands on the keys and their eyes on the page, so every control that is
+   * not one of those two is something to look past.
+   *
+   * A pause does not bring it back. Stopping does, which is the difference
+   * between the two buttons: a pause is a place held inside a reading and
+   * the reading is still what is happening.
+   *
+   * The look before a run counts as playing, because the whole point of the
+   * look is to read the page.
+   *
+   * One attribute, and the stylesheet does the rest - nothing here measures
+   * or moves anything.
+   */
   private applyPlayingChrome(): void {
     // A performance counts as playing. It is not a session, so the bar used
     // to keep all its chrome over music that was going - and Stop, which now
@@ -13482,18 +13437,6 @@ export class AppView {
   }
 
   /**
-   * Sounds the beat the run was measured against, where the reader wants it.
-   *
-   * The point of hearing a run back beside its own grid: the picture says how
-   * far from the beat a note was, and this is the same fact put to the ear,
-   * which is the sense that will be doing the work at the keyboard.
-   *
-   * Through the metronome's one-off click - the same one a mode without a pulse
-   * places the beat with - because nothing here is running a pulse: these
-   * moments were recorded, and what they need is sounding at a time, not a
-   * tempo to be counted at.
-   */
-  /**
    * Hands the metronome at once the clicks a playback of the drawing has due
    * from where it now is, as the player hands over its notes the moment it
    * starts or moves. Left to the next tick, a tick later, a beat at the very
@@ -13507,6 +13450,18 @@ export class AppView {
     }
   }
 
+  /**
+   * Sounds the beat the run was measured against, where the reader wants it.
+   *
+   * The point of hearing a run back beside its own grid: the picture says how
+   * far from the beat a note was, and this is the same fact put to the ear,
+   * which is the sense that will be doing the work at the keyboard.
+   *
+   * Through the metronome's one-off click - the same one a mode without a pulse
+   * places the beat with - because nothing here is running a pulse: these
+   * moments were recorded, and what they need is sounding at a time, not a
+   * tempo to be counted at.
+   */
   private soundTheBeat(positionMs: number): void {
     const roll = this.theRoll();
     if (roll === null) {
@@ -13763,13 +13718,6 @@ export class AppView {
   }
 
   /**
-   * The run as a strip, one cell per bar, above the numbers that explain it.
-   *
-   * Drawn rather than written, and drawn first: a reader who has just played
-   * badly is not going to read a table, and this is the one part of the
-   * report that says where to look next.
-   */
-  /**
    * The shape of the reading, and the numbers behind it.
    *
    * Both, and not one: a shape says which way a reading leans - what it is good
@@ -13804,6 +13752,21 @@ export class AppView {
   }
 
   /**
+   * The strip over the bar of a run's taps as they land, in rhythm only: each
+   * mark where it landed, fading by itself. See `LiveHitStrip`.
+   */
+  private get liveStrip(): LiveHitStrip {
+    this.liveStripMade ??= new LiveHitStrip(this.el.liveHits, {
+      fadeMs: LIVE_TICK_MS,
+      later: (run, ms) => setTimeout(run, ms),
+      cancel: (handle) => {
+        clearTimeout(handle);
+      },
+    });
+    return this.liveStripMade;
+  }
+
+  /**
    * Draws where the presses of a run landed against the beat.
    *
    * Only where a machine kept it. Where the music waits, a "deviation" is how
@@ -13820,21 +13783,6 @@ export class AppView {
    * as a rhythm game is, and where the last taps are shown as they land as
    * well: see `liveStrip`.
    */
-  /**
-   * The strip over the bar of a run's taps as they land, in rhythm only: each
-   * mark where it landed, fading by itself. See `LiveHitStrip`.
-   */
-  private get liveStrip(): LiveHitStrip {
-    this.liveStripMade ??= new LiveHitStrip(this.el.liveHits, {
-      fadeMs: LIVE_TICK_MS,
-      later: (run, ms) => setTimeout(run, ms),
-      cancel: (handle) => {
-        clearTimeout(handle);
-      },
-    });
-    return this.liveStripMade;
-  }
-
   private drawTheHitErrorsOf(report: PerformanceReport): void {
     if (!this.theRunKeptTime()) {
       return;
@@ -13853,12 +13801,11 @@ export class AppView {
   }
 
   /**
-   * Where each judged entry falls in *written* time, in milliseconds.
+   * The run as a strip, one cell per bar, above the numbers that explain it.
    *
-   * What the shape needs to tell a reader holding a steady tempo from one whose
-   * hand keeps stopping: a piece is not made of one value, so the gaps between
-   * their entries are supposed to differ. In the same order and under the same
-   * filter as the report's own deviations, since the two are read as a pair.
+   * Drawn rather than written, and drawn first: a reader who has just played
+   * badly is not going to read a table, and this is the one part of the
+   * report that says where to look next.
    */
   private drawTheBars(report: PerformanceReport): void {
     const exercise = this.runtime.controller.currentExercise;

@@ -125,16 +125,6 @@ export function spellPlayed(midi: number, key: KeySignature, printed: readonly P
 }
 
 /**
- * Turns key presses into marks to draw over the engraving.
- *
- * The notation underneath is left exactly as it is: these are rings around
- * what was played, not a recolouring of what was printed. A press that landed
- * on the right note therefore shows a green ring around a black notehead, and
- * a wrong one shows a red ring where nothing is printed at all - which is the
- * whole point, since it says *what* was played rather than merely that
- * something was wrong.
- */
-/**
  * Horizontal centre of a mark, shifted by how early or late it was.
  *
  * The shift is scaled by the distance to the neighbour it is leaning towards,
@@ -211,6 +201,16 @@ export function buildTapShape(
   };
 }
 
+/**
+ * Turns key presses into marks to draw over the engraving.
+ *
+ * The notation underneath is left exactly as it is: these are rings around
+ * what was played, not a recolouring of what was printed. A press that landed
+ * on the right note therefore shows a green ring around a black notehead, and
+ * a wrong one shows a red ring where nothing is printed at all - which is the
+ * whole point, since it says *what* was played rather than merely that
+ * something was wrong.
+ */
 export function buildOverlayShapes(
   marks: readonly PlayedMark[],
   layout: OverlayLayout,

@@ -10,12 +10,12 @@ export interface TakePlayerDependencies {
   readonly sustain?: ISustainPedal | null;
 }
 
-/** How far ahead of the moment notes are handed to the instrument. */
 /** Slowest a take may be taken: a quarter of its own speed. */
 const LEAST_OF_ITS_SPEED = 0.25;
 /** And fastest, which is its own. Nobody is trying to hear it hurried. */
 const MOST_OF_ITS_SPEED = 1;
 
+/** How far ahead of the moment notes are handed to the instrument. */
 const LOOK_AHEAD_MS = 250;
 
 /** A stretch of a take played round and round, in the take's own time: from where it begins to where it ends. */

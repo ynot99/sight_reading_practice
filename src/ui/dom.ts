@@ -1,4 +1,5 @@
 /** Thin, typed helpers over the DOM. Keeps `AppView` free of casts. */
+
 /**
  * `Element`, not `HTMLElement`: the transport's icons are SVG paths, and a
  * constraint that excluded them would send the view back to `querySelector`

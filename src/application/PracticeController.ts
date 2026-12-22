@@ -196,7 +196,6 @@ export interface JudgedPress {
 
 /** How far one press of the tempo buttons moves, as a percentage. */
 export const TEMPO_STEP_PERCENT = 5;
-/** Matches what the stored-settings codec will accept back. */
 /**
  * How loudly the hand the reader is not playing is sounded.
  *
@@ -212,6 +211,7 @@ const OTHER_HAND_VELOCITY = 0.45;
  */
 const QUESTION_VELOCITY = 0.7;
 
+/** Matches what the stored-settings codec will accept back. */
 const MIN_TEMPO_BPM = 20;
 const MAX_TEMPO_BPM = 300;
 
@@ -300,14 +300,14 @@ export interface PracticeSettings {
   readonly tempoPercent: number;
   /** Bars of click before the first note. */
   readonly countInBars: number;
+  /** Which clicks are left out, so the reader has to supply them. */
+  readonly clickSilences: ClickSilence;
   /**
    * Whether a run counts in every time it goes round, or only the first.
    *
    * `never` is said with the bars rather than here: nought bars is no
    * count-in, and two answers for one thing would let them disagree.
    */
-  /** Which clicks are left out, so the reader has to supply them. */
-  readonly clickSilences: ClickSilence;
   readonly countInRun: CountInWhen;
   /** And the same question of a playback, which has never had one at all. */
   readonly countInPlayback: CountInWhen;
@@ -523,12 +523,6 @@ export interface PracticeSettings {
    * look deliberate.
    */
   readonly previewSeconds: number;
-  /**
-   * Draw the position marker on the score.
-   *
-   * Turning it off is a practice aid in its own right: it forces you to keep
-   * your place by reading rather than by following the highlight.
-   */
   /**
    * Whether the marker is drawn, asked three times over.
    *
@@ -841,13 +835,6 @@ export interface ControllerEventMap {
     readonly of: number;
   };
   /**
-   * The reader has been at it long enough, and nothing is happening.
-   *
-   * Both halves matter. A rest falls due on the clock; it is *said* at the
-   * first moment the music is not going, because a reminder that interrupts
-   * a run is a reminder to be resented and then turned off.
-   */
-  /**
    * The hand the reader is not playing arrives at a step, and when.
    *
    * A moment in the future, because that is how everything the accompaniment
@@ -867,6 +854,13 @@ export interface ControllerEventMap {
    * after the reader's own entry they were a second marker going backwards.
    */
   otherHandOvertaken: { readonly atMs: number };
+  /**
+   * The reader has been at it long enough, and nothing is happening.
+   *
+   * Both halves matter. A rest falls due on the clock; it is *said* at the
+   * first moment the music is not going, because a reminder that interrupts
+   * a run is a reminder to be resented and then turned off.
+   */
   restDue: { readonly sittingMs: number };
   /**
    * The beats about to pass, and when each of them falls.
@@ -2034,10 +2028,6 @@ export class PracticeController {
   }
 
   /**
-   * Creates a session for the loaded exercise and starts it.
-   * Returns `null` when there is nothing loaded yet.
-   */
-  /**
    * Plays the exercise back instead of judging it.
    *
    * Mutually exclusive with a run: the same pulse and the same cursor cannot
@@ -2868,14 +2858,6 @@ export class PracticeController {
   }
 
   /**
-   * Whether a playback counts itself in on every lap of a repeat.
-   *
-   * Which the page needs to know, because it is the page that starts the
-   * next lap where this is true: the application layer has no timer to
-   * defer with, and starting a performance from inside its own finish is how
-   * re-entrancy bugs are made.
-   */
-  /**
    * Whether a playback goes round its passage again.
    *
    * Asked for, and only while it is not to go on to another piece: a piece
@@ -2908,6 +2890,14 @@ export class PracticeController {
     this.standingAlone = this.openedScore;
   }
 
+  /**
+   * Whether a playback counts itself in on every lap of a repeat.
+   *
+   * Which the page needs to know, because it is the page that starts the
+   * next lap where this is true: the application layer has no timer to
+   * defer with, and starting a performance from inside its own finish is how
+   * re-entrancy bugs are made.
+   */
   get countsInEveryLap(): boolean {
     return this.currentSettings.countInPlayback === 'every' && this.aPlaybackIsCountedIn;
   }
@@ -3943,13 +3933,6 @@ export class PracticeController {
   }
 
   /**
-   * Puts up the marks a finished run was holding back.
-   *
-   * Drawn on `finished`, which an abandoned run fires too: stopping is a
-   * decision to look at what happened, and a reader who stops halfway and
-   * sees a blank page has been given nothing for it.
-   */
-  /**
    * A beat of a tapped run that its window closed on with no tap in it,
    * marked where the tap was owed: as the window closes, or with the rest at
    * the end where marks are held.
@@ -3982,6 +3965,13 @@ export class PracticeController {
     }
   }
 
+  /**
+   * Puts up the marks a finished run was holding back.
+   *
+   * Drawn on `finished`, which an abandoned run fires too: stopping is a
+   * decision to look at what happened, and a reader who stops halfway and
+   * sees a blank page has been given nothing for it.
+   */
   private drawHeldMarks(): void {
     for (const mark of this.heldMarks) {
       this.deps.overlay.showPlayed(mark);
@@ -4602,14 +4592,6 @@ export class PracticeController {
   }
 
   /**
-   * Puts the marker where the reader's setting says it belongs.
-   *
-   * Except while the exercise is playing itself: a performance shows the
-   * cursor whatever they chose, because following along is most of the value.
-   * Re-engraving used to run this and take the marker away mid-playback -
-   * which is what changing the tempo from the stand does.
-   */
-  /**
    * Counts a wrong note against the step the marker is standing on.
    *
    * Only where the music waits for the reader. Under the pulse the marker has
@@ -5191,6 +5173,14 @@ export class PracticeController {
     return this.wantsCursorNow();
   }
 
+  /**
+   * Puts the marker where the reader's setting says it belongs.
+   *
+   * Except while the exercise is playing itself: a performance shows the
+   * cursor whatever they chose, because following along is most of the value.
+   * Re-engraving used to run this and take the marker away mid-playback -
+   * which is what changing the tempo from the stand does.
+   */
   private applyCursorVisibility(): void {
     // A step that keeps going wrong shows the marker whatever the reader
     // asked for. Practising with every colour off is reading blind on
@@ -5205,13 +5195,6 @@ export class PracticeController {
     }
   }
 
-  /**
-   * Counts the reader's playing, wherever it happens.
-   *
-   * Not through a session: most of the wear on a pair of hands is put there
-   * outside a graded run - trying a bar over, hunting a chord, playing for
-   * the pleasure of it - and none of that reaches a session at all.
-   */
   /**
    * Keeps the sustain pedal's state, run or no run.
    *
@@ -5230,6 +5213,13 @@ export class PracticeController {
     });
   }
 
+  /**
+   * Counts the reader's playing, wherever it happens.
+   *
+   * Not through a session: most of the wear on a pair of hands is put there
+   * outside a graded run - trying a bar over, hunting a chord, playing for
+   * the pleasure of it - and none of that reaches a session at all.
+   */
   private hearNotesForTheTimer(): void {
     this.hearingNotes = this.deps.midi.subscribe((event) => {
       if (event.type !== 'noteon') {

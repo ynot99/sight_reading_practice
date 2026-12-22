@@ -124,6 +124,11 @@ export function scoresInOrder(
 
 export type WhatOpens = (typeof WHAT_OPENS)[number];
 
+/** What a score of this name is filed under. The title is the identity. */
+function idFor(title: string): string {
+  return `score:${title}`;
+}
+
 /**
  * Whether a score answers to what the reader typed.
  *
@@ -133,11 +138,6 @@ export type WhatOpens = (typeof WHAT_OPENS)[number];
  * without regard to case or to spare spaces, because a search box is not a
  * place to be exact.
  */
-/** What a score of this name is filed under. The title is the identity. */
-function idFor(title: string): string {
-  return `score:${title}`;
-}
-
 export function matchesSearch(title: string, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter((word) => word.length > 0);
   const against = title.toLowerCase();
@@ -167,19 +167,6 @@ export interface ScoreLibraryDependencies {
 }
 
 /**
- * The scores a reader has kept, so a file is chosen from the disk once.
- *
- * Keeping the MusicXML rather than the `Exercise` is deliberate. The document
- * is what the serializer already produces and the parser already reads, and
- * the round trip is exact, so there is one representation to keep correct
- * instead of two - and what is on disk stays a format other programs
- * understand.
- *
- * The summaries are held in memory because a list is redrawn far more often
- * than it changes, and reading a database to redraw a row nobody touched is
- * work for nothing.
- */
-/**
  * The places in a piece: one to a place, in the order they are played.
  *
  * A place *is* its two bars. Marking out bars 17-24 a second time is the
@@ -201,6 +188,19 @@ function placesInOrder(passages: readonly SavedPassage[]): readonly SavedPassage
   );
 }
 
+/**
+ * The scores a reader has kept, so a file is chosen from the disk once.
+ *
+ * Keeping the MusicXML rather than the `Exercise` is deliberate. The document
+ * is what the serializer already produces and the parser already reads, and
+ * the round trip is exact, so there is one representation to keep correct
+ * instead of two - and what is on disk stays a format other programs
+ * understand.
+ *
+ * The summaries are held in memory because a list is redrawn far more often
+ * than it changes, and reading a database to redraw a row nobody touched is
+ * work for nothing.
+ */
 export class ScoreLibrary {
   private readonly deps: ScoreLibraryDependencies;
   private summaries: readonly StoredScoreSummary[] = [];

@@ -3,7 +3,16 @@
  * was, and why a score could not be taken.
  */
 
-/** How long ago a moment was, counted in days: today, yesterday, so many days, weeks or months ago, or over a year. */
+/**
+ * How long ago a moment was, counted in days: today, yesterday, so many
+ * days, weeks or months ago, or over a year.
+ *
+ * Days and not hours: a list ordered by when things were last opened is only
+ * confusing if it does not say why, and "yesterday" is the whole of what
+ * anybody wants to know about a piece they might play next. Counted in
+ * calendar days rather than in twenty-four hour blocks, so a score read late
+ * last night is yesterday's this morning and not "18 hours ago".
+ */
 export function describeWhen(atMs: number, nowMs: number): string {
   const startOfDay = (ms: number): number => {
     const day = new Date(ms);

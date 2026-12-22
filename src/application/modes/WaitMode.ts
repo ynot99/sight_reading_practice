@@ -5,14 +5,6 @@ import { BasePracticeMode, type PracticeStep } from './IPracticeMode.js';
 export const WAIT_MODE_ID = 'mode.wait';
 
 /**
- * The cursor waits for the player.
- *
- * Nothing advances until the notated chord has actually been sounded, so this
- * is the mode for learning the page rather than for keeping time. Wrong notes
- * are recorded and reported but never block progress once the right ones
- * arrive - stopping the session on every slip would make practice miserable.
- */
-/**
  * Whether this press beat the music to the note.
  *
  * Only where the reader asked for it, which is where they are playing one
@@ -34,6 +26,14 @@ function rushed(context: PracticeContext, event: MidiNoteOnEvent): boolean {
   return due !== null && event.timestampMs < due - context.options.earlyWindowMs;
 }
 
+/**
+ * The cursor waits for the player.
+ *
+ * Nothing advances until the notated chord has actually been sounded, so this
+ * is the mode for learning the page rather than for keeping time. Wrong notes
+ * are recorded and reported but never block progress once the right ones
+ * arrive - stopping the session on every slip would make practice miserable.
+ */
 export class WaitMode extends BasePracticeMode {
   readonly id = WAIT_MODE_ID;
   readonly label = 'Wait for the notes';

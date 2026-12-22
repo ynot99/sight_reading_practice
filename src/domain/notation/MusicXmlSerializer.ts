@@ -240,12 +240,6 @@ interface ResolvedOptions {
   readonly encodingDate: string | undefined;
 }
 
-/**
- * MusicXML 4.0 partwise serializer for grand-staff exercises.
- *
- * Everything is derived from the exercise, including the accidental-carry
- * rules, so the printed page always agrees with the timeline the matcher uses.
- */
 /** The finest grid worth ruling a bar by; see {@link spacerGrid}. */
 const FINEST_SPACER_TICKS = DIVISIONS_PER_QUARTER / 8;
 
@@ -324,6 +318,12 @@ function greatestCommonDivisor(left: number, right: number): number {
   return a;
 }
 
+/**
+ * MusicXML 4.0 partwise serializer for grand-staff exercises.
+ *
+ * Everything is derived from the exercise, including the accidental-carry
+ * rules, so the printed page always agrees with the timeline the matcher uses.
+ */
 export class MusicXmlSerializer implements IMusicXmlSerializer {
   private readonly options: ResolvedOptions;
 
@@ -1079,20 +1079,6 @@ export class MusicXmlSerializer implements IMusicXmlSerializer {
   }
 
   /**
-   * One dynamic, as the writer put it.
-   *
-   * Below the staff, which is where a piano dynamic goes and where every
-   * engraver puts it by default - the file we write is read by the same
-   * engraver that draws it, so saying nothing would move them.
-   */
-  /**
-   * One direction in words, above the staff where such things are printed.
-   *
-   * Carried rather than recomputed, like everything else the writer chose:
-   * `rit.` is drawn where they drew it, and a piece that says "dolce" goes on
-   * saying it.
-   */
-  /**
    * The two ends of a hairpin, each where the writer put it.
    *
    * Written as the format states them - a start and a stop, numbered so that
@@ -1208,6 +1194,13 @@ export class MusicXmlSerializer implements IMusicXmlSerializer {
     });
   }
 
+  /**
+   * One direction in words, above the staff where such things are printed.
+   *
+   * Carried rather than recomputed, like everything else the writer chose:
+   * `rit.` is drawn where they drew it, and a piece that says "dolce" goes on
+   * saying it.
+   */
   private writeWords(writer: XmlWriter, word: TempoWord | undefined): void {
     if (word === undefined || word.text === '') {
       return;
@@ -1271,6 +1264,13 @@ export class MusicXmlSerializer implements IMusicXmlSerializer {
     }
   }
 
+  /**
+   * One dynamic, as the writer put it.
+   *
+   * Below the staff, which is where a piano dynamic goes and where every
+   * engraver puts it by default - the file we write is read by the same
+   * engraver that draws it, so saying nothing would move them.
+   */
   private writeDynamic(
     writer: XmlWriter,
     mark: DynamicMark | undefined,

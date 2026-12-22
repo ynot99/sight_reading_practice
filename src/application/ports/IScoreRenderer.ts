@@ -220,13 +220,6 @@ export interface IPassageMarkers {
   hidePassage(): void;
   onPassageDragged(listener: (passage: DrawnPassage) => void): () => void;
   /**
-   * A touch on the music itself: not a marker, not a page being turned.
-   *
-   * The renderer says what happened and nothing about what it means. What it
-   * means is that the markers are shown or put away, which is the
-   * application's decision and not the engraver's.
-   */
-  /**
    * Marks the bar the music will start from, or takes the mark away.
    *
    * Its own mark and not the cursor: the cursor says where the music *is*,
@@ -246,6 +239,13 @@ export interface IPassageMarkers {
    * before" in the one place a repeat sign no longer is.
    */
   showRepeatedBars(measureIndexes: readonly number[]): void;
+  /**
+   * A touch on the music itself: not a marker, not a page being turned.
+   *
+   * The renderer says what happened and nothing about what it means. What it
+   * means is that the markers are shown or put away, which is the
+   * application's decision and not the engraver's.
+   */
   onScoreTapped(listener: () => void): () => void;
   /**
    * A finger held still on one of the two markers.

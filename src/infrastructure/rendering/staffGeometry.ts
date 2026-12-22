@@ -86,15 +86,6 @@ export interface PrintedNote {
 }
 
 /**
- * Works out the vertical scale of the drawing from notes already on it.
- *
- * Nothing is assumed about the engraver's units: the distance between staff
- * positions is measured from pairs of real notes, so a change of zoom, of
- * engraving rules, or of engraver entirely cannot silently move the overlay.
- * The median of those measurements is used because a single odd pair - two
- * notes of a chord sharing a position, say - must not skew it.
- */
-/**
  * Half a staff line gap, as engravers of this size draw it.
  *
  * Used only where a page gave nothing to measure, and only for notes on a
@@ -103,6 +94,15 @@ export interface PrintedNote {
  */
 const DEFAULT_STEP_HEIGHT = 5;
 
+/**
+ * Works out the vertical scale of the drawing from notes already on it.
+ *
+ * Nothing is assumed about the engraver's units: the distance between staff
+ * positions is measured from pairs of real notes, so a change of zoom, of
+ * engraving rules, or of engraver entirely cannot silently move the overlay.
+ * The median of those measurements is used because a single odd pair - two
+ * notes of a chord sharing a position, say - must not skew it.
+ */
 export function fitStaffGeometry(
   samples: readonly DrawnNoteSample[],
   bottomLines: ReadonlyMap<number, ReadonlyMap<number, number>> = new Map(),

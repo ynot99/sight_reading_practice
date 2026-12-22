@@ -24,23 +24,6 @@ function leastCommonMultiple(left: number, right: number): number {
   return divisor === 0 ? 0 : Math.abs(left * right) / divisor;
 }
 
-/**
- * Every bar the metronome will beat through, in its own clock.
- *
- * Its clock is not the music's: it starts at the first beat of the count-in
- * and the music arrives some bars later, and a run picked up from a pause
- * starts partway into the piece. So the music's bars are shifted onto that
- * clock, with the count-in laid out in front of them.
- *
- * The count-in is beaten in the metre the music is about to *begin* in,
- * which for a piece that changes metre is not the one it opened in - being
- * counted in four to music that starts in three is the worst possible way
- * to arrive.
- *
- * A run resuming in the middle of a bar keeps that bar's remainder in the
- * count-in's metre, since there is no bar line to hang a new one on until
- * the next one comes round.
- */
 /** What a moment of the music is: the bar's start, a beat, or a part of one. */
 export type BeatWeight = 'downbeat' | 'beat' | 'division';
 
@@ -124,6 +107,23 @@ export function beatAt(
   );
 }
 
+/**
+ * Every bar the metronome will beat through, in its own clock.
+ *
+ * Its clock is not the music's: it starts at the first beat of the count-in
+ * and the music arrives some bars later, and a run picked up from a pause
+ * starts partway into the piece. So the music's bars are shifted onto that
+ * clock, with the count-in laid out in front of them.
+ *
+ * The count-in is beaten in the metre the music is about to *begin* in,
+ * which for a piece that changes metre is not the one it opened in - being
+ * counted in four to music that starts in three is the worst possible way
+ * to arrive.
+ *
+ * A run resuming in the middle of a bar keeps that bar's remainder in the
+ * count-in's metre, since there is no bar line to hang a new one on until
+ * the next one comes round.
+ */
 export function metronomeBars(
   exercise: Exercise,
   options: { readonly countInBars: number; readonly fromTicks: number },

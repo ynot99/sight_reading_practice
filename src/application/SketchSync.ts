@@ -85,6 +85,12 @@ export interface SketchSyncDependencies {
 }
 
 /**
+ * The sketch open on the page, not to be taken from the drive underneath it,
+ * or none: said at once, or asked when the sketches are settled.
+ */
+export type SketchLeftOpen = string | null | (() => string | null);
+
+/**
  * Keeps the sketches on every device that has them the same, through one
  * file on the drive - as the scores are kept, and with the scores' rule for
  * what a device has: a sketch only the drive has is not brought here unasked,
@@ -116,12 +122,6 @@ export interface SketchSyncDependencies {
  * of here since the last sync is done to the drive's list, and nothing is
  * ever a conflict (see `theChordsMerged`).
  */
-/**
- * The sketch open on the page, not to be taken from the drive underneath it,
- * or none: said at once, or asked when the sketches are settled.
- */
-export type SketchLeftOpen = string | null | (() => string | null);
-
 export class SketchSync {
   private readonly deps: SketchSyncDependencies;
 

@@ -664,15 +664,6 @@ function readHeader(measures: readonly XmlNode[], warnings: ImportWarning[]): Sc
 }
 
 /**
- * What the file calls its first bar.
- *
- * Kept so that the numbers printed here are the numbers the reader sees in
- * whatever they engraved the file with, and so that a passage cut out of it
- * can go on counting from the right place. Anything that is not a plain
- * number - `X1` on a repeated bar, an implicit pickup written as `0` - falls
- * back to 1, which is what a reader counts from when nothing says otherwise.
- */
-/**
  * What each bar is called, when that is not simply its place plus the first.
  *
  * A score written out from its repeats says "20" twice, and the second one is
@@ -693,6 +684,15 @@ function readBarLabels(measures: readonly XmlNode[], firstBarNumber: number): Ba
   return labels.every((label, at) => label.number === firstBarNumber + at) ? [] : labels;
 }
 
+/**
+ * What the file calls its first bar.
+ *
+ * Kept so that the numbers printed here are the numbers the reader sees in
+ * whatever they engraved the file with, and so that a passage cut out of it
+ * can go on counting from the right place. Anything that is not a plain
+ * number - `X1` on a repeated bar, an implicit pickup written as `0` - falls
+ * back to 1, which is what a reader counts from when nothing says otherwise.
+ */
 function readFirstBarNumber(measures: readonly XmlNode[]): number {
   const declared = Number(attribute(measures[0] ?? null, 'number') ?? '');
   return Number.isInteger(declared) && declared >= 1 ? declared : 1;
@@ -855,7 +855,6 @@ function hasTie(note: XmlNode, type: 'start' | 'stop'): boolean {
   );
 }
 
-/** Walks one measure, placing every note on the staff and beat it belongs to. */
 /** Each run of chorded graces is one press, and one press needs one slot. */
 function graceSlots(graces: readonly XmlNode[]): XmlNode[][] {
   const slots: XmlNode[][] = [];
@@ -902,14 +901,6 @@ function readGraces(graces: readonly XmlNode[]): GraceNote[] {
   return ornaments;
 }
 
-/**
- * The dynamic a direction states, if it states one.
- *
- * Only the six levels a piano piece is written in. A `<dynamics>` element can
- * hold `sf`, `fp` and a dozen others, but those are accents on a note rather
- * than a level to hold, and holding one would be a mistake that lasted until
- * the next mark.
- */
 /** One end of an octave sign, as the file states it. */
 interface RawShift {
   readonly measureIndex: number;
@@ -1107,6 +1098,14 @@ function isNiente(said: string): boolean {
   return word === 'n' || word === 'niente';
 }
 
+/**
+ * The dynamic a direction states, if it states one.
+ *
+ * Only the six levels a piano piece is written in. A `<dynamics>` element can
+ * hold `sf`, `fp` and a dozen others, but those are accents on a note rather
+ * than a level to hold, and holding one would be a mistake that lasted until
+ * the next mark.
+ */
 function readDynamicMark(node: XmlNode): DynamicLevel | null {
   for (const type of childrenNamed(node, 'direction-type')) {
     const dynamics = child(type, 'dynamics');
@@ -1128,6 +1127,7 @@ function readDynamicMark(node: XmlNode): DynamicLevel | null {
   return null;
 }
 
+/** Walks one measure, placing every note on the staff and beat it belongs to. */
 function readMeasureNotes(
   measure: XmlNode,
   measureIndex: number,
@@ -1401,7 +1401,6 @@ function readMeasureNotes(
   return notes;
 }
 
-/** Turns the notes of one staff and measure into entries that fill the bar. */
 /**
  * The values a note is worth, which is usually the one it is written as.
  *
@@ -1428,6 +1427,7 @@ function soundedValues(note: RawNote): readonly Duration[] {
   }
 }
 
+/** Turns the notes of one staff and measure into entries that fill the bar. */
 function buildMeasure(
   notes: readonly RawNote[],
   isPickup: boolean,

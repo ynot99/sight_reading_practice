@@ -89,29 +89,24 @@ export class BarMode extends FlowMode {
   }
 
   /**
-   * Whether this press belongs to the beat ahead rather than the one open.
-   *
-   * Flow's answer, widened at a bar line. Its window is narrow on purpose - a
-   * press a moment before the beat is reaching for it, and one much earlier is
-   * a wrong note against the beat still sounding. But where the beat ahead is
-   * a *gate*, the reader is not reaching for a note at all: they are giving
-   * the downbeat, and they may give it whenever they are ready. A bar whose
-   * last step owes nothing has one thing left to be played in it, and that is
-   * the bar after it.
-   *
-   * His, and it is why the run kept stopping at every line: "якщо я влучив
-   * правильно, але трішечки раніше - то гра просто зупиняється допоки я ще раз
-   * не натисну". The press fell outside the window, was spent as a wrong note
-   * against a beat that wanted nothing, and the gate it was meant for closed
-   * on an empty hand.
-   */
-  /**
    * Whether this press is the reader taking the bar ahead, early.
    *
    * True only where the bar they are in has nothing left owing and the next
    * step is across a bar line. Then there is one thing left to be played here
    * and it is the bar after this one, however much of this one's written time
    * is still to run.
+   *
+   * Flow's window for the beat ahead is narrow on purpose - a press a moment
+   * before the beat is reaching for it, and one much earlier is a wrong note
+   * against the beat still sounding. But where the beat ahead is a *gate*,
+   * the reader is not reaching for a note at all: they are giving the
+   * downbeat, and they may give it whenever they are ready.
+   *
+   * His, and it is why the run kept stopping at every line: "якщо я влучив
+   * правильно, але трішечки раніше - то гра просто зупиняється допоки я ще раз
+   * не натисну". The press fell outside the window, was spent as a wrong note
+   * against a beat that wanted nothing, and the gate it was meant for closed
+   * on an empty hand.
    */
   private takesTheBarAhead(context: PracticeContext): boolean {
     const step = context.currentStep;

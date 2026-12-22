@@ -178,15 +178,6 @@ export interface Measure {
 }
 
 /**
- * One voice of one staff: its own clef, its own MusicXML voice and one entry
- * list per measure.
- *
- * Several parts may share a `staffNumber`. That is how real piano writing puts
- * an inner line under a melody on the same staff, and expressing it directly
- * beats flattening the two into one line - a held note under moving notes
- * stays a held note instead of becoming a chain of tied fragments.
- */
-/**
  * A clef the staff changes to, from this moment onwards.
  *
  * Placed like a pedal mark or a dynamic - a bar and an offset into it -
@@ -202,6 +193,15 @@ export interface ClefChange {
   readonly clef: ClefKind;
 }
 
+/**
+ * One voice of one staff: its own clef, its own MusicXML voice and one entry
+ * list per measure.
+ *
+ * Several parts may share a `staffNumber`. That is how real piano writing puts
+ * an inner line under a melody on the same staff, and expressing it directly
+ * beats flattening the two into one line - a held note under moving notes
+ * stays a held note instead of becoming a chain of tied fragments.
+ */
 export interface StaffPart {
   readonly staffNumber: number;
   readonly voice: number;
@@ -624,14 +624,6 @@ export interface ExerciseMetadata {
 }
 
 /**
- * The single source of truth for one practice item.
- *
- * Everything downstream is derived from this value: the MusicXML the engraver
- * lays out, and the expected-event timeline that MIDI input is judged against.
- * Because both derivations start here they can never drift apart.
- */
-/** Where the damper pedal goes down or comes up. */
-/**
  * How loud the writer asked for it to be, from here on.
  *
  * Every level a piano piece is actually written in, quietest first. Clair de
@@ -995,6 +987,7 @@ export interface OctaveShift {
   readonly staffNumber: number | null;
 }
 
+/** Where the damper pedal goes down or comes up. */
 export interface PedalMark {
   readonly measureIndex: number;
   /** Offset from the start of that measure, in divisions. */
@@ -1034,14 +1027,6 @@ export interface TimeChange {
 }
 
 /**
- * A tempo the score changes to, from the given point onwards.
- *
- * Placed to the division rather than to the bar, because that is how the mark
- * is written: an accelerando is a run of them inside one bar, each on the note
- * it applies from. Quarter notes per minute, like {@link Exercise.tempoBpm}
- * and like MusicXML's own `<sound tempo>`.
- */
-/**
  * A word the writer put over the music about its speed.
  *
  * Carried whether or not it means anything to the clock, because it is on the
@@ -1069,6 +1054,14 @@ export interface TempoWord {
   readonly offsetY?: number;
 }
 
+/**
+ * A tempo the score changes to, from the given point onwards.
+ *
+ * Placed to the division rather than to the bar, because that is how the mark
+ * is written: an accelerando is a run of them inside one bar, each on the note
+ * it applies from. Quarter notes per minute, like {@link Exercise.tempoBpm}
+ * and like MusicXML's own `<sound tempo>`.
+ */
 export interface TempoChange {
   readonly measureIndex: number;
   /** Offset from the start of that measure, in divisions. */
@@ -1093,6 +1086,13 @@ export interface TempoChange {
   readonly unprinted?: true;
 }
 
+/**
+ * The single source of truth for one practice item.
+ *
+ * Everything downstream is derived from this value: the MusicXML the engraver
+ * lays out, and the expected-event timeline that MIDI input is judged against.
+ * Because both derivations start here they can never drift apart.
+ */
 export interface Exercise {
   readonly id: string;
   readonly title: string;

@@ -71,19 +71,6 @@ export interface SampledPitchPlayerOptions {
 const END_FADE_SEC = 0.4;
 
 /**
- * A real piano, from thirty recordings of one.
- *
- * The library this comes from is 1.9 GB, which is not a thing a browser can
- * download. What ships instead is one velocity layer, one note every three
- * semitones, trimmed to five seconds and made mono: 1.7 MB. Keys in between
- * are covered by resampling the nearest neighbour, never more than a semitone
- * away, which is inaudible on a piano.
- *
- * Loading is lazy and never blocks: until the buffers are decoded - and for
- * any sample that failed to arrive - notes are handed to the fallback player,
- * so a key always makes a sound.
- */
-/**
  * A filter that opens as the note is struck harder, or `null` where the
  * device cannot make one.
  *
@@ -105,6 +92,19 @@ function toneFor(context: AudioContext, velocity: number): BiquadFilterNode | nu
   return filter;
 }
 
+/**
+ * A real piano, from thirty recordings of one.
+ *
+ * The library this comes from is 1.9 GB, which is not a thing a browser can
+ * download. What ships instead is one velocity layer, one note every three
+ * semitones, trimmed to five seconds and made mono: 1.7 MB. Keys in between
+ * are covered by resampling the nearest neighbour, never more than a semitone
+ * away, which is inaudible on a piano.
+ *
+ * Loading is lazy and never blocks: until the buffers are decoded - and for
+ * any sample that failed to arrive - notes are handed to the fallback player,
+ * so a key always makes a sound.
+ */
 export class SampledPitchPlayer
   implements IPitchPlayer, IVolumeControl, ISustainPedal, ISampleLibrary
 {

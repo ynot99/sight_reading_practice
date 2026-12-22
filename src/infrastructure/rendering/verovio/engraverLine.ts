@@ -32,12 +32,6 @@ export type EngraverReply =
   | { readonly id: number; readonly ok: false; readonly error: string };
 
 /**
- * Both ends of a line to the engraver, whichever side of a thread it runs on.
- *
- * The page holds one end; the worker - or, in a test, the engraver itself -
- * answers at the other.
- */
-/**
  * Something the engraver says about an ask on the way to answering it: that
  * room has been made for a score, and how large its heap now is.
  */
@@ -48,6 +42,12 @@ export interface EngraverNote {
 
 export type EngraverMessage = EngraverReply | EngraverNote;
 
+/**
+ * Both ends of a line to the engraver, whichever side of a thread it runs on.
+ *
+ * The page holds one end; the worker - or, in a test, the engraver itself -
+ * answers at the other.
+ */
 export interface EngraverLine {
   send(ask: EngraverAsk): void;
   onReply(listener: (message: EngraverMessage) => void): void;

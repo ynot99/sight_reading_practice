@@ -104,7 +104,6 @@ function firstFrom(list: readonly { readonly atMs: number }[], atMs: number): nu
 export interface ListeningOptions {
   /** Staff to sound alone, or `null` for the whole texture. */
   readonly staffNumber: ListeningHand;
-  /** Keep the pulse audible under the music. */
   /**
    * How much of the run the click sounds for.
    *

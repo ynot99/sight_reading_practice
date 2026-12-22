@@ -55,6 +55,12 @@ export interface PracticeSessionDependencies {
   readonly options?: Partial<SessionOptions>;
 }
 
+/** A step the reader owes notes at, and when the music will reach it. */
+export interface NotesComing {
+  readonly stepIndex: number;
+  readonly atMs: number;
+}
+
 /**
  * Runs one exercise from the count-in to the final report.
  *
@@ -64,12 +70,6 @@ export interface PracticeSessionDependencies {
  * {@link IPracticeMode}. It talks to hardware only through ports, so the
  * entire loop runs headless in tests.
  */
-/** A step the reader owes notes at, and when the music will reach it. */
-export interface NotesComing {
-  readonly stepIndex: number;
-  readonly atMs: number;
-}
-
 export class PracticeSession {
   private readonly timeline: ExerciseTimeline;
   private readonly mode: IPracticeMode;
@@ -316,7 +316,14 @@ export class PracticeSession {
     return this.timeline.exercise.tempoBpm;
   }
 
-  /** Begins (or restarts) a run. */
+  /**
+   * Says the reader is listening until a moment: the bar the run waits at is
+   * being played to them, and no press before then is its downbeat.
+   */
+  listenUntil(atMs: number): void {
+    this.heardUntilMs = atMs;
+  }
+
   /**
    * Begins the run, optionally carrying presses that arrived before it.
    *
@@ -327,14 +334,6 @@ export class PracticeSession {
    * real timestamps and graded as early - so the reader does not have to play
    * the first chord twice.
    */
-  /**
-   * Says the reader is listening until a moment: the bar the run waits at is
-   * being played to them, and no press before then is its downbeat.
-   */
-  listenUntil(atMs: number): void {
-    this.heardUntilMs = atMs;
-  }
-
   start(opening: readonly MidiNoteOnEvent[] = [], pedalWasDown = false): void {
     const previous = this.machine.state;
     this.machine.dispatch('start');
@@ -807,7 +806,6 @@ export class PracticeSession {
     this.emitter.removeAllListeners();
   }
 
-  /** Count-in length in felt beats: one bar of 6/8 is two, not six. */
   /**
    * The pitches this run asks for at a step.
    *
@@ -851,7 +849,6 @@ export class PracticeSession {
       : this.options.matchPolicy;
   }
 
-  /** The bars the metronome beats through: the count-in, then the music. */
   /**
    * Clock time from the first note of the piece to a position in it.
    *
@@ -864,6 +861,7 @@ export class PracticeSession {
     return elapsedMsAt(this.timeline.exercise, ticks);
   }
 
+  /** The bars the metronome beats through: the count-in, then the music. */
   private barsToBeat(countInBars: number): readonly MetronomeBar[] {
     return metronomeBars(this.timeline.exercise, {
       countInBars,
@@ -905,15 +903,6 @@ export class PracticeSession {
   }
 
   /**
-   * The tick the bar this step belongs to ends on.
-   *
-   * Read off the steps rather than counted from the metre: a piece that
-   * changes metre has bars of different lengths from there on, and the
-   * opening metre puts every bar line after the change in the wrong place.
-   * The engraver has already decided where the bars are and every step says
-   * which one it is in.
-   */
-  /**
    * How much of the piece the click may have before anything has been played.
    *
    * Nothing to say, for a frame that waits to be given its first beat and has
@@ -932,6 +921,15 @@ export class PracticeSession {
     return this.barEndAfter(first);
   }
 
+  /**
+   * The tick the bar this step belongs to ends on.
+   *
+   * Read off the steps rather than counted from the metre: a piece that
+   * changes metre has bars of different lengths from there on, and the
+   * opening metre puts every bar line after the change in the wrong place.
+   * The engraver has already decided where the bars are and every step says
+   * which one it is in.
+   */
   private barEndAfter(step: TimelineStep): number {
     for (let index = step.index + 1; index < this.timeline.length; index += 1) {
       const next = this.timeline.at(index);
@@ -952,6 +950,7 @@ export class PracticeSession {
     });
   }
 
+  /** Count-in length in felt beats: one bar of 6/8 is two, not six. */
   private countInPulses(): number {
     // The metre the music is about to begin in, which for a piece that
     // changes metre is not always the one it opened in - and a count-in in
@@ -1074,15 +1073,6 @@ export class PracticeSession {
   }
 
   /**
-   * Starts the music at the tick the count-in ran out on.
-   *
-   * `tickPositionTicks` is where the *metronome* has got to, which is not
-   * where the *music* is: after a pause the run picks up at the head of a bar
-   * partway through the piece. The two are reconciled here, once, so that
-   * everything downstream - the timeline, the scheduled onsets, the position
-   * shown - goes on counting from the start of the piece.
-   */
-  /**
    * Works out where the music will begin from a tick of the count-in.
    *
    * The count-in is beaten at one tempo, the one the music opens at, so how
@@ -1102,6 +1092,14 @@ export class PracticeSession {
   }
 
   /**
+   * Starts the music at the tick the count-in ran out on.
+   *
+   * `tickPositionTicks` is where the *metronome* has got to, which is not
+   * where the *music* is: after a pause the run picks up at the head of a bar
+   * partway through the piece. The two are reconciled here, once, so that
+   * everything downstream - the timeline, the scheduled onsets, the position
+   * shown - goes on counting from the start of the piece.
+   *
    * @param pulseFrom Where the run, begun by the chord rather than by a tick,
    *   begins its pulse: see `theOpeningChordsMoment`.
    */

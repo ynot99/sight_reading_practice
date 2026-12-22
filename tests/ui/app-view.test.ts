@@ -11920,6 +11920,40 @@ describe('AppView', () => {
       expect(slice()).toBeNull();
     });
 
+    it('lays no slice for a press on the ruler once the view has gone', async () => {
+      const { view, sketches, runtime } = createRig();
+      await view.initialize();
+      sketches.begin(
+        {
+          events: Array.from({ length: 8 }, (_, at) => [
+            { kind: 'noteOn' as const, atMs: at * 500, midi: 60, velocity: 0.5 },
+            { kind: 'noteOff' as const, atMs: at * 500 + 400, midi: 60 },
+          ]).flat(),
+          beats: [0, 500].map((atMs, beat) => ({ atMs, beat, beatsInBar: 4 })),
+        },
+        'Held',
+        1,
+      );
+      element<HTMLButtonElement>('focus-scores').click();
+      element<HTMLButtonElement>('scores-show-sketches').click();
+      await editTheSketch();
+      const zoom = Number(element<HTMLInputElement>('roll-zoom').value);
+      const body = element('roll-body');
+      const ruler = body.querySelector('.roll__ruler') ?? body;
+      vi.useFakeTimers();
+      try {
+        ruler.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 41, pointerType: 'touch', isPrimary: true, button: 0, clientX: 2.5 * zoom, clientY: 4 }),
+        );
+        view.dispose();
+        // Past the moment the press would have been held long enough.
+        vi.advanceTimersByTime(HOLD_MS);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect([runtime.controller.settings.rangeFromBar, runtime.controller.settings.rangeToBar]).toEqual([null, null]);
+    });
+
     it('lays a slice on the picture of a run played, as on a sketch, and goes round it', async () => {
       const { view, runtime, midi, metronome } = createRig();
       await view.initialize();

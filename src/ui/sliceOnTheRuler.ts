@@ -416,6 +416,14 @@ export class SliceOnTheRuler {
   }
 
   /**
+   * Lets go of a press on the ruler the view goes with: the clock started
+   * on it holds the view, and would lay a slice on a page nobody shows.
+   */
+  dispose(): void {
+    this.letGoOfTheSliceHold(null);
+  }
+
+  /**
    * A click on the ruler with a key held, as an editor on a computer takes
    * one: with Ctrl or Cmd the slice begins at the bar clicked, with Alt it
    * ends with it - the other end kept where it still can be.

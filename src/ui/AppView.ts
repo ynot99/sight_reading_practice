@@ -2981,6 +2981,7 @@ export class AppView {
 
   dispose(): void {
     this.solfege.dispose();
+    this.sliceOnTheRuler.dispose();
     this.keyMetreAndPace.letGoOfTheScale();
     this.liveStripMade?.clear();
     this.forgetTheBeats();

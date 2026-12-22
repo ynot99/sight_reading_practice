@@ -86,8 +86,11 @@ describe('putting a backup back', () => {
     //
     // Every field filled with something of its own, so a field being read
     // from the wrong place shows up as well: TypeScript makes this fail to
-    // compile until a new one is listed here too.
-    const whole: StoredScore = {
+    // compile until a new one is listed here too - the optional ones as
+    // well, which is what `Required` is for. Typed as a plain record, the
+    // stars, the click and the moment they were marked were dropped on every
+    // restore, and this went on passing.
+    const whole: Required<StoredScore> = {
       id: 'the-piece',
       title: 'A Piece With Everything',
       savedAtMs: 111,
@@ -98,6 +101,10 @@ describe('putting a backup back', () => {
         { name: 'The left-hand run', fromBar: 5, toBar: 8 },
         { name: 'The turn on page two', fromBar: 21, toBar: 24 },
       ],
+      clickPattern: 'division',
+      stars: 4.7,
+      howHardItLooks: 3.2,
+      markedAtMs: 333,
     };
     const { service, scoreStore } = rig();
     await scoreStore.write(whole);

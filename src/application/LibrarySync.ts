@@ -1,7 +1,8 @@
 import type { CloudFile, ICloudDrive } from './ports/ICloudDrive.js';
-import { CLICK_PATTERNS, type ClickPattern } from './ports/IMetronome.js';
+import type { ClickPattern } from './ports/IMetronome.js';
 import type { IScoreStore, SavedPassage, StoredScore, StoredScoreSummary } from './ports/IScoreStore.js';
 import type { SyncProgress } from './SyncProgress.js';
+import { theMarksReadOff } from './scoreMarks.js';
 
 /** The list of what the drive holds, beside the documents themselves. */
 const INDEX = 'library.json';
@@ -273,7 +274,7 @@ function readIndex(text: string): Map<string, DriveScore> {
     return read;
   }
   for (const entry of scores as unknown[]) {
-    const score = entry as Partial<Record<keyof DriveScore, unknown>> | null;
+    const score = entry as (Partial<Record<keyof DriveScore, unknown>> & Record<string, unknown>) | null;
     if (
       score === null ||
       typeof score.id !== 'string' ||
@@ -287,7 +288,6 @@ function readIndex(text: string): Map<string, DriveScore> {
     ) {
       continue;
     }
-    const click = CLICK_PATTERNS.find((pattern) => pattern === score.clickPattern);
     read.set(score.id, {
       id: score.id,
       title: score.title,
@@ -295,22 +295,10 @@ function readIndex(text: string): Map<string, DriveScore> {
       bars: score.bars,
       savedAtMs: score.savedAtMs,
       openedAtMs: score.openedAtMs,
+      ...theMarksReadOff(score),
+      // Asked for above: the drive's list holds the moment for every score.
       markedAtMs: score.markedAtMs,
-      passages: (score.passages as unknown[]).filter(isPassage),
-      ...(click === undefined ? {} : { clickPattern: click }),
-      ...(typeof score.stars === 'number' ? { stars: score.stars } : {}),
-      ...(typeof score.howHardItLooks === 'number' ? { howHardItLooks: score.howHardItLooks } : {}),
     });
   }
   return read;
-}
-
-function isPassage(value: unknown): value is SavedPassage {
-  const passage = value as Partial<Record<keyof SavedPassage, unknown>> | null;
-  return (
-    passage !== null &&
-    typeof passage.name === 'string' &&
-    typeof passage.fromBar === 'number' &&
-    typeof passage.toBar === 'number'
-  );
 }

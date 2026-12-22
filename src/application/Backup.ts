@@ -1,6 +1,7 @@
 import type { IClock } from './ports/IClock.js';
 import type { ISettingsStore } from './ports/ISettingsStore.js';
 import type { IScoreStore, StoredScore } from './ports/IScoreStore.js';
+import { theMarksReadOff } from './scoreMarks.js';
 
 export const BACKUP_KIND = 'sight-reading-practice.backup';
 export const BACKUP_VERSION = 1;
@@ -49,7 +50,7 @@ function readScore(value: unknown): StoredScore | null {
   if (!isRecord(value)) {
     return null;
   }
-  const { id, title, savedAtMs, openedAtMs, bars, musicXml, passages } = value;
+  const { id, title, savedAtMs, openedAtMs, bars, musicXml } = value;
   if (typeof id !== 'string' || typeof musicXml !== 'string' || musicXml === '') {
     return null;
   }
@@ -57,19 +58,9 @@ function readScore(value: unknown): StoredScore | null {
     id,
     title: typeof title === 'string' ? title : 'Untitled',
     savedAtMs: typeof savedAtMs === 'number' ? savedAtMs : 0,
+    ...theMarksReadOff(value),
     // A backup written before scores were stamped carries none, and the
     // moment it was kept is the only thing that file knows.
-    // The stretches a reader marked out travel with the piece, and a backup
-    // written before they existed simply carries none.
-    passages: Array.isArray(passages)
-      ? passages.filter(
-          (passage): passage is { name: string; fromBar: number; toBar: number } =>
-            isRecord(passage) &&
-            typeof passage['name'] === 'string' &&
-            typeof passage['fromBar'] === 'number' &&
-            typeof passage['toBar'] === 'number',
-        )
-      : [],
     openedAtMs:
       typeof openedAtMs === 'number'
         ? openedAtMs

@@ -1129,7 +1129,7 @@
             <!--
               In their place, once asked for: every chord there is, or those
               that have all the notes chosen on the drawing. A press on one is
-              a hearing of it; the keep button under it keeps it.
+              a hearing of it; the buttons under it write it or keep it.
             -->
             <div id="chord-finder" class="chord-finder" role="group" aria-label="All chords" hidden>
               <div class="chord-finder__sizes" role="group" aria-label="Which chords are listed">
@@ -1150,7 +1150,9 @@
               again with the same notes chosen, it lets go of it. Beside it,
               the chords kept to be deleted: pressed, a tap on one of them
               deletes it rather than writing it. Before them, the list of all
-              chords, whose pressed one the keep button keeps while it is open.
+              chords; while it is open, the chord pressed in it is what the
+              keep button keeps, and what the button between them writes under
+              the notes chosen.
             -->
             <div class="roll-chords__row roll-chords__foot">
               <button id="chord-finder-open" type="button" class="button roll-chords__find" aria-pressed="false"
@@ -1159,6 +1161,15 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
                   class="take-transport__icon">
                   <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z" />
+                </svg>
+              </button>
+              <!-- Its face a chord under two notes, as the drawing has them. -->
+              <button id="chord-finder-write" type="button" class="button roll-chords__write" hidden
+                title="Write a chord of the list under the chosen notes"
+                aria-label="Write a chord of the list under the chosen notes">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+                  class="take-transport__icon">
+                  <path d="M3 4h7v3H3zM14 3h7v3h-7zM3 11h18v2.5H3zM3 15h18v2.5H3zM3 19h18v2.5H3z" />
                 </svg>
               </button>
               <button id="roll-chords-keep" type="button" class="button roll-chords__keep"

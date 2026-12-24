@@ -2,16 +2,21 @@ import { nameOfThePitchClass } from '../domain/harmony/chordName.js';
 import { CHORD_SIZES, theChordsHaving, type ChordFound, type ChordSize } from '../domain/harmony/chordsHaving.js';
 import { eachKeyOnce, sameKeys } from '../domain/harmony/chordsOfTheKey.js';
 import { theScaleOfTheKey, type SketchKey } from '../application/SketchLibrary.js';
+import { takeWithAChordUnder, theChordLoweredUnder, type ChordPut } from '../application/session/chordUnder.js';
 import { A_CHORD_TAPPED_SOUNDS_MS, theUsualLoudness } from './chordsBeside.js';
+import { sayWhetherIdle } from './dom.js';
+import { LOWEST_KEY } from './replayKeys.js';
+import { asItWas, theLoudnessWrittenAt } from './sketchEditing.js';
 import type { AppView } from './AppView.js';
 
 /**
  * What the list of all chords asks of the view: the sketch it is read
- * beside, for how loud its chords are heard, and the drawer it is in.
+ * beside, which its chords are heard as loud as and are written into, and
+ * the drawer it is in.
  */
 export type TheViewOfTheFinder = Pick<
   AppView,
-  'chordsBeside' | 'doc' | 'el' | 'listen' | 'runtime' | 'theOtherRollShowing' | 'theSketchAsDrawn'
+  'changeTheSketchShowing' | 'chordsBeside' | 'doc' | 'el' | 'listen' | 'runtime' | 'theOtherRollShowing' | 'theSketchAsDrawn'
 >;
 
 /**
@@ -19,9 +24,11 @@ export type TheViewOfTheFinder = Pick<
  * narrowed to those that have every note chosen on the drawing (see
  * `theChordsHaving`), and to one size.
  *
- * A chord pressed is heard and marked, to be kept with the drawer's keep
- * button, and nothing is written. Written, it would become the notes chosen,
- * and the list would be narrowed to itself by the first chord tried.
+ * A chord pressed is heard and marked, and nothing is written. The one marked
+ * is kept with the drawer's keep button, or written under the notes chosen
+ * with a button of its own - which leaves those notes the ones chosen, where
+ * a chord written from the drawer is chosen itself: the list would be
+ * narrowed to the first chord tried.
  */
 export class ChordFinder {
   private readonly host: TheViewOfTheFinder;
@@ -33,6 +40,13 @@ export class ChordFinder {
   private found: readonly ChordFound[] = [];
   /** The chord of the list last pressed, for as long as it is in the list. */
   chordMarked: ChordFound | null = null;
+  /**
+   * The chords written from the list into each sketch, by its id, so that
+   * another written under the same notes takes the place of the one there
+   * (see `takeWithAChordUnder`). One undone stays among them: a redo, or the
+   * undo of what replaced it, brings it back.
+   */
+  private readonly chordsPut = new Map<string, readonly ChordPut[]>();
 
   constructor(host: TheViewOfTheFinder) {
     this.host = host;
@@ -44,11 +58,14 @@ export class ChordFinder {
    * one is not lost from under a finger by the mark it leaves.
    */
   showTheChordsFound(key: SketchKey, chosen: readonly number[]): void {
-    const { chordFinder, chordFinderList, chordFinderOpen, chordFinderSays, chordFinderSizes, rollChordsOfTheKey } = this.host.el;
+    const { chordFinder, chordFinderList, chordFinderOpen, chordFinderSays, chordFinderSizes, chordFinderWrite, rollChordsOfTheKey } =
+      this.host.el;
     chordFinderOpen.setAttribute('aria-pressed', String(this.open));
     chordFinderOpen.title = this.open ? 'Back to the chords of the key' : 'All chords, narrowed to those that have the chosen notes';
     chordFinderOpen.setAttribute('aria-label', chordFinderOpen.title);
     chordFinder.hidden = !this.open;
+    // A chord of the key is written by pressing it.
+    chordFinderWrite.hidden = !this.open;
     rollChordsOfTheKey.hidden = this.open;
     if (!this.open) {
       return;
@@ -76,6 +93,26 @@ export class ChordFinder {
       button.classList.toggle('roll-chords__chord--kept', chord !== undefined && kept.some((each) => sameKeys(each, chord.midis)));
     });
     chordFinderSays.textContent = this.whatTheListSays(asked);
+    const writing = this.whatWritingWouldDo(chosen);
+    sayWhetherIdle(chordFinderWrite, writing.says, writing.idle);
+  }
+
+  /**
+   * What the write button would do, or why nothing. Not whether the chord is
+   * there already, which takes reading the whole sketch, and this is asked
+   * at every note chosen: pressed then, it only sounds.
+   */
+  private whatWritingWouldDo(chosen: readonly number[]): { readonly says: string; readonly idle: boolean } {
+    if (this.chordMarked === null) {
+      return { says: 'Write a chord of the list under the chosen notes. Press one first.', idle: true };
+    }
+    const { name, midis } = this.chordMarked;
+    if (chosen.length === 0) {
+      return { says: `Write ${name} under the chosen notes. Choose the notes first.`, idle: true };
+    }
+    return theChordLoweredUnder(midis, chosen.map((midi) => ({ midi })), LOWEST_KEY) === null
+      ? { says: `Write ${name} under the chosen notes. They are too low for it: choose higher ones.`, idle: true }
+      : { says: `Write ${name} under the chosen notes, for as long as they last`, idle: false };
   }
 
   /** The line over the list: the notes of the chord marked, or what the list is narrowed to, and what to do where it is empty. */
@@ -129,7 +166,41 @@ export class ChordFinder {
     this.host.chordsBeside.showTheChordsOfTheKey();
   }
 
-  /** Listens to the button that opens the list, its sizes, and its chords. */
+  /**
+   * Writes the chord marked under the notes chosen (see
+   * `takeWithAChordUnder`): one change, put back as one. The notes stay the
+   * ones chosen and the cursor where it is, so another can be tried in its
+   * place at once. Heard where it was written, as any note written is - and
+   * where it is there already, only heard.
+   */
+  private writeTheChordMarked(): void {
+    const sketch = this.host.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    if (sketch === undefined || stored === null || this.chordMarked === null) {
+      return;
+    }
+    const putBefore = this.chordsPut.get(sketch.id) ?? [];
+    const under = takeWithAChordUnder(stored.events, {
+      notes: sketch.chosen,
+      midis: this.chordMarked.midis,
+      putBefore,
+      lowestKey: LOWEST_KEY,
+      loudnessAt: (atMs) => theLoudnessWrittenAt(stored.events, atMs),
+    });
+    if (under === null) {
+      return;
+    }
+    if (under.events !== null) {
+      this.chordsPut.set(sketch.id, [...putBefore, under.put]);
+      this.host.changeTheSketchShowing(under.events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
+    }
+    this.host.chordsBeside.soundTheChordTapped(
+      under.midis.map((midi) => ({ midi, velocity: under.velocity })),
+      under.lengthMs,
+    );
+  }
+
+  /** Listens to the button that opens the list, its sizes, its chords, and the button that writes one. */
   listenToTheFinder(): void {
     this.host.listen(this.host.el.chordFinderOpen, 'click', () => {
       this.open = !this.open;
@@ -141,6 +212,9 @@ export class ChordFinder {
         this.host.chordsBeside.showTheChordsOfTheKey();
       });
     }
+    this.host.listen(this.host.el.chordFinderWrite, 'click', () => {
+      this.writeTheChordMarked();
+    });
     // On the click and not the press: a finger going down on the list is as
     // often the start of scrolling it.
     this.host.listen(this.host.el.chordFinderList, 'click', (event) => {

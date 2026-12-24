@@ -2131,7 +2131,7 @@ textarea {
   color: inherit;
 }
 
-/* The list of all chords, the keep and the delete side by side under the chords. */
+/* The list of all chords, the write, the keep and the delete side by side under the chords. */
 .roll-chords__row {
   display: flex;
   flex: none;
@@ -2152,7 +2152,8 @@ textarea {
   border-style: dashed;
 }
 
-.roll-chords__find {
+.roll-chords__find,
+.roll-chords__write {
   display: flex;
   flex: 1 1 0;
   align-items: center;
@@ -2182,6 +2183,7 @@ textarea {
 }
 
 .roll-chords__tool[data-idle='true'],
+.roll-chords__write[data-idle='true'],
 .roll-chords__keep[data-idle='true'] {
   opacity: 0.45;
 }

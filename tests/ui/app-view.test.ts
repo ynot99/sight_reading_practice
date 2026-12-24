@@ -14075,12 +14075,6 @@ describe('AppView', () => {
         element<HTMLButtonElement>('focus-scores').click();
         element<HTMLButtonElement>('scores-show-sketches').click();
         await editTheSketch();
-        const zoom = Number(element<HTMLInputElement>('roll-zoom').value);
-        const highest = rig.view.rollScene?.highest ?? 0;
-        const scrolledDown =
-          Number.parseFloat(
-            element('roll-body').querySelector<HTMLElement>('.roll__keys-strip')?.style.getPropertyValue('--roll-y') ?? '0',
-          ) || 0;
         element<HTMLButtonElement>('roll-chords-open').click();
         element<HTMLButtonElement>('chord-finder-open').click();
         const buttons = (): HTMLButtonElement[] => [
@@ -14092,6 +14086,12 @@ describe('AppView', () => {
           written: () => rig.sketches.find(sketch.id)?.events ?? [],
           chosen: () => (rig.view.rollScene?.notes ?? []).filter((note) => note.chosen === true).length,
           choose: (ms: number, midi: number, adding = true): void => {
+            const zoom = Number(element<HTMLInputElement>('roll-zoom').value);
+            const highest = rig.view.rollScene?.highest ?? 0;
+            const scrolledDown =
+              Number.parseFloat(
+                element('roll-body').querySelector<HTMLElement>('.roll__keys-strip')?.style.getPropertyValue('--roll-y') ?? '0',
+              ) || 0;
             tapTheDrawing({
               pointerType: 'mouse',
               button: 0,
@@ -14114,6 +14114,18 @@ describe('AppView', () => {
           marked: () => buttons().filter((button) => button.getAttribute('aria-pressed') === 'true').map(nameOf),
           says: () => element('chord-finder-says').textContent,
           keep: element<HTMLButtonElement>('roll-chords-keep'),
+          write: element<HTMLButtonElement>('chord-finder-write'),
+          /** The keys of the sketch as pitch, start and end, but for the three it began with. */
+          added: (): string[] => {
+            const events = rig.sketches.find(sketch.id)?.events ?? [];
+            return events
+              .flatMap((event, index) => {
+                const off = events.slice(index + 1).find((later) => later.kind === 'noteOff' && 'midi' in event && later.midi === event.midi);
+                return event.kind === 'noteOn' ? [`${String(event.midi)}@${String(event.atMs)}-${String(off?.atMs)}`] : [];
+              })
+              .filter((key) => !['60@2000-2400', '64@2500-2900', '62@3000-3400'].includes(key))
+              .sort();
+          },
         };
       };
 
@@ -14236,6 +14248,114 @@ describe('AppView', () => {
         drawer[0]?.click();
         expect(written().length).toBe(before + 8);
         expect(kept()).toContain('Am7');
+      });
+
+      it('writes the chord marked under the notes chosen, which stay chosen, and another in its place', async () => {
+        const { added, choose, chosen, chord, instrument, names, runtime, write } = await openTheList();
+        const cursorAt = (): string | undefined =>
+          element('roll-body').querySelector<HTMLElement>('.roll__place-mark')?.style.getPropertyValue('--roll-at');
+        runtime.controller.updateSettings({ rollSounds: true });
+        expect([write.dataset['idle'], write.title]).toEqual([
+          'true',
+          'Write a chord of the list under the chosen notes. Press one first.',
+        ]);
+        chord('Am').click();
+        expect([write.dataset['idle'], write.title]).toEqual(['true', 'Write Am under the chosen notes. Choose the notes first.']);
+        write.click();
+        expect(added()).toEqual([]);
+
+        choose(2_100, 60, false);
+        choose(2_600, 64);
+        const [listed, cursor] = [names(), cursorAt()];
+        expect(cursor).toBeDefined();
+        expect([write.dataset['idle'], write.title]).toEqual([
+          undefined,
+          'Write Am under the chosen notes, for as long as they last',
+        ]);
+        let heard = instrument.played.length;
+        write.click();
+        // From C, where the first of them begins, to the end of E, all of it under C.
+        expect(added()).toEqual(['45@2000-2900', '48@2000-2900', '52@2000-2900']);
+        expect(instrument.played.slice(heard).map(({ midi }) => midi)).toEqual([45, 48, 52]);
+        expect(chosen()).toBe(2);
+        expect(names()).toEqual(listed);
+        expect(cursorAt()).toBe(cursor);
+
+        // Again, it is there: only heard, and no step to put back.
+        heard = instrument.played.length;
+        write.click();
+        expect(added()).toHaveLength(3);
+        expect(instrument.played.slice(heard).map(({ midi }) => midi)).toEqual([45, 48, 52]);
+
+        chord('C').click();
+        write.click();
+        expect(added()).toEqual(['48@2000-2900', '52@2000-2900', '55@2000-2900']);
+
+        // Each one change, put back as one, the notes still chosen; and what an undo brings back is replaced as well.
+        const undo = element<HTMLButtonElement>('roll-undo');
+        undo.click();
+        expect(added()).toEqual(['45@2000-2900', '48@2000-2900', '52@2000-2900']);
+        expect(chosen()).toBe(2);
+        chord('C6').click();
+        write.click();
+        expect(added()).toEqual(['48@2000-2900', '52@2000-2900', '55@2000-2900', '57@2000-2900']);
+        undo.click();
+        undo.click();
+        expect(added()).toEqual([]);
+        expect(undo.dataset['idle']).toBe('true');
+      });
+
+      it('takes the place of no chord of another sketch, though it stands where one written from the list did', async () => {
+        const { added, choose, chord, sketches, written, write } = await openTheList();
+        choose(2_100, 60, false);
+        choose(2_600, 64);
+        chord('C').click();
+        write.click();
+        expect(added()).toEqual(['48@2000-2900', '52@2000-2900', '55@2000-2900']);
+        // The same notes and the same chord, there by the writer's own hand.
+        const other = sketches.begin({ events: written(), beats: [0, 500].map((atMs, beat) => ({ atMs, beat, beatsInBar: 4 })) }, 'Another', 9);
+        element<HTMLButtonElement>('roll-close').click();
+        element<HTMLButtonElement>('focus-scores').click();
+        element<HTMLButtonElement>('scores-show-sketches').click();
+        const row = [...element('sketches-list').querySelectorAll('li')].find((each) => each.textContent?.includes('Another') === true);
+        await editTheSketch(row?.querySelector<HTMLButtonElement>('button[title="Edit this sketch"]'));
+        choose(2_100, 60, false);
+        choose(2_600, 64);
+        chord('Am').click();
+        write.click();
+        const pitches = (sketches.find(other.id)?.events ?? []).flatMap((event) =>
+          event.kind === 'noteOn' && event.midi < 60 ? [event.midi] : [],
+        );
+        expect(pitches.sort((low, high) => low - high)).toEqual([45, 48, 52, 55]);
+      });
+
+      it('writes from the list only while it is open, and only where there is room under the notes', async () => {
+        const { added, choose, chord, view, write } = await openTheList();
+        const open = element<HTMLButtonElement>('chord-finder-open');
+        expect(write.hidden).toBe(false);
+        open.click();
+        expect(write.hidden).toBe(true);
+        open.click();
+        expect(write.hidden).toBe(false);
+        choose(2_100, 60, false);
+        chord('C').click();
+        // Moved down to where no chord fits under it.
+        const down = (): void => {
+          document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowDown', code: 'ArrowDown', shiftKey: true }),
+          );
+        };
+        down();
+        down();
+        down();
+        expect((view.rollScene?.notes ?? []).filter((note) => note.chosen === true)).toHaveLength(1);
+        expect([write.dataset['idle'], write.title]).toEqual([
+          'true',
+          'Write C under the chosen notes. They are too low for it: choose higher ones.',
+        ]);
+        const before = added();
+        write.click();
+        expect(added()).toEqual(before);
       });
 
       it('follows the key: its chords first, called as it calls them', async () => {

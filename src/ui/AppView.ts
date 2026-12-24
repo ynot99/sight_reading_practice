@@ -2101,6 +2101,7 @@ export class AppView {
     chordFinderSizes: readonly HTMLButtonElement[];
     chordFinderSays: HTMLElement;
     chordFinderList: HTMLElement;
+    chordFinderWrite: HTMLButtonElement;
     rollChordsKeep: HTMLButtonElement;
     rollChordsForget: HTMLButtonElement;
     rollCopyChosen: HTMLButtonElement;
@@ -2618,6 +2619,7 @@ export class AppView {
       chordFinderSizes: [...doc.querySelectorAll<HTMLButtonElement>('.chord-finder__size')],
       chordFinderSays: requireElement(doc, 'chord-finder-says'),
       chordFinderList: requireElement(doc, 'chord-finder-list'),
+      chordFinderWrite: requireElement(doc, 'chord-finder-write'),
       rollChordsKeep: requireElement(doc, 'roll-chords-keep'),
       rollChordsForget: requireElement(doc, 'roll-chords-forget'),
       rollCopyChosen: requireElement(doc, 'roll-copy-chosen'),

@@ -2,6 +2,7 @@ import type { StoredSketch } from '../application/SketchLibrary.js';
 import type { SketchVersion, WhyAVersionWasKept } from '../application/SketchVersions.js';
 import type { AppView } from './AppView.js';
 import { LOOK_ICON } from './icons.js';
+import { howMuchIsWritten } from './inWords.js';
 import { whenItWas } from './moments.js';
 
 /** What the sheet of a sketch's versions asks of the view: its elements, the sketches, and where a version is shown. */
@@ -66,7 +67,7 @@ export class SketchVersionsSheet {
     const said = doc.createElement('span');
     said.className = 'takes__name';
     const when = whenItWas(version.keptAtMs);
-    said.textContent = `${when} · ${KEPT_BEFORE[version.why]} · ${String(version.sketch.noteCount)} notes`;
+    said.textContent = `${when} · ${KEPT_BEFORE[version.why]} · ${howMuchIsWritten(version.sketch.events)}`;
     const look = this.host.anIconButton(LOOK_ICON, 'Look at it as it was', `Look at ${sketch.title} as it was at ${when}`);
     look.addEventListener('click', () => {
       this.host.lookAtASketchAsItWas(

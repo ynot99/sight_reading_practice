@@ -192,7 +192,7 @@ import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { SliceOnTheRuler } from './sliceOnTheRuler.js';
 import { KeysOnTheStrip } from './keysOnTheStrip.js';
-import { describeWhen, whyAScoreWasRefused } from './inWords.js';
+import { countOf, describeWhen, howMuchIsWritten, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import { ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
 
@@ -894,11 +894,6 @@ function describeSitting(ms: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
-}
-
-/** "1 kept score", "12 kept scores" - so the reader is told what they lose. */
-function countOf(many: number, thing: string): string {
-  return `${many} ${thing}${many === 1 ? '' : 's'}`;
 }
 
 /** When a count-in happens, said for a run and for a playback. */
@@ -9584,7 +9579,7 @@ export class AppView {
       const row = this.doc.createElement('li');
       const name = this.doc.createElement('span');
       name.className = 'takes__name';
-      name.textContent = `${takeName(take.savedAtMs)} · ${clockTime(take.durationMs)} · ${take.noteCount} notes`;
+      name.textContent = `${takeName(take.savedAtMs)} · ${clockTime(take.durationMs)} · ${countOf(take.noteCount, 'note')}`;
 
       if (take.shelf === 'recent') {
         name.classList.add('takes__name--recent');
@@ -9703,7 +9698,7 @@ export class AppView {
       const row = this.doc.createElement('li');
       const name = this.doc.createElement('span');
       name.className = 'takes__name';
-      name.textContent = `${sketch.title} · ${sketch.noteCount} notes`;
+      name.textContent = `${sketch.title} · ${howMuchIsWritten(sketch.events)}`;
       name.title = sketch.title;
 
       const edit = this.doc.createElement('button');

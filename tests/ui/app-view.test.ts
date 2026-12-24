@@ -8175,8 +8175,13 @@ describe('AppView', () => {
       expect(element('sheet-versions').hidden).toBe(true);
 
       // The drive's copy taken over it: what was here is a version.
-      sketches.takeFromTheDrive({ ...sketch, events: kicks(5) }, 2);
+      const aHit: MidiFileEvent[] = [
+        { kind: 'drumOn', atMs: 3_000, midi: 36, velocity: 0.75 },
+        { kind: 'drumOff', atMs: 3_100, midi: 36 },
+      ];
+      sketches.takeFromTheDrive({ ...sketch, events: [...kicks(5), ...aHit] }, 2);
       element<HTMLButtonElement>('scores-show-sketches').click();
+      expect(element('sketches-list').textContent).toContain('Versioned · 5 notes, 1 drum hit');
       expect(versionsOf().dataset['idle']).toBeUndefined();
       versionsOf().click();
       const rows = (): string[] => [...element('versions-list').querySelectorAll('li')].map((row) => row.querySelector('.takes__name')?.textContent ?? '');
@@ -8200,7 +8205,7 @@ describe('AppView', () => {
       element('versions-list').querySelector<HTMLButtonElement>('button[aria-label^="Put Versioned back"]')?.click();
       expect(sketches.find(sketch.id)?.noteCount).toBe(3);
       expect(rows()).toHaveLength(2);
-      expect(rows()[0]).toMatch(/ · before a version was put back · 5 notes$/);
+      expect(rows()[0]).toMatch(/ · before a version was put back · 5 notes, 1 drum hit$/);
       expect(sketchVersions.of(sketch.id).map((version) => version.why)).toEqual(['restoring', 'drive']);
       // The list of sketches says it too.
       expect(element('sketches-list').textContent).toContain('Versioned · 3 notes');
@@ -22204,6 +22209,7 @@ describe('AppView', () => {
 
       expect(rig.takes.list()).toHaveLength(1);
       expect(element('takes-list').childElementCount).toBe(1);
+      expect(element('takes-list').querySelector('.takes__name')?.textContent).toMatch(/ · 1 note$/);
     });
 
     it('files what was played even when nothing was pressed', async () => {
@@ -26941,7 +26947,7 @@ describe('the library on Google Drive', () => {
     await waitFor(() => element('drive-status').textContent?.startsWith('Synced') === true);
     expect(element('drive-status').textContent).toContain('Sketches sent 0, brought here 0.');
     expect([offered.hidden, said.hidden]).toEqual([false, false]);
-    expect(offered.textContent).toContain('From the iPad · 1 notes');
+    expect(offered.textContent).toContain('From the iPad · 1 note');
     expect(rig.sketches.list()).toEqual([]);
 
     // Brought when asked, into the list of sketches open on the page.
@@ -27061,7 +27067,13 @@ describe('the library on Google Drive', () => {
     const other = new SketchLibrary(new InMemorySettingsStore(), () => 1);
     other.begin(
       {
-        events: [...played, { kind: 'noteOn' as const, atMs: 500, midi: 64, velocity: 0.5 }, { kind: 'noteOff' as const, atMs: 900, midi: 64 }],
+        events: [
+          ...played,
+          { kind: 'noteOn' as const, atMs: 500, midi: 64, velocity: 0.5 },
+          { kind: 'drumOn' as const, atMs: 500, midi: 36, velocity: 0.5 },
+          { kind: 'drumOff' as const, atMs: 600, midi: 36 },
+          { kind: 'noteOff' as const, atMs: 900, midi: 64 },
+        ],
         beats,
       },
       'Theirs',
@@ -27083,8 +27095,8 @@ describe('the library on Google Drive', () => {
     // Both, newest first: the one here to be taken off it, and not off the
     // drive, which this device would send it back to.
     expect([...listed.querySelectorAll('li')].map((row) => row.querySelector('span')?.textContent)).toEqual([
-      'Theirs · 2 notes',
-      'Mine · 1 notes',
+      'Theirs · 2 notes, 1 drum hit',
+      'Mine · 1 note',
     ]);
     expect(buttonsOf('Theirs').map((button) => button.title)).toEqual([
       'Bring here',

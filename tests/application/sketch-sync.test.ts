@@ -107,7 +107,7 @@ function said(each: Device, outcome: SketchSyncOutcome) {
     sent: outcome.sent,
     brought: outcome.brought,
     conflicts: outcome.conflicts,
-    offered: offered(each, outcome).map(({ id, title, begunAtMs, noteCount }) => ({ id, title, begunAtMs, noteCount })),
+    offered: offered(each, outcome).map(({ id, title, begunAtMs, sketch }) => ({ id, title, begunAtMs, noteCount: sketch.noteCount })),
   };
 }
 

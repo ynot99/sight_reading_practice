@@ -5,6 +5,7 @@ import { howHardItIs } from '../application/ScoreLibrary.js';
 import type { DriveScore } from '../application/LibrarySync.js';
 import type { SyncProgressShown } from '../application/SyncProgress.js';
 import { LOOK_ICON } from './icons.js';
+import { howMuchIsWritten } from './inWords.js';
 import type { AppView } from './AppView.js';
 
 /** What happened to the settings, as the status line says it. */
@@ -419,7 +420,7 @@ export class DriveSyncing {
   private aSketchOnTheDrive(entry: SketchOnTheDrive): HTMLLIElement {
     const row = this.host.doc.createElement('li');
     const title = this.host.doc.createElement('span');
-    title.textContent = `${entry.title} · ${String(entry.noteCount)} notes`;
+    title.textContent = `${entry.title} · ${howMuchIsWritten(entry.sketch.events)}`;
     const here = this.host.runtime.sketches.find(entry.id) !== null;
     const keep = here
       ? this.host.anIconButton(TAKE_OFF_THIS_DEVICE_ICON, 'Take off this device', `Take ${entry.title} off this device`)

@@ -1,7 +1,28 @@
+import type { MidiFileEvent } from '../domain/midi/MidiFile.js';
+
 /*
- * What the page says in words wherever it says it: how long ago something
- * was, and why a score could not be taken.
+ * What the page says in words wherever it says it: how many there are of
+ * something, how long ago it was, and why a score could not be taken.
  */
+
+/** "1 kept score", "12 kept scores": so many of a thing. */
+export function countOf(many: number, thing: string): string {
+  return `${many} ${thing}${many === 1 ? '' : 's'}`;
+}
+
+/**
+ * How much is written in a sketch: "12 notes, 40 drum hits", or only the one
+ * it has, so a sketch of drums alone does not read as an empty one. Those
+ * silenced in the editor count too, being written there all the same.
+ */
+export function howMuchIsWritten(events: readonly MidiFileEvent[]): string {
+  const written = (kind: 'noteOn' | 'drumOn'): number => events.filter((event) => event.kind === kind).length;
+  const [notes, hits] = [written('noteOn'), written('drumOn')];
+  if (hits === 0) {
+    return countOf(notes, 'note');
+  }
+  return notes === 0 ? countOf(hits, 'drum hit') : `${countOf(notes, 'note')}, ${countOf(hits, 'drum hit')}`;
+}
 
 /**
  * How long ago a moment was, counted in days: today, yesterday, so many

@@ -41,7 +41,6 @@ export interface SketchOnTheDrive {
   readonly id: string;
   readonly title: string;
   readonly begunAtMs: number;
-  readonly noteCount: number;
   /** The drive's copy, to be looked at without bringing it here. */
   readonly sketch: StoredSketch;
 }
@@ -298,7 +297,7 @@ export class SketchSync {
 /** What the drive has, newest first. */
 function theSketchesOnTheDrive(there: ReadonlyMap<string, SketchThere>): readonly SketchOnTheDrive[] {
   return [...there.values()]
-    .map(({ sketch }) => ({ id: sketch.id, title: sketch.title, begunAtMs: sketch.begunAtMs, noteCount: sketch.noteCount, sketch }))
+    .map(({ sketch }) => ({ id: sketch.id, title: sketch.title, begunAtMs: sketch.begunAtMs, sketch }))
     .sort((one, other) => other.begunAtMs - one.begunAtMs);
 }
 

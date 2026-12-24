@@ -12067,7 +12067,7 @@ export class AppView {
       return { says: 'Keep the chosen notes as a chord. Choose two notes or more first.', idle: true, lettingGo: false };
     }
     const keyHere = this.theKeyAtTheHead(stored);
-    const name = theNameOfTheKeys(chosen, keyHere.fifths);
+    const name = theNameOfTheKeys(chosen, keyHere);
     const ofTheKey = theChordsOfTheScale(keyHere.fifths, theScaleOfTheKey(keyHere)).find(({ midis }) =>
       sameKeys(midis, chosen),
     );

@@ -120,9 +120,17 @@ export function theChordAskedForOnTheCircle(target: EventTarget | null): ChordAs
   return place === null ? null : { onTheCircle: place };
 }
 
-/** What a chord's keys are called: the chord they make, or where they make none, each key's name. */
-export function theNameOfTheKeys(midis: readonly number[], fifths: number): string {
-  return nameTheChord(midis, fifths) ?? eachKeyOnce(midis).map((midi) => nameOfThePitchClass(midi, fifths)).join(' ');
+/**
+ * What a chord's keys are called in a key: the chord they make, its root
+ * named as the key's scale has it, as the lane under the notes names it; or
+ * where they make none, each key's name.
+ */
+export function theNameOfTheKeys(midis: readonly number[], key: SketchKey): string {
+  const { fifths } = key;
+  return (
+    nameTheChord(midis, fifths, theScaleOfTheKey(key)) ??
+    eachKeyOnce(midis).map((midi) => nameOfThePitchClass(midi, fifths)).join(' ')
+  );
 }
 
 /**
@@ -324,7 +332,7 @@ export class ChordsBeside {
     );
     const kept = this.host.runtime.sketches.keptChords().map(
       (midis): ChordInTheDrawer => ({
-        name: theNameOfTheKeys(midis, fifths),
+        name: theNameOfTheKeys(midis, key),
         under: midiToLabel(Math.min(...midis)),
         midis,
         kept: true,

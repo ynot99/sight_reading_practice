@@ -1634,6 +1634,30 @@ describe('the stylesheet', () => {
     expect(ruleOf('.roll-circle__step')).toMatch(/stroke\s*:\s*var\(--accent\)/);
   });
 
+  it('scrolls the list of all chords by itself, between what narrows it and what keeps a chord of it', () => {
+    const places = (selector: string): number[] => rules().flatMap((rule) => (rule.selector === selector ? [rule.at] : []));
+    const bodies = (selector: string): string =>
+      rules()
+        .filter((rule) => rule.selector.split(',').some((each) => each.trim() === selector))
+        .map(({ body }) => body)
+        .join(';');
+    // The list between the drawer's two others: the key's chords, and the foot, which are not its to move.
+    expect(HTML).toMatch(
+      /<div id="roll-chords-of-the-key"[\s\S]*?<div id="roll-chords-list"[^>]*><\/div>\s*<\/div>\s*(?:<!--[\s\S]*?-->\s*)?<div id="chord-finder"[^>]* hidden>[\s\S]*?<div id="chord-finder-list"[^>]*><\/div>\s*<\/div>\s*(?:<!--[\s\S]*?-->\s*)?<div class="roll-chords__row roll-chords__foot">\s*<button id="chord-finder-open"/,
+    );
+    expect(bodies('.chord-finder')).toMatch(/flex\s*:\s*1 1 auto/);
+    expect(bodies('.chord-finder')).toMatch(/min-height\s*:\s*170px/);
+    expect(bodies('.chord-finder__list')).toMatch(/min-height\s*:\s*0/);
+    expect(bodies('.chord-finder__list')).toMatch(/overflow-y\s*:\s*auto/);
+    expect(bodies('.chord-finder__sizes')).toMatch(/flex\s*:\s*none/);
+    expect(bodies('.chord-finder__says')).toMatch(/flex\s*:\s*none/);
+    // Its chords are the drawer's to look at and the browser's to scroll: said after the drawer's own, which would win.
+    expect(bodies('.chord-finder__chord')).toMatch(/touch-action\s*:\s*manipulation/);
+    expect(places('.chord-finder__chord')[0] ?? 0).toBeGreaterThan(places('.roll-chords__chord')[0] ?? Number.POSITIVE_INFINITY);
+    // The button's own size of type is written further down, and is outweighed.
+    expect(bodies('.chord-finder__sizes .chord-finder__size')).toMatch(/font-size\s*:\s*12px/);
+  });
+
   it('puts the switch of whether the editing is heard in the corner over the keys, its face by its state', () => {
     const ruleOf = (selector: string): string => rules().find((rule) => rule.selector === selector)?.body ?? '';
     expect(HTML).toMatch(/<div class="roll-stage">\s*<div id="roll-body"[^>]*><\/div>\s*(?:<!--[\s\S]*?-->\s*)?<button id="roll-sounds"/);

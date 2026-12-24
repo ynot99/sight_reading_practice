@@ -9,7 +9,6 @@ import {
 } from '../application/modes/challengeModes.js';
 import { barCells } from '../domain/scoring/barCells.js';
 import { DYNAMIC_LEVELS, DYNAMIC_VELOCITY, type DynamicLevel } from '../domain/model/Exercise.js';
-import { eachKeyOnce, sameKeys, theChordsOfTheScale } from '../domain/harmony/chordsOfTheKey.js';
 import type { KeyFrom } from '../domain/harmony/chordsAlong.js';
 import {
   theSignatureOfTheScale,
@@ -182,7 +181,8 @@ import {
 } from './sketchEditing.js';
 import { RollNavigation } from './rollNavigation.js';
 import { SketchRecording } from './sketchRecording.js';
-import { ChordsBeside, theNameOfTheKeys, theUsualLoudness, type ChordWritten } from './chordsBeside.js';
+import { ChordFinder } from './chordFinder.js';
+import { ChordsBeside, theUsualLoudness, type ChordWritten } from './chordsBeside.js';
 import { ChangesAtABeat } from './changesAtABeat.js';
 import { DriveSyncing } from './driveSyncing.js';
 import { ScoreShelf } from './scoreShelf.js';
@@ -2094,7 +2094,13 @@ export class AppView {
     rollCircleDraft: HTMLElement;
     rollCircleDraftYes: HTMLButtonElement;
     rollCircleDraftNo: HTMLButtonElement;
+    rollChordsOfTheKey: HTMLElement;
     rollChordsList: HTMLElement;
+    chordFinder: HTMLElement;
+    chordFinderOpen: HTMLButtonElement;
+    chordFinderSizes: readonly HTMLButtonElement[];
+    chordFinderSays: HTMLElement;
+    chordFinderList: HTMLElement;
     rollChordsKeep: HTMLButtonElement;
     rollChordsForget: HTMLButtonElement;
     rollCopyChosen: HTMLButtonElement;
@@ -2322,6 +2328,7 @@ export class AppView {
   readonly rollNavigation = new RollNavigation(this);
   private readonly sketchRecording = new SketchRecording(this);
   readonly chordsBeside = new ChordsBeside(this);
+  readonly chordFinder = new ChordFinder(this);
   readonly changesAtABeat = new ChangesAtABeat(this);
   readonly driveSyncing = new DriveSyncing(this);
   readonly scoreShelf = new ScoreShelf(this);
@@ -2604,7 +2611,13 @@ export class AppView {
       rollCircleDraft: requireElement(doc, 'roll-circle-draft'),
       rollCircleDraftYes: requireElement(doc, 'roll-circle-draft-yes'),
       rollCircleDraftNo: requireElement(doc, 'roll-circle-draft-no'),
+      rollChordsOfTheKey: requireElement(doc, 'roll-chords-of-the-key'),
       rollChordsList: requireElement(doc, 'roll-chords-list'),
+      chordFinder: requireElement(doc, 'chord-finder'),
+      chordFinderOpen: requireElement(doc, 'chord-finder-open'),
+      chordFinderSizes: [...doc.querySelectorAll<HTMLButtonElement>('.chord-finder__size')],
+      chordFinderSays: requireElement(doc, 'chord-finder-says'),
+      chordFinderList: requireElement(doc, 'chord-finder-list'),
       rollChordsKeep: requireElement(doc, 'roll-chords-keep'),
       rollChordsForget: requireElement(doc, 'roll-chords-forget'),
       rollCopyChosen: requireElement(doc, 'roll-copy-chosen'),
@@ -9056,6 +9069,7 @@ export class AppView {
     });
     this.changesAtABeat.listenToTheSheet();
     this.chordsBeside.listenToTheChords();
+    this.chordFinder.listenToTheFinder();
     this.listen(this.el.rollCopyChosen, 'click', () => {
       this.sketchEditing.copyTheChosenKeys(false);
     });
@@ -12052,32 +12066,6 @@ export class AppView {
       toPaste ? 'Paste where the cursor is' : 'Paste where the cursor is. Copy notes or a change first.',
       !toPaste,
     );
-  }
-
-  /**
-   * What the keep button would do with the notes chosen: keep them as a
-   * chord, let go of the kept chord they are, or nothing, and why. A chord is
-   * two keys or more, and the key's own are always there.
-   */
-  whatKeepingWouldDo(): { readonly says: string; readonly idle: boolean; readonly lettingGo: boolean } {
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    const chosen = eachKeyOnce(sketch?.chosen.map((key) => key.midi) ?? []);
-    if (stored === null || chosen.length < 2) {
-      return { says: 'Keep the chosen notes as a chord. Choose two notes or more first.', idle: true, lettingGo: false };
-    }
-    const keyHere = this.theKeyAtTheHead(stored);
-    const name = theNameOfTheKeys(chosen, keyHere);
-    const ofTheKey = theChordsOfTheScale(keyHere.fifths, theScaleOfTheKey(keyHere)).find(({ midis }) =>
-      sameKeys(midis, chosen),
-    );
-    if (ofTheKey !== undefined) {
-      return { says: `${name} is the key's own ${ofTheKey.numeral}, here already.`, idle: true, lettingGo: false };
-    }
-    if (this.runtime.sketches.keptChords().some((chord) => sameKeys(chord, chosen))) {
-      return { says: `Take ${name} out of the chords kept`, idle: false, lettingGo: true };
-    }
-    return { says: `Keep ${name}, the chosen notes, as a chord`, idle: false, lettingGo: false };
   }
 
   /** The drawer's buttons that break a chord, and which way each goes. */

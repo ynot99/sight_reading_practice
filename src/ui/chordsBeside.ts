@@ -6,7 +6,7 @@ import {
   theNumeralOfTheChord,
   type ChordKind,
 } from '../domain/harmony/chordName.js';
-import { eachKeyOnce, theChordsOfTheScale } from '../domain/harmony/chordsOfTheKey.js';
+import { eachKeyOnce, sameKeys, theChordsOfTheScale } from '../domain/harmony/chordsOfTheKey.js';
 import { theChordMovedTo } from '../domain/harmony/chordMoved.js';
 import { midiToLabel } from '../domain/model/Pitch.js';
 import { theHandThatPlays, type MidiFileEvent } from '../domain/midi/MidiFile.js';
@@ -45,10 +45,11 @@ import {
   type PlaceOnTheCircle,
 } from '../domain/harmony/circleOfFifths.js';
 import { sayWhetherIdle } from './dom.js';
+import type { IPitchPlayer } from '../application/ports/IPitchPlayer.js';
 import type { AppView } from './AppView.js';
 
-/** How long a chord tapped in the lane sounds at most: long enough to be heard as a chord, short of a bar of one. */
-const A_CHORD_TAPPED_SOUNDS_MS = 1_200;
+/** How long a chord tapped to be heard sounds at most: long enough to be heard as a chord, short of a bar of one. */
+export const A_CHORD_TAPPED_SOUNDS_MS = 1_200;
 
 /** The fewest notes a chord drafted on the keys under the circle is written with. */
 const A_DRAFT_HAS_AT_LEAST = 2;
@@ -160,6 +161,7 @@ export type TheViewOfTheChords = Pick<
   AppView,
   | 'bringTheHeadIntoView'
   | 'changeTheSketchShowing'
+  | 'chordFinder'
   | 'circleDrawing'
   | 'circleKeys'
   | 'doc'
@@ -187,7 +189,6 @@ export type TheViewOfTheChords = Pick<
   | 'theRollsGrid'
   | 'theSectionsOfTheMusicShown'
   | 'theSketchAsDrawn'
-  | 'whatKeepingWouldDo'
 >;
 
 /**
@@ -345,8 +346,9 @@ export class ChordsBeside {
    * The drawer of chords, open beside a sketch being edited once asked for:
    * a button for each chord, its name and what is under it, built again only
    * when the key or the chords kept change, so a finger on one is not lost
-   * from under it by a change it made; and its copy, paste and keep, which
-   * the notes chosen decide.
+   * from under it by a change it made; the list of all chords in their
+   * place, while that is open; and the keep, which the notes chosen decide or
+   * the chord pressed in that list.
    */
   showTheChordsOfTheKey(): void {
     const sketch = this.host.theOtherRollShowing?.sketch;
@@ -377,9 +379,12 @@ export class ChordsBeside {
     }
     const keyHere = this.host.theKeyAtTheHead(stored);
     const { fifths } = keyHere;
-    // Nothing kept, nothing to delete: the deleting ends with the last of them.
+    this.host.chordFinder.showTheChordsFound(keyHere, sketch.chosen.map(({ midi }) => midi));
+    const finding = this.host.chordFinder.open;
+    // Nothing kept, nothing to delete: the deleting ends with the last of
+    // them, or with all chords in the place of the ones it deletes.
     const anyKept = this.host.runtime.sketches.keptChords().length > 0;
-    this.chordsBeingForgotten = this.chordsBeingForgotten && anyKept;
+    this.chordsBeingForgotten = this.chordsBeingForgotten && anyKept && !finding;
     const forgetting = this.chordsBeingForgotten;
     this.host.el.rollChordsForget.setAttribute('aria-pressed', String(forgetting));
     sayWhetherIdle(
@@ -387,9 +392,11 @@ export class ChordsBeside {
       forgetting
         ? 'Done deleting chords'
         : anyKept
-          ? 'Delete chords you kept: then a tap on one deletes it'
+          ? finding
+            ? 'Delete chords you kept. They are with the chords of the key: go back to them first.'
+            : 'Delete chords you kept: then a tap on one deletes it'
           : 'Delete chords you kept. None is kept yet.',
-      !anyKept,
+      !anyKept || finding,
     );
     this.host.el.rollChordsList.dataset['forgetting'] = String(forgetting);
     const over = this.theChordChosenInTheLane();
@@ -422,7 +429,7 @@ export class ChordsBeside {
       );
     }
 
-    const keeping = this.host.whatKeepingWouldDo();
+    const keeping = this.whatKeepingWouldDo();
     this.host.el.rollChordsKeep.textContent = keeping.lettingGo ? '\u2212' : '+';
     sayWhetherIdle(this.host.el.rollChordsKeep, keeping.says, keeping.idle);
     // The cursor moved on, the chords of another key, or the drawer deleting: what is shown ahead follows.
@@ -479,18 +486,63 @@ export class ChordsBeside {
     this.showTheChordsOfTheKey();
   }
 
-  /** Keeps the chosen notes as a chord, or lets go of the kept chord they are. */
-  keepOrLetGoOfTheChosenChord(): void {
+  /** What the keep button keeps: the chord pressed in the list of all chords while that is open, the notes chosen otherwise. */
+  private theKeysToKeep(): readonly number[] {
+    const finder = this.host.chordFinder;
+    const keys = finder.open ? finder.chordMarked?.midis : this.host.theOtherRollShowing?.sketch?.chosen.map(({ midi }) => midi);
+    return eachKeyOnce(keys ?? []);
+  }
+
+  /**
+   * What the keep button would do: keep a chord, let go of the kept chord it
+   * is, or nothing, and why. A chord is two keys or more, and the key's own
+   * are always there.
+   */
+  private whatKeepingWouldDo(): { readonly says: string; readonly idle: boolean; readonly lettingGo: boolean } {
     const sketch = this.host.theOtherRollShowing?.sketch;
-    const keeping = this.host.whatKeepingWouldDo();
-    if (sketch === undefined || keeping.idle) {
+    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const keys = this.theKeysToKeep();
+    const finding = this.host.chordFinder.open;
+    if (stored === null || keys.length < 2) {
+      return {
+        says: finding
+          ? 'Keep a chord of the list, to write it from the chords of the key. Press one first.'
+          : 'Keep the chosen notes as a chord. Choose two notes or more first.',
+        idle: true,
+        lettingGo: false,
+      };
+    }
+    const keyHere = this.host.theKeyAtTheHead(stored);
+    const name = theNameOfTheKeys(keys, keyHere);
+    const ofTheKey = theChordsOfTheScale(keyHere.fifths, theScaleOfTheKey(keyHere)).find(({ midis }) => sameKeys(midis, keys));
+    if (ofTheKey !== undefined) {
+      return {
+        says: `${name} is the key's own ${ofTheKey.numeral}, ${finding ? 'among its chords' : 'here'} already.`,
+        idle: true,
+        lettingGo: false,
+      };
+    }
+    if (this.host.runtime.sketches.keptChords().some((chord) => sameKeys(chord, keys))) {
+      return { says: `Take ${name} out of the chords kept`, idle: false, lettingGo: true };
+    }
+    return {
+      says: finding ? `Keep ${name}, to write it from the chords of the key` : `Keep ${name}, the chosen notes, as a chord`,
+      idle: false,
+      lettingGo: false,
+    };
+  }
+
+  /** Keeps the chord the keep button is on (see `theKeysToKeep`), or lets go of it where it is kept. */
+  keepOrLetGoOfTheChord(): void {
+    const keeping = this.whatKeepingWouldDo();
+    if (keeping.idle) {
       return;
     }
-    const chosen = sketch.chosen.map((key) => key.midi);
+    const keys = this.theKeysToKeep();
     if (keeping.lettingGo) {
-      this.host.runtime.sketches.letGoOfTheChord(chosen);
+      this.host.runtime.sketches.letGoOfTheChord(keys);
     } else {
-      this.host.runtime.sketches.keepTheChord(chosen);
+      this.host.runtime.sketches.keepTheChord(keys);
     }
     this.showTheChordsOfTheKey();
   }
@@ -1086,16 +1138,21 @@ export class ChordsBeside {
    * as chosen, those held into it from before as well: each pitch once, as
    * hard as it is struck hardest there, all at once, for as long as the
    * chord lasts or a moment, whichever is less. The one tapped before is
-   * silenced first.
+   * silenced first. Struck as the editing strikes, so not while that is
+   * silent, unless another instrument is said.
    */
-  soundTheChordTapped(presses: readonly { readonly midi: number; readonly velocity: number }[], lastsMs: number): void {
+  soundTheChordTapped(
+    presses: readonly { readonly midi: number; readonly velocity: number }[],
+    lastsMs: number,
+    instrument: Pick<IPitchPlayer, 'play'> = this.host.sketchEditing.theEditingsInstrument,
+  ): void {
     for (const midi of this.chordTappedSounds) {
       this.host.runtime.pitchPlayer.stop(midi);
     }
     const now = this.host.runtime.clock.now();
     const keys = oneKeyForEachPitch(presses);
     for (const { midi, velocity } of keys) {
-      this.host.sketchEditing.theEditingsInstrument.play(midi, velocity, now);
+      instrument.play(midi, velocity, now);
       this.host.runtime.pitchPlayer.stop(midi, now + Math.min(lastsMs, A_CHORD_TAPPED_SOUNDS_MS));
     }
     this.chordTappedSounds = keys.map(({ midi }) => midi);
@@ -1212,7 +1269,7 @@ export class ChordsBeside {
       this.showTheChordsOfTheKey();
     });
     this.host.listen(this.host.el.rollChordsKeep, 'click', () => {
-      this.keepOrLetGoOfTheChosenChord();
+      this.keepOrLetGoOfTheChord();
     });
   }
 

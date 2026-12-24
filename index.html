@@ -1105,7 +1105,8 @@
             <!-- An octave of keys, drawn by the page: see `drawTheKeysUnderTheCircle`. -->
             <div id="roll-circle-keys" class="roll-circle-keys"></div>
           </div>
-          <div id="roll-chords" class="roll-chords" role="group" aria-label="The chords of the key">
+          <div id="roll-chords" class="roll-chords" role="group" aria-label="Chords to write">
+            <div id="roll-chords-of-the-key" class="roll-chords__of-the-key" role="group" aria-label="The chords of the key">
             <!--
               What the next chord should do, after the chord before the
               cursor: one pressed, the circle rings the chords that would do
@@ -1124,13 +1125,42 @@
             <p id="roll-goals-says" class="roll-goals__says" hidden></p>
             <!-- The key's chords, then the writer's own, each one press to write. -->
             <div id="roll-chords-list" class="roll-chords__list"></div>
+            </div>
+            <!--
+              In their place, once asked for: every chord there is, or those
+              that have all the notes chosen on the drawing. A press on one is
+              a hearing of it; the keep button under it keeps it.
+            -->
+            <div id="chord-finder" class="chord-finder" role="group" aria-label="All chords" hidden>
+              <div class="chord-finder__sizes" role="group" aria-label="Which chords are listed">
+                <button type="button" class="button chord-finder__size" data-size="" aria-pressed="true"
+                  title="Chords of every size" aria-label="Chords of every size">All</button>
+                <button type="button" class="button chord-finder__size" data-size="triads" aria-pressed="false"
+                  title="Chords of three notes, and the bare fifth" aria-label="Chords of three notes, and the bare fifth">Triads</button>
+                <button type="button" class="button chord-finder__size" data-size="sevenths" aria-pressed="false"
+                  title="Chords with a sixth or a seventh" aria-label="Chords with a sixth or a seventh">6ths, 7ths</button>
+                <button type="button" class="button chord-finder__size" data-size="ninths" aria-pressed="false"
+                  title="Chords with a ninth" aria-label="Chords with a ninth">9ths</button>
+              </div>
+              <p id="chord-finder-says" class="chord-finder__says"></p>
+              <div id="chord-finder-list" class="chord-finder__list"></div>
+            </div>
             <!--
               The chosen notes kept as a chord of the writer's own; pressed
               again with the same notes chosen, it lets go of it. Beside it,
               the chords kept to be deleted: pressed, a tap on one of them
-              deletes it rather than writing it.
+              deletes it rather than writing it. Before them, the list of all
+              chords, whose pressed one the keep button keeps while it is open.
             -->
             <div class="roll-chords__row roll-chords__foot">
+              <button id="chord-finder-open" type="button" class="button roll-chords__find" aria-pressed="false"
+                title="All chords, narrowed to those that have the chosen notes"
+                aria-label="All chords, narrowed to those that have the chosen notes">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+                  class="take-transport__icon">
+                  <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z" />
+                </svg>
+              </button>
               <button id="roll-chords-keep" type="button" class="button roll-chords__keep"
                 title="Keep the chosen notes as a chord" aria-label="Keep the chosen notes as a chord">+</button>
               <button id="roll-chords-forget" type="button" class="button roll-chords__tool" aria-pressed="false"

@@ -33,6 +33,7 @@ describe('what the project says about other people', () => {
     // no business being on.
     for (const [where, text] of [
       ['README.md', README],
+      ['docs/features.md', read('docs/features.md')],
       ['index.html', HTML],
     ] as const) {
       expect(text, where).not.toMatch(/piano\s*marvel/i);

@@ -1,6 +1,7 @@
 # Working in this repository
 
-`README.md` explains what the app is and how it is structured — read it first.
+`README.md` says what the app is, `docs/how-it-works.md` draws its main paths and
+`docs/architecture.md` says how the code is laid out — read them first.
 This file is how the work is done here, and the rules that are easy to break.
 `git log` is the history: every commit says what changed and why.
 
@@ -122,9 +123,10 @@ This file is how the work is done here, and the rules that are easy to break.
   `keepTheHeadInView` and `theChangeInView` are. What sets `scrollLeft` or
   paints is layout, which no test here can see.
 - **A comment is code.** A change of behaviour changes the comments, the
-  names and the test titles that describe it, in the same commit. A comment
-  saying what the code no longer does is a bug that misleads the next
-  reader.
+  names, the test titles and the `docs/` that describe it, in the same commit.
+  A comment saying what the code no longer does is a bug that misleads the
+  next reader. The README stays about a hundred lines: a new feature is one
+  line there at most, and its why goes to `docs/features.md`.
 
 ## Layering
 

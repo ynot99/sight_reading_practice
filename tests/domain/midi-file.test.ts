@@ -390,10 +390,37 @@ describe('the beats a take is written in', () => {
     ]);
   });
 
+  it('goes on past its last event by as many whole empty bars as are asked for, in any metre, wherever in its bar the music ends', () => {
+    for (let beatsInBar = 1; beatsInBar <= 12; beatsInBar += 1) {
+      const barMs = beatsInBar * 500;
+      for (const barsAfter of [1, 8]) {
+        for (let endsAtMs = 1; endsAtMs <= 2 * barMs; endsAtMs += 125) {
+          const beats = theClickOfTheTake(struck(0, endsAtMs - 1), click(0, 500, 2, beatsInBar), barsAfter) ?? [];
+          // The first bar line the music is over by, and as many bars from there.
+          const over = Math.ceil(endsAtMs / barMs) * barMs;
+          const says = `${String(beatsInBar)} in a bar, ending at ${String(endsAtMs)}`;
+          expect(beats.at(-1), says).toMatchObject({ atMs: over + barsAfter * barMs, beat: 0 });
+        }
+      }
+    }
+  });
+
+  it('counts the empty bars from the start where there is no music, and from the bar the click has got to where that is later', () => {
+    const endsAt = (beats: readonly HeardBeat[] | null): number | undefined => beats?.at(-1)?.atMs;
+
+    expect(endsAt(theClickOfTheTake([], click(0, 500, 2), 8))).toBe(16_000);
+    expect(endsAt(theClickOfTheTake([], click(0, 500, 4), 8))).toBe(16_000);
+    // A metre changed ten bars on is kept as beats that far: the bar it changes is empty, and the first of them.
+    expect(endsAt(theClickOfTheTake(struck(0), click(0, 500, 42), 8))).toBe(36_000);
+    // Or from what is reached for, past the music.
+    expect(endsAt(theClickOfTheTake(struck(0), click(0, 500, 2), 8, 6_000))).toBe(22_000);
+  });
+
   it('carries on nothing at a pace of nothing', () => {
     const beats = [...click(0, 600, 2), { atMs: 600, beat: 2, beatsInBar: 4 }];
 
     expect(theClickOfTheTake(struck(0, 3_000), beats)).toHaveLength(3);
+    expect(theClickOfTheTake(struck(0, 3_000), beats, 8)).toHaveLength(3);
   });
 
   it('says nothing for a click that says nothing', () => {

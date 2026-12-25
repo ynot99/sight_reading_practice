@@ -306,9 +306,11 @@ export function theBeatsFromTheFirstBar(
  * The beats a take is written in: from the first beat of the bar its first
  * event falls in, on to its last event, the click carried on at its last
  * pace and in its last bar wherever it stopped before the playing did - and
- * `beatsAfter` more past it, where there is to be room for more. Past a
- * moment reached for, where that is later than the last event: a slice laid
- * or a loop pulled into the room is given room past it in turn.
+ * `barsAfter` empty bars past it, where there is to be room for more: whole
+ * ones, so a bar the last event falls inside is finished first and is none
+ * of them, and the last beat is the bar line they end on. Past a moment
+ * reached for, where that is later than the last event: a slice laid or a
+ * loop pulled into the room is given room past it in turn.
  *
  * One answer for the file, the page read from it and the drawing of the
  * take, so the three cannot disagree about where a bar is. `null` where the
@@ -317,7 +319,7 @@ export function theBeatsFromTheFirstBar(
 export function theClickOfTheTake(
   events: readonly MidiFileEvent[],
   beats: readonly HeardBeat[],
-  beatsAfter = 0,
+  barsAfter = 0,
   reachedForMs = Number.NEGATIVE_INFINITY,
 ): readonly HeardBeat[] | null {
   const firstMs = events.reduce((earliest, event) => Math.min(earliest, event.atMs), Number.POSITIVE_INFINITY);
@@ -327,11 +329,11 @@ export function theClickOfTheTake(
     return null;
   }
   const carried = [...from];
-  let after = beatsAfter;
-  for (let last = elementAt(carried, carried.length - 1); last.atMs < lastMs || after > 0; ) {
-    if (last.atMs >= lastMs) {
-      after -= 1;
-    }
+  let last = elementAt(carried, carried.length - 1);
+  // Where the bar the click has got to began: an event after that is inside it.
+  let barBeganMs = carried.reduce((began, beat) => (beat.beat === 0 ? beat.atMs : began), last.atMs);
+  let emptyBars = 0;
+  while (last.atMs < lastMs || emptyBars < barsAfter) {
     const gap = gapAfter(carried, carried.length - 1);
     // A pace of nothing never arrives anywhere; the click said so itself.
     if (gap <= 0) {
@@ -339,6 +341,10 @@ export function theClickOfTheTake(
     }
     last = { ...last, atMs: last.atMs + gap, beat: (last.beat + 1) % last.beatsInBar };
     carried.push(last);
+    if (last.beat === 0) {
+      emptyBars += barBeganMs >= lastMs ? 1 : 0;
+      barBeganMs = last.atMs;
+    }
   }
   return carried;
 }
@@ -358,7 +364,7 @@ function theClickReaching(
   let grid = theClickOfTheTake(events, beats);
   const short = (last: HeardBeat): boolean => last.atMs < atMs || (andABeatPast && last.atMs <= atMs + SAME_MOMENT_MS);
   for (let after = 0; grid !== null && short(elementAt(grid, grid.length - 1)); ) {
-    after += 8;
+    after += 1;
     const longer = theClickOfTheTake(events, beats, after);
     // A click that goes nowhere goes no further.
     if (longer === null || longer.length === grid.length) {

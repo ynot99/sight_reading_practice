@@ -5103,10 +5103,10 @@ describe('AppView', () => {
       expect(element('roll-title').textContent).toBe(sketch?.title);
       // Opened being edited, in common time at 120 from its first note, since
       // it was played without the click: a bar line every two seconds, with
-      // two bars of room after it.
+      // eight bars of room after it.
       expect(edit.getAttribute('aria-pressed')).toBe('true');
       expect(edit.title).toBe('Back to listening: a tap puts the marker');
-      expect(view.rollScene?.bars.map((bar) => bar.atMs)).toEqual([0, 2_000, 4_000]);
+      expect(view.rollScene?.bars.map((bar) => bar.atMs)).toEqual([0, 2_000, 4_000, 6_000, 8_000, 10_000, 12_000, 14_000, 16_000, 18_000]);
       expect([view.rollScene?.highest, view.rollScene?.rows]).toEqual([108, 88]);
       expect([remove.hidden, undo.hidden, redo.hidden]).toEqual([false, false, false]);
       expect([remove.dataset['away'], undo.dataset['away'], redo.dataset['away']]).toEqual([undefined, undefined, undefined]);
@@ -5163,7 +5163,7 @@ describe('AppView', () => {
       expect(sketches.find(sketch?.id ?? '')?.noteCount).toBe(2);
       expect(view.rollScene?.notes.map((note) => note.fromMs)).toEqual([0, 1_000]);
       // Drawn again with its room after it.
-      expect(view.rollScene?.bars.map((bar) => bar.atMs)).toEqual([0, 2_000, 4_000]);
+      expect(view.rollScene?.bars.map((bar) => bar.atMs)).toEqual([0, 2_000, 4_000, 6_000, 8_000, 10_000, 12_000, 14_000, 16_000, 18_000]);
       // The recording it was begun from is as it was played, and the list of
       // sketches says what this one now holds.
       expect(takes.find(kept?.id ?? '')?.events).toEqual(kept?.events);
@@ -7955,7 +7955,7 @@ describe('AppView', () => {
         { kind: 'drumOn', atMs, midi, velocity: 0.75 },
         { kind: 'drumOff', atMs: atMs + 100, midi },
       ];
-      // One bar of 4/4 at 120, two seconds: the room after it two bars more, and a second of air.
+      // One bar of 4/4 at 120, two seconds: the room after it eight bars more, and a second of air.
       const sketch = sketches.begin(
         {
           events: [...struck(36, 0), ...struck(37, 500), ...struck(36, 1_000), ...struck(37, 1_500)],
@@ -7969,7 +7969,7 @@ describe('AppView', () => {
       await editTheSketch();
       element<HTMLButtonElement>('roll-drums').click();
       const length = (): number => view.rollScene?.lengthMs ?? 0;
-      expect(length()).toBe(7_000);
+      expect(length()).toBe(19_000);
 
       const zoom = Number(element<HTMLInputElement>('roll-zoom').value);
       const body = element('roll-body');
@@ -7988,17 +7988,17 @@ describe('AppView', () => {
       // A pull taken away by the browser takes the room it was given with it.
       pointer(body.querySelector('.roll__loop-end') ?? body, 'pointerdown', 2);
       pointer(body, 'pointermove', 6);
-      expect(length()).toBe(11_000);
+      expect(length()).toBe(23_000);
       pointer(body, 'pointercancel', 6);
-      expect([span('.roll__loop'), length(), struckAt(36)]).toEqual(['2.000', 7_000, [0, 1_000]]);
+      expect([span('.roll__loop'), length(), struckAt(36)]).toEqual(['2.000', 19_000, [0, 1_000]]);
 
       // A loop's end pulled to the last bar line there is: the room goes on
       // past it as it is pulled, and it is pulled on, a bar line at a time.
       pointer(body.querySelector('.roll__loop-end') ?? body, 'pointerdown', 2);
       for (const [seconds, shown, room] of [
-        [6, '6.000', 11_000],
-        [10, '10.000', 15_000],
-        [14, '14.000', 19_000],
+        [18, '18.000', 35_000],
+        [34, '34.000', 51_000],
+        [50, '50.000', 67_000],
       ] as const) {
         pointer(body, 'pointermove', seconds);
         expect([span('.roll__loop'), length()], String(seconds)).toEqual([shown, room]);
@@ -8007,23 +8007,23 @@ describe('AppView', () => {
       expect(struckAt(36)).toEqual([0, 1_000]);
       // Pulled back, the room it was given goes back with it.
       pointer(body, 'pointermove', 8);
-      expect([span('.roll__loop'), length()]).toEqual(['8.000', 13_000]);
+      expect([span('.roll__loop'), length()]).toEqual(['8.000', 25_000]);
       pointer(body, 'pointermove', 12);
       pointer(body, 'pointerup', 12);
       body.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 12 * zoom, clientY: 4 }));
       expect(struckAt(36)).toEqual([0, 1_000, 2_000, 3_000, 4_000, 5_000, 6_000, 7_000, 8_000, 9_000, 10_000, 11_000]);
       // Its hits written, the room is past them.
-      expect(length()).toBe(17_000);
+      expect(length()).toBe(29_000);
 
       // The slice's end taken on in the same way, from its last bar line to the next.
       const nudge = 3 / zoom;
       clock.advance(1_000);
       pointer(ruler(), 'pointerdown', 2 - nudge);
       for (const [seconds, shown, room] of [
-        [15.9, '16.000', 21_000],
-        [19.9, '20.000', 25_000],
+        [15.9, '16.000', 33_000],
+        [19.9, '20.000', 37_000],
         // Never into the air past the last bar line, however far the pointer goes.
-        [60, '24.000', 29_000],
+        [60, '36.000', 53_000],
       ] as const) {
         pointer(body, 'pointermove', seconds);
         expect([span('.roll__marks > .roll__slice'), length()], String(seconds)).toEqual([shown, room]);
@@ -8031,13 +8031,13 @@ describe('AppView', () => {
       pointer(body, 'pointerup', 60);
       ruler().dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 60 * zoom, clientY: 4 }));
       // Let go of, it keeps its room; taken back, the room goes back to what the hits have.
-      expect(length()).toBe(29_000);
+      expect(length()).toBe(53_000);
       clock.advance(1_000);
-      pointer(ruler(), 'pointerdown', 24 - nudge);
+      pointer(ruler(), 'pointerdown', 36 - nudge);
       pointer(body, 'pointermove', 4.1);
       pointer(body, 'pointerup', 4.1);
       ruler().dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 4.1 * zoom, clientY: 4 }));
-      expect([span('.roll__marks > .roll__slice'), length()]).toEqual(['4.000', 17_000]);
+      expect([span('.roll__marks > .roll__slice'), length()]).toEqual(['4.000', 29_000]);
     });
 
     it('keeps the room past a slice while a hit or the pedal is dragged, as it is drawn', async () => {
@@ -8069,15 +8069,14 @@ describe('AppView', () => {
       const body = element('roll-body');
       const ruler = (): Element => body.querySelector('.roll__ruler') ?? body;
       const length = (): number => view.rollScene?.lengthMs ?? 0;
-      // Its room ends partway through the third bar. A slice of the first
-      // bar gives it room to the end of the fourth, and one on to the third
-      // bar's end two bars past that.
-      expect(length()).toBe(6_500);
+      // Its room is eight bars past the one it is in, and a slice on to the
+      // third bar's end gives it eight past that.
+      expect(length()).toBe(19_000);
       tapTheDrawing({ pointerType: 'mouse', button: 0, isPrimary: true, clientX: 0.3 * zoom, clientY: 4, ctrlKey: true }, ruler());
       clock.advance(1_000);
       tapTheDrawing({ pointerType: 'mouse', button: 0, isPrimary: true, clientX: 5.5 * zoom, clientY: 4, altKey: true }, ruler());
       expect(body.querySelector<HTMLElement>('.roll__marks > .roll__slice')?.style.getPropertyValue('--roll-span')).toBe('6.000');
-      expect(length()).toBe(11_000);
+      expect(length()).toBe(23_000);
       const drag = (target: Element, fromMs: number, toMs: number, clientY: number): number => {
         clock.advance(1_000);
         const at = (ms: number): PointerEventInit => ({ bubbles: true, pointerId: 78, pointerType: 'mouse', button: 0, isPrimary: true, clientX: (ms / 1000) * zoom, clientY });
@@ -8089,17 +8088,17 @@ describe('AppView', () => {
       };
       // The kick taken a beat on: drawn with the room as it goes.
       const highest = view.rollScene?.highest ?? 0;
-      expect(drag(body, 50, 550, (highest - 36 + 0.5) * 13)).toBe(11_000);
+      expect(drag(body, 50, 550, (highest - 36 + 0.5) * 13)).toBe(23_000);
       // And the pedal, among the notes.
       element<HTMLButtonElement>('roll-drums').click();
-      expect(drag(body.querySelector('.roll__pedal') ?? body, 1_250, 1_750, 0)).toBe(11_000);
-      expect(length()).toBe(11_000);
+      expect(drag(body.querySelector('.roll__pedal') ?? body, 1_250, 1_750, 0)).toBe(23_000);
+      expect(length()).toBe(23_000);
       // Shut and opened again, the slice is still there, and its room with it.
       element<HTMLButtonElement>('roll-close').click();
       element<HTMLButtonElement>('focus-scores').click();
       element<HTMLButtonElement>('scores-show-sketches').click();
       await editTheSketch();
-      expect([view.sliceOnTheRuler.theSliceShown()?.fromMs, view.sliceOnTheRuler.theSliceShown()?.toMs, length()]).toEqual([0, 6_000, 11_000]);
+      expect([view.sliceOnTheRuler.theSliceShown()?.fromMs, view.sliceOnTheRuler.theSliceShown()?.toMs, length()]).toEqual([0, 6_000, 23_000]);
     });
 
     it('keeps a sketch as it was before the first change since it was opened, and once', async () => {
@@ -11662,14 +11661,22 @@ describe('AppView', () => {
         element<HTMLButtonElement>('roll-edit').click();
         expect(record.title).toBe('Record into the sketch from the cursor');
 
-        // Past what is written, the cursor goes on by itself.
+        // Past what is written, the cursor goes on by itself, and the beat with it.
         tapTheDrawing({ pointerType: 'mouse', button: 0, clientX: 7.55 * zoom, clientY: 20 });
+        metronome.clicks.length = 0;
+        const pastAt = clock.now();
         record.click();
         for (let step = 0; step < 15; step += 1) {
           clock.advance(100);
           vi.advanceTimersByTime(80);
         }
         expect(headAt(element('roll-body'))).toBe('9.000');
+        expect(metronome.clicks.map((click) => [(click.atMs ?? 0) - pastAt, click.weight])).toEqual([
+          [0, 'beat'],
+          [500, 'downbeat'],
+          [1_000, 'beat'],
+          [1_500, 'beat'],
+        ]);
         record.click();
 
         // Counted in at the sketch's pace where it goes in: a crotchet a second.
@@ -15212,7 +15219,7 @@ describe('AppView', () => {
       expect(element('sheet-scores').hidden).toBe(true);
       expect(element('roll-title').textContent).toBe(empty?.title);
       expect(element('roll-edit').getAttribute('aria-pressed')).toBe('true');
-      expect(view.rollScene?.bars.map((bar) => bar.atMs)).toEqual([0, 2_000, 4_000]);
+      expect(view.rollScene?.bars.map((bar) => bar.atMs)).toEqual([0, 2_000, 4_000, 6_000, 8_000, 10_000, 12_000, 14_000, 16_000]);
       element<HTMLButtonElement>('roll-close').click();
 
       element<HTMLButtonElement>('focus-scores').click();

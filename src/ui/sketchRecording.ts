@@ -6,8 +6,8 @@ import type { NoteShownAhead } from './rollPainter.js';
 import { MILLISECONDS_A_MINUTE, ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
 import type { AppView } from './AppView.js';
 
-/** How far a sketch's beat is carried on past its end to be clicked under a recording: a quarter of an hour at 120. */
-const RECORDED_BEATS_PAST_THE_END = 2_000;
+/** How far a sketch's beat is carried on past its end to be clicked under a recording: a quarter of an hour of common time at 120. */
+const RECORDED_BARS_PAST_THE_END = 500;
 
 /** How early a key may be struck and still be recorded, where there is no beat to say: as a downbeat is often struck. */
 const EARLY_BY_AT_MOST_MS = 150;
@@ -128,7 +128,7 @@ export class SketchRecording {
       this.host.runtime.metronomeClick.click(now + at * beatMs, beat !== null && at % beat.metre.beatsInBar === 0 ? 'downbeat' : 'beat');
     }
     // The sketch's beat from there on, carried past its end, to be clicked under the playing.
-    const carried = theClickOfTheTake(stored.events, stored.beats, RECORDED_BEATS_PAST_THE_END) ?? [];
+    const carried = theClickOfTheTake(stored.events, stored.beats, RECORDED_BARS_PAST_THE_END) ?? [];
     const clicks = carried
       .filter((each) => each.atMs >= fromMs + origin - SLICE_EDGE_MS)
       .map((each) => ({

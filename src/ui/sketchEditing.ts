@@ -78,8 +78,10 @@ const THE_PEDALS_ROW = -1;
 const SHORTEST_NOTE_MS = 30;
 
 /**
- * Beats of empty grid drawn past the end of a sketch: room for the next notes,
- * two bars of common time, and all of an empty sketch.
+ * Empty bars drawn past the end of a sketch: room for the next notes, and all
+ * of an empty sketch. As many as a part of a piece often has, so a flag put
+ * where the next part is to begin - which is given as many past it - lays a
+ * piece out ahead of its notes.
  */
 export const ROOM_IN_A_SKETCH = 8;
 

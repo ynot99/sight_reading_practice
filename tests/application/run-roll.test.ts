@@ -705,8 +705,8 @@ describe('the beat a run was measured against', () => {
       beats: [0, 500, 1_000, 1_500].map((atMs, beat) => ({ atMs, beat, beatsInBar: 4 })),
     });
     expect(theFurthestASliceGoes(pedalled)).toBe(rollEndedAtMs(pedalled) - rollBeganAtMs(pedalled));
-    // An empty sketch in a long bar, its room short of a second bar line: no bar is whole, and it is sliced to its end.
-    const empty = rollOfTheTake({ events: [], beats: [0, 250].map((atMs, beat) => ({ atMs, beat, beatsInBar: 12 })) }, 8);
+    // One in a long bar that ends short of a second bar line: no bar is whole, and it is sliced to its end.
+    const empty = rollOfTheTake({ events: [], beats: [0, 250].map((atMs, beat) => ({ atMs, beat, beatsInBar: 12 })) });
     const emptyEnd = rollEndedAtMs(empty) - rollBeganAtMs(empty);
     expect(theMusicsBeats(empty, { beats: false, parts: 1 })).toHaveLength(1);
     expect(theBarsAcross(empty, 100, 100)).toEqual({ fromMs: 0, toMs: emptyEnd });
@@ -2281,11 +2281,12 @@ describe('changing a recording', () => {
 
   it('draws room past the end of a sketch where it is asked for, an empty one included', () => {
     const beats = [0, 500].map((atMs, beat) => ({ atMs, beat, beatsInBar: 4 }));
-    const played = rollOfTheTake({ events: [on(0, MIDI.C4), off(900, MIDI.C4)], beats }, 3);
-    const empty = rollOfTheTake({ events: [], beats }, 8);
+    const played = rollOfTheTake({ events: [on(0, MIDI.C4), off(900, MIDI.C4)], beats }, 1);
+    const empty = rollOfTheTake({ events: [], beats }, 1);
 
-    expect(played.beats.map((beat) => beat.atMs)).toEqual([0, 500, 1_000, 1_500, 2_000, 2_500]);
-    expect(empty.beats.map((beat) => beat.atMs)).toEqual([0, 500, 1_000, 1_500, 2_000, 2_500, 3_000, 3_500, 4_000, 4_500]);
+    // The bar the music ends in, and an empty one; and of nothing, only that.
+    expect(played.beats.map((beat) => beat.atMs)).toEqual([0, 500, 1_000, 1_500, 2_000, 2_500, 3_000, 3_500, 4_000]);
+    expect(empty.beats.map((beat) => beat.atMs)).toEqual([0, 500, 1_000, 1_500, 2_000]);
     expect(rollOfTheTake({ events: [on(0, MIDI.C4), off(900, MIDI.C4)], beats }).beats).toHaveLength(3);
   });
 });

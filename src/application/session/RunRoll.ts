@@ -988,12 +988,12 @@ export function takeOfTheRun(roll: RunRoll): Take | null {
  * A note still sounding at the end is left open, the same answer the roll gives
  * for a key still down when a run stops.
  *
- * Its bars carried on `beatsAfter` past its last event, or past a moment
- * reached for where that is later: see `theClickOfTheTake`.
+ * With `barsAfter` empty bars past its last event, or past a moment reached
+ * for where that is later: see `theClickOfTheTake`.
  */
 export function rollOfTheTake(
   take: Pick<Take, 'events' | 'beats'>,
-  beatsAfter = 0,
+  barsAfter = 0,
   reachedForMs = Number.NEGATIVE_INFINITY,
 ): RunRoll {
   const presses: RolledPress[] = theKeysOfTheTake(take.events).map((key) => ({
@@ -1031,7 +1031,7 @@ export function rollOfTheTake(
   }
   // Each beat as long as its value, as the file has them.
   let positionTicks = 0;
-  const beats: RolledBeat[] = (theClickOfTheTake(take.events, take.beats, beatsAfter, reachedForMs) ?? []).map((beat) => {
+  const beats: RolledBeat[] = (theClickOfTheTake(take.events, take.beats, barsAfter, reachedForMs) ?? []).map((beat) => {
     const placed: RolledBeat = { atMs: beat.atMs, weight: beat.beat === 0 ? 'downbeat' : 'beat', positionTicks };
     positionTicks += (Duration.QUARTER.ticks * 4) / (beat.beatType ?? 4);
     return placed;

@@ -98,3 +98,23 @@ function isOutOfRoom(error: unknown): boolean {
     (error as { name?: unknown }).name === 'QuotaExceededError'
   );
 }
+
+/**
+ * The signed average, which says something the absolute one cannot.
+ *
+ * Scatter either side of the beat is a precision problem and takes practice;
+ * a whole run sitting consistently ahead of it is a habit, and knowing which
+ * of the two you have is worth more than any amount of scatter detail. Small
+ * enough and it is neither - just being human.
+ */
+export function describeTendency(meanDeviationMs: number): string {
+  const rounded = Math.round(meanDeviationMs);
+  if (Math.abs(rounded) < 15) {
+    return 'even';
+  }
+  return rounded < 0 ? `${Math.abs(rounded)} ms early` : `${rounded} ms late`;
+}
+
+export function percent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}

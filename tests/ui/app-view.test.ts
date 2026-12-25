@@ -148,14 +148,7 @@ import type { IVolumeControl } from '../../src/application/ports/IVolumeControl.
 import type { SampleLoading } from '../../src/application/ports/IPitchPlayer.js';
 import { WebMidiAdapter } from '../../src/infrastructure/midi/WebMidiAdapter.js';
 import { A_SCALE_ARRIVES_MS, A_SCALE_NOTE_MS, BEATS_A_PACE_IS_HEARD_BY } from '../../src/ui/keyMetreAndPace.js';
-import {
-  AppView,
-  describeTendency,
-  healthGlideMs,
-  isRealTendency,
-  middle,
-  spreadAround,
-} from '../../src/ui/AppView.js';
+import { AppView } from '../../src/ui/AppView.js';
 import {
   MIDI,
   bar,
@@ -172,6 +165,9 @@ import {
 } from '../support/fixtures.js';
 import { Recorder } from '../support/recordingCanvas.js';
 import { theFallingRuling } from '../../src/ui/fallingNotes.js';
+import { describeTendency } from '../../src/ui/inWords.js';
+import { healthGlideMs } from '../../src/ui/resultOfTheRun.js';
+import { isRealTendency, middle, spreadAround } from '../../src/ui/pressDelay.js';
 
 // Resolved from the project root: in a jsdom environment `import.meta.url` is
 // served over http, so it cannot be turned into a file path.

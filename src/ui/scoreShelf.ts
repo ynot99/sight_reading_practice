@@ -13,12 +13,12 @@ import { describeWhen, whyAScoreWasRefused } from './inWords.js';
  */
 export type TheViewOfTheShelf = Pick<
   AppView,
-  | 'aDifficultyMark'
   | 'askToDelete'
   | 'doc'
   | 'driveSyncing'
   | 'el'
   | 'listen'
+  | 'readings'
   | 'runtime'
   | 'sayInTheMiddle'
   | 'showTheSheet'
@@ -82,7 +82,7 @@ export class ScoreShelf {
       // dash: an unmarked piece and an easy one must not look alike, and the
       // column keeps its width either way so the rows do not go ragged.
       const hard = howHardItIs(score);
-      const stars = hard === null ? this.host.doc.createElement('span') : this.host.aDifficultyMark(hard);
+      const stars = hard === null ? this.host.doc.createElement('span') : this.host.readings.aDifficultyMark(hard);
       stars.className = 'scores__stars';
 
       const open = this.host.doc.createElement('button');

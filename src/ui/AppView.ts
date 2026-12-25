@@ -1,7 +1,5 @@
 import type { AppRuntime } from '../composition/createApp.js';
-import { FLOW_MODE_ID } from '../application/modes/FlowMode.js';
 import { type PlayedWith } from '../application/modes/challengeModes.js';
-import { barCells } from '../domain/scoring/barCells.js';
 import { DYNAMIC_LEVELS, type DynamicLevel } from '../domain/model/Exercise.js';
 import type { KeyFrom } from '../domain/harmony/chordsAlong.js';
 import {
@@ -12,7 +10,6 @@ import {
   theTonicPitchClass,
   type ScaleName,
 } from '../domain/harmony/scales.js';
-import { barsOfThePicture, tiersOfThePicture } from '../domain/scoring/ReadingPicture.js';
 import { clockTime, describeTheScrubBar, momentOfTheScrubBar, type ScrubBar } from './scrubBar.js';
 import {
   theTakeOnTheKeys,
@@ -22,8 +19,6 @@ import {
   theTakesPressesBetween,
   type TakeOnTheKeys,
 } from '../application/takeOnTheKeys.js';
-import { BAR_MODE_ID } from '../application/modes/BarMode.js';
-import { NOTE_MODE_ID } from '../application/modes/NoteMode.js';
 import type { PracticeSession } from '../application/session/PracticeSession.js';
 import type { SessionStatus } from '../application/session/SessionState.js';
 import type { PositionEvent } from '../application/session/SessionEvents.js';
@@ -37,8 +32,6 @@ import {
   type ChosenClickWhen,
   type ClickPattern,
 } from '../application/ports/IMetronome.js';
-import type { SessionScore } from '../domain/scoring/IScoringStrategy.js';
-import type { PerformanceReport } from '../domain/scoring/PerformanceReport.js';
 import { COMMON_KEYS, KeySignature } from '../domain/model/KeySignature.js';
 import { TimeSignature } from '../domain/model/TimeSignature.js';
 import { alterationSign, midiToLabel } from '../domain/model/Pitch.js';
@@ -57,9 +50,7 @@ import {
   type KeyOfTheMusic,
   type MidiFileEvent,
 } from '../domain/midi/MidiFile.js';
-import { worstPassage } from '../domain/scoring/troubleSpots.js';
 import { FREE_CLICK_STEP_BPM, TEMPO_STEP_PERCENT } from '../application/PracticeController.js';
-import { drawTheLadderTrack } from './ladderTrack.js';
 import type { StoredTake } from '../application/TakeLibrary.js';
 import {
   aKeyInTheScale,
@@ -72,14 +63,7 @@ import {
 import { theKeysOfTheScore } from '../application/keysOfTheScore.js';
 import { RULER_DIVISIONS, type RulerDivision } from '../application/rhythmRuler.js';
 import { PLAYBACK_GOES_ON, PiecesInTurn, type PlaybackGoesOn } from '../application/PiecesInTurn.js';
-import {
-  scoresInOrder,
-  theStarBand,
-  type HowHard,
-  WHAT_OPENS,
-  type ScoreOrder,
-  type WhatOpens,
-} from '../application/ScoreLibrary.js';
+import { scoresInOrder, WHAT_OPENS, type ScoreOrder, type WhatOpens } from '../application/ScoreLibrary.js';
 import { PAGE_TURNS, type PageTurns } from '../application/ports/IScoreRenderer.js';
 import { CLICK_SILENCES, COUNT_IN_WHEN, type ClickSilence, type CountInWhen } from '../application/ports/IMetronome.js';
 import {
@@ -95,7 +79,7 @@ import {
   type Theme,
 } from '../application/PracticeController.js';
 import { HOLD_MS } from '../shared/holding.js';
-import { barItBeganIn, pieceOfKey, type PassageHistory, type PracticeReading } from '../application/PracticeHistory.js';
+import { pieceOfKey, type PracticeReading } from '../application/PracticeHistory.js';
 import {
   drawTheKeyboard,
   keepInView,
@@ -127,23 +111,9 @@ import {
 } from './fallingNotes.js';
 import type { StoredScoreSummary } from '../application/ports/IScoreStore.js';
 import { replayFits } from '../application/runReplay.js';
-import type { NoteCounts } from '../domain/scoring/PerformanceReport.js';
-import type { ClosingCue, ScorePageState } from '../application/ports/IScoreRenderer.js';
-import {
-  barLines,
-  barNumberOf,
-  measureCount,
-  measureIndexAt,
-  pedalHeldUntil,
-  type Exercise,
-} from '../domain/model/Exercise.js';
+import type { ClosingCue } from '../application/ports/IScoreRenderer.js';
+import { barLines, barNumberOf, measureIndexAt, pedalHeldUntil, type Exercise } from '../domain/model/Exercise.js';
 import type { ImportedScore, ImportWarning } from '../domain/notation/MusicXmlParser.js';
-import { theHitErrors } from '../domain/scoring/theHitErrors.js';
-import { theProfile } from '../domain/scoring/theProfile.js';
-import { drawTheHitErrors, LiveHitStrip } from './hitErrorBar.js';
-import { sizeOf, theStorageAccount } from './storageReport.js';
-import { drawTheShareBar } from './shareBar.js';
-import { findAll, wordsIn, type Found } from './settingsSearch.js';
 import {
   SketchEditing,
   ROOM_IN_A_SKETCH,
@@ -164,6 +134,11 @@ import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { SliceOnTheRuler } from './sliceOnTheRuler.js';
 import { KeysOnTheStrip } from './keysOnTheStrip.js';
+import { BackupAndLogs } from './backupAndLogs.js';
+import { SettingsSheet } from './settingsSheet.js';
+import { PressDelay } from './pressDelay.js';
+import { ResultOfTheRun } from './resultOfTheRun.js';
+import { ReadingsSheet } from './readingsSheet.js';
 import { TodaysPractice } from './todaysPractice.js';
 import { PlanOfThePiece } from './planOfThePiece.js';
 import { LadderControls } from './ladderControls.js';
@@ -171,11 +146,10 @@ import { ModesSheet } from './modesSheet.js';
 import { SoundSettings } from './soundSettings.js';
 import { MetronomeOnThePage } from './metronomeOnThePage.js';
 import { PlacesInThePiece } from './placesInThePiece.js';
-import { countOf, describeWhen, howMuchIsWritten, whyAScoreWasRefused } from './inWords.js';
+import { countOf, howMuchIsWritten, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import { ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
 
-import { drawTheProfile } from './profileChart.js';
 import { expectedFor, notesStruckAt, soundsFor, theStavesHoldingTheKeysAt } from '../domain/timeline/Timeline.js';
 import {
   clicksBefore,
@@ -247,9 +221,6 @@ import { whatWasChanged, whereToSeeTheChange, type SketchDrawn } from './theChan
 import { drawTheCircle, drawTheKeysUnderTheCircle } from './circleView.js';
 
 import { theKeysOfTheChord } from '../domain/harmony/circleOfFifths.js';
-import type { LadderStep } from '../application/ladder/PracticeLadder.js';
-import { readBackup } from '../application/Backup.js';
-import { calibrationExercise } from '../domain/generation/calibrationExercise.js';
 
 /**
  * The bar the system draws above the app once it is installed, light and
@@ -284,83 +255,6 @@ const REST_INTERVALS: readonly { readonly value: string; readonly label: string 
  */
 const TEMPO_REDRAW_DELAY_MS = 350;
 
-/**
- * Presses a run needs before its tendency means anything.
- *
- * Two or three notes average to whatever they happened to be; a bar or two of
- * playing averages to a habit.
- */
-const MIN_PRESSES_TO_MEASURE = 8;
-
-/**
- * The largest delay the slider can hold.
- *
- * Three hundred was the first ceiling and a reader measured exactly that,
- * which is what a ceiling looks like from underneath - a keyboard heard over
- * a wireless link can cost more than a third of a second on its own.
- */
-const MAX_LATENCY_MS = 600;
-
-/**
- * The middle value, which is what a run's tendency really is.
- *
- * An average is pulled about by a handful of wild readings, and a run has
- * them: the opening presses of one were stamped by a clock that had not been
- * set right yet, a whole second out, and averaged with the rest they gave
- * a number belonging to neither - three hundred and seventy against a truth
- * of a hundred and twenty. The middle value does not care how wrong the worst
- * few were.
- */
-export function middle(values: readonly number[]): number {
-  if (values.length === 0) {
-    return 0;
-  }
-  const sorted = [...values].sort((left, right) => left - right);
-  const at = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? (sorted[at] ?? 0)
-    : ((sorted[at - 1] ?? 0) + (sorted[at] ?? 0)) / 2;
-}
-
-/**
- * How far the readings sit from their middle, in the same units as a spread.
- *
- * The robust twin of a standard deviation: the middle distance from the
- * middle, scaled so that on ordinary scatter the two agree. Used for the same
- * reason as {@link middle} - a few readings a second out must not be able to
- * decide whether the rest of them say anything.
- */
-export function spreadAround(values: readonly number[]): number {
-  if (values.length < 2) {
-    return 0;
-  }
-  const centre = middle(values);
-  return middle(values.map((value) => Math.abs(value - centre))) * 1.4826;
-}
-
-/**
- * Whether an average is a tendency rather than an accident of the scatter.
- *
- * The first rule here asked for the scatter to be smaller than the average,
- * which is far too strict for reading at sight: pressing within a tenth of a
- * second either side is a good performance, and it hid a real ninety
- * milliseconds of delay behind ordinary human unevenness. What matters is not
- * how wide the presses were spread but how well *their average* is pinned
- * down, and averaging many of them pins it down better - which is the whole
- * reason a run is worth more than one press. Two standard errors is the
- * ordinary line for "this is not nothing".
- */
-export function isRealTendency(meanMs: number, spreadMs: number, presses: number): boolean {
-  if (presses < 2) {
-    return false;
-  }
-  const standardError = spreadMs / Math.sqrt(presses);
-  return Math.abs(meanMs) > 2 * standardError;
-}
-
-/** Written out rather than escaped inline, where it has been mangled before. */
-const NEWLINE = String.fromCharCode(10);
-
 
 
 
@@ -378,15 +272,6 @@ function repeatGapMs(count: number): number {
 /** What the player is sounding while a run is shown again on the notes. */
 const RUN_REPLAY_ID = 'a run shown again on the page';
 
-/**
- * How long a tap's mark stands on the strip over the bar, fading over the end
- * of it.
- *
- * The shape of how the reader is tapping now, rather than of the whole run so
- * far: a reader who has corrected a lean sees the correction, and stops
- * tapping to see the strip empty. A few beats at any tempo a rhythm is read.
- */
-const LIVE_TICK_MS = 3_000;
 /**
  * How often the keep pill's counter is redrawn while a take is open.
  *
@@ -407,10 +292,9 @@ import { DrivesNewerCopy } from './drivesNewerCopy.js';
 import { reportToTheConsole } from './reportToTheConsole.js';
 import { SketchVersionsSheet } from './sketchVersionsSheet.js';
 import { keepTheTrail, timeTheStart, traceTheStart } from '../shared/timeTheStart.js';
-import { noteAFrame, noteTheFramesStopped, thePlaybackTimingsText } from '../shared/playbackTimings.js';
+import { noteAFrame, noteTheFramesStopped } from '../shared/playbackTimings.js';
 import { CLICK_LABELS, CLICK_WHEN_LABELS } from './clickInWords.js';
 import { SAMPLE_LOADING_HINTS } from './soundInWords.js';
-import { FRAME_ICON, FRAME_NAME, FRAME_SLUG } from './framesInWords.js';
 
 /** The viewer's Back button as a rewind, and as a stop. */
 const REWIND_ICON = 'M6 6h2v12H6zM9.5 12l8.5 6V6z';
@@ -465,104 +349,6 @@ function sized(canvas: HTMLCanvasElement, widePx: number, tallPx: number): Surfa
     },
     getContext: (kind) => canvas.getContext(kind),
   };
-}
-
-/**
- * How this reading compares with the ones before it.
- *
- * The single question a returning reader has - is this getting better - and
- * one the score alone cannot answer, because a number means nothing without
- * the number before it.
- */
-function historyRow(
-  history: PassageHistory | null,
-): readonly (readonly [string, string])[] {
-  if (history === null || history.attempts < 2) {
-    return [];
-  }
-  const move = history.previous === null ? 0 : history.last - history.previous;
-  const direction = Math.abs(move) < 0.02 ? 'about the same' : move > 0 ? 'better' : 'worse';
-  return [
-    [
-      `Reading ${history.attempts}`,
-      `${direction} · best ${Math.round(history.best * 100)}%`,
-    ],
-  ];
-}
-
-/**
- * The signed average, which says something the absolute one cannot.
- *
- * Scatter either side of the beat is a precision problem and takes practice;
- * a whole run sitting consistently ahead of it is a habit, and knowing which
- * of the two you have is worth more than any amount of scatter detail. Small
- * enough and it is neither - just being human.
- */
-export function describeTendency(meanDeviationMs: number): string {
-  const rounded = Math.round(meanDeviationMs);
-  if (Math.abs(rounded) < 15) {
-    return 'even';
-  }
-  return rounded < 0 ? `${Math.abs(rounded)} ms early` : `${rounded} ms late`;
-}
-
-/** How the score is cut into pages, and what it was cut against. */
-function describePages(state: ScorePageState, wanted: boolean): string {
-  if (!wanted) {
-    return `off (window ${state.windowPx} px, score ${state.contentPx} px)`;
-  }
-  return (
-    `${state.at + 1} of ${state.count}` +
-    `   window ${state.windowPx} px   score ${state.contentPx} px`
-  );
-}
-
-/** Which bars are on the page, and which of them the run will play. */
-function describeBarRange(controller: AppRuntime['controller']): string {
-  const exercise = controller.currentExercise;
-  const { firstBar, lastBar } = controller.pieceBarRange;
-  if (exercise === null) {
-    return 'none';
-  }
-  const bars = measureCount(exercise);
-  const printedFrom = exercise.firstBarNumber;
-  return (
-    `page ${printedFrom}-${printedFrom + bars - 1} (piece ${firstBar}-${lastBar})` +
-    `   passage: ${controller.settings.rangeFromBar ?? '-'}..${controller.settings.rangeToBar ?? '-'}` +
-    `   steps: ${controller.beginsAt}..`
-  );
-}
-
-/**
- * The frame the app opens in, and so the one it says nothing about.
- *
- * A corner mark and a badge on Start exist to say "this is not the run you
- * last assumed", so the run a reader gets without asking for anything is the
- * one that needs no saying. Named once because three places ask it, and they
- * would go out of step the first time the app opened on something else.
- */
-const PLAIN_FRAME = FLOW_MODE_ID;
-
-/**
- * How often the bar line had to wait, where there is a bar line that waits.
- *
- * Said as a fraction of the bars read, because the number alone means nothing:
- * three in a piece of four bars is a reader who cannot hold the tempo, and
- * three in forty is one nearly ready to do without the gate. Shown at nought
- * too - that is the reading worth arriving at, and a row that vanishes when
- * the news is good is a row nobody trusts.
- */
-function barsWaitedRow(report: PerformanceReport): readonly (readonly [string, string])[] {
-  if (report.modeId === NOTE_MODE_ID) {
-    // Every note it stood at, of the notes asked for: the same fraction, one
-    // gate at each note instead of one at each bar.
-    return [['Notes it waited at', `${report.totals.barsWaitedFor} of ${report.totals.playableSteps}`]];
-  }
-  if (report.modeId !== BAR_MODE_ID) {
-    return [];
-  }
-  const bars = new Set(report.steps.map((step) => step.measureIndex)).size;
-  return [['Bars it waited at', `${report.totals.barsWaitedFor} of ${bars}`]];
 }
 
 const CLICK_NOTES_LABELS: Readonly<Record<ClickNotesOf, string>> = {
@@ -795,47 +581,6 @@ function parseReadAhead(value: string): number | null {
   return Number.isFinite(steps) ? steps : null;
 }
 
-/** The piece a key names, as the reader would call it. */
-function pieceRead(key: string): string {
-  const [what = ''] = key.split(' bars:');
-  return what.startsWith('score:')
-    ? what.slice('score:'.length)
-    : what.startsWith('level:')
-      ? 'Exercise'
-      : what;
-}
-
-/**
- * One reading in a line: what was played, how it went, and how.
- *
- * The key says the piece and the bars in the shape `practiceKey` writes them,
- * so it is unpicked here rather than stored twice. A generated level says so
- * instead of pretending to a name it does not have.
- */
-function describeReading(reading: {
-  readonly key: string;
-  readonly overall: number;
-  readonly grade: string;
-  readonly completed: boolean;
-  readonly tempoPercent?: number;
-  readonly hand?: number | null;
-}): string {
-  const [, bars = ''] = reading.key.split(' bars:');
-  const piece = pieceRead(reading.key);
-  const how: string[] = [`${Math.round(reading.overall * 100)}% ${reading.grade}`];
-  if (!reading.completed) {
-    how.push('stopped');
-  }
-  if (reading.tempoPercent !== undefined && reading.tempoPercent !== 100) {
-    how.push(`${reading.tempoPercent}%`);
-  }
-  if (reading.hand !== undefined && reading.hand !== null) {
-    how.push(reading.hand === 1 ? 'right hand' : 'left hand');
-  }
-  const where = bars === '' ? piece : `${piece} · bars ${bars}`;
-  return `${where} · ${how.join(' · ')}`;
-}
-
 /**
  * A take as a MIDI file. Written from the events, never stored as bytes: the
  * performance is the kept thing and the file is derived from it, the same way
@@ -879,21 +624,6 @@ function takeName(savedAtMs: number): string {
   const at = new Date(savedAtMs);
   const pad = (value: number): string => String(value).padStart(2, '0');
   return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
-}
-
-/** Named the same way as a backup, so a pair of them stay together. */
-function judgingFileName(savedAtMs: number): string {
-  return backupFileName(savedAtMs).replace(/^sight-reading-/, 'judging-').replace(/\.json$/, '.txt');
-}
-
-/** Named by the day it was taken, so two of them sort themselves. */
-function backupFileName(savedAtMs: number): string {
-  const at = new Date(savedAtMs);
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return (
-    `sight-reading-${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}` +
-    `-${pad(at.getHours())}${pad(at.getMinutes())}.json`
-  );
 }
 
 /** A take's name as a score on the shelf, which goes by name: so to the second, and dated. */
@@ -995,36 +725,6 @@ function nextHand(current: number | null): number | null {
   return current === LEFT_HAND_STAFF ? RIGHT_HAND_STAFF : null;
 }
 
-/**
- * How a step landing is drawn, and the longest a drain may take to glide.
- *
- * A settlement is a thing that happened, so it arrives; a drain is time
- * passing, so it slides. The cap catches a pulse so slow that the bar would
- * appear frozen between beats.
- */
-const SETTLE_MS = 120;
-const MAX_GLIDE_MS = 2000;
-
-/**
- * How fast the survival bar should be gliding, given the pulse it is on.
- *
- * A *pace*, not the time since the last thing happened, and that distinction
- * is the whole bug. The pulse fires and the bar begins a glide; a step lands
- * in the same turn and, timed from "just now", overwrote it with a snap. So
- * the bar glided until steps started completing - which is most beats - and
- * then jumped for the rest of the piece. What a reader sees as "smooth, then
- * a sharp fall, then never smooth again".
- *
- * Everything is drawn at the drain's pace instead. A step landing only moves
- * where the bar is heading; how fast it travels is the music's business.
- */
-export function healthGlideMs(previousPaceMs: number, nowMs: number, lastDrainAtMs: number | null): number {
-  if (lastDrainAtMs === null) {
-    return previousPaceMs;
-  }
-  return Math.min(MAX_GLIDE_MS, Math.max(SETTLE_MS, nowMs - lastDrainAtMs));
-}
-
 /** How far the handle must travel before a drag is a drag and not a tap. */
 const DRAWER_DRAG_PX = 24;
 
@@ -1107,10 +807,6 @@ function parseKeyValue(value: string): KeySignature {
   return new KeySignature(Number.parseInt(fifths ?? '0', 10), mode === 'minor' ? 'minor' : 'major');
 }
 
-function percent(value: number): string {
-  return `${Math.round(value * 100)}%`;
-}
-
 /** What the keyboard's button says each of its answers is. */
 const KEYS_SHOWN_SAID: Readonly<Record<KeysShown, string>> = {
   'falling-notes': 'Falling notes and keyboard',
@@ -1130,12 +826,7 @@ export class AppView {
   readonly doc: Document;
   readonly subscriptions: Unsubscribe[] = [];
   private sessionSubscriptions: Unsubscribe[] = [];
-  /** The strip over the bar of a run's taps as they land; made the first time it is wanted. */
-  private liveStripMade: LiveHitStrip | null = null;
   private audioFeedbackEnabled = true;
-  /** Where the words searched for in the settings were found, and which one is gone to. */
-  private found: readonly Found[] = [];
-  private foundAt = -1;
   private previewTimer: ReturnType<typeof setInterval> | null = null;
   /** Pending re-engraving after the tempo buttons stop being pressed. */
   private tempoRedraw: ReturnType<typeof setTimeout> | null = null;
@@ -1150,8 +841,6 @@ export class AppView {
   private rollTick: ReturnType<typeof setInterval> | null = null;
   /** A frame asked for to redraw the map's box, and not yet arrived. */
   private mapFrame: number | null = null;
-  /** Whether what is kept is being weighed for the Library pane, which takes a moment. */
-  private weighing = false;
   /** The notes of the drawing by pitch, for the map down its side. */
   private rollPitches: RollPitches | null = null;
   /** The head's marks, found once as the drawing is made rather than looked for every frame. */
@@ -1372,8 +1061,6 @@ export class AppView {
 
   /** How far down the notes of a sketch were looked at, while its drums are written: see `writeTheDrums`. */
   private notesLookedAtFrom: number | null = null;
-  /** The reading the sheet over the list is showing, so its buttons know theirs. */
-  private theReadingShowing: PracticeReading | null = null;
   /**
    * Where the hand the reader is not playing will be, and when.
    *
@@ -1386,32 +1073,8 @@ export class AppView {
   private theOtherHandsStep: ReturnType<typeof setTimeout> | null = null;
   /** Pending redraw of the keep pill: the counter, and the silence closing. */
   private silenceWatch: ReturnType<typeof setTimeout> | null = null;
-  private lastDrainAtMs: number | null = null;
-  private healthPaceMs = SETTLE_MS;
   /** Whether the reader has already been given this page. */
   private hasLooked = false;
-  /** A promotion waiting to be reported alongside the run that earned it. */
-  private lastLadderMove: { readonly to: LadderStep; readonly direction: 'up' | 'down' } | null =
-    null;
-  /**
-   * The last reading, kept so that it can be read after it has been taken away.
-   *
-   * His: "я можу поставити на repeat випадково, та в кінці діалог зявляється та
-   * дуже швидко зникає - тому я пропустив всю статистику". Which is exactly
-   * what happens: the verdict goes up when a run finishes, the repeat begins
-   * the next lap at once, and starting a run is what puts the verdict away - so
-   * the reading is rendered and hidden inside one frame with no way back to it.
-   *
-   * The ladder move is kept with it rather than left in its own field, because
-   * that field is emptied by the render that consumes it. A reader who missed
-   * the reading missed the news that they had moved up, and that is the half of
-   * it worth coming back for.
-   */
-  private lastReading: {
-    readonly score: SessionScore;
-    readonly report: PerformanceReport;
-    readonly move: { readonly to: LadderStep; readonly direction: 'up' | 'down' } | null;
-  } | null = null;
 
   readonly el: {
     app: HTMLElement;
@@ -1916,12 +1579,17 @@ export class AppView {
   readonly changesAtABeat = new ChangesAtABeat(this);
   readonly driveSyncing = new DriveSyncing(this);
   readonly scoreShelf = new ScoreShelf(this);
-  private readonly solfege = new Solfege(this);
+  readonly solfege = new Solfege(this);
   readonly chosenNotes = new ChosenNotes(this);
   readonly keyMetreAndPace = new KeyMetreAndPace(this);
   readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
   readonly sliceOnTheRuler = new SliceOnTheRuler(this);
   readonly keysOnTheStrip = new KeysOnTheStrip(this);
+  readonly backup = new BackupAndLogs(this);
+  readonly settingsSheet = new SettingsSheet(this);
+  readonly pressDelay = new PressDelay(this);
+  readonly result = new ResultOfTheRun(this);
+  readonly readings = new ReadingsSheet(this);
   readonly todaysPractice = new TodaysPractice(this);
   readonly plan = new PlanOfThePiece(this);
   readonly ladder = new LadderControls(this);
@@ -2442,7 +2110,7 @@ export class AppView {
   async initialize(): Promise<void> {
     // First, before anything this visit prints over them: what the last one
     // kept may be the only word there is on why it ended.
-    this.showTheLastTimings();
+    this.backup.showTheLastTimings();
     // And every line from here on kept as it is printed - which is only while
     // the timings are asked for, since nothing is printed otherwise.
     keepTheTrail((lines) => {
@@ -2563,7 +2231,7 @@ export class AppView {
     this.solfege.dispose();
     this.sliceOnTheRuler.dispose();
     this.keyMetreAndPace.letGoOfTheScale();
-    this.liveStripMade?.clear();
+    this.result.letGo();
     this.metronomeOnThePage.letGo();
     this.cancelPreview();
     if (this.tempoRedraw !== null) {
@@ -2755,436 +2423,6 @@ export class AppView {
     await this.runtime.scores.keepTheClick(kept.id, pattern, Date.now());
   }
 
-  /**
-   * Lists what has been read, newest first or best first.
-   *
-   * The score alone says little - eighty-two per cent of a passage at
-   * seventy with one hand is a different afternoon from eighty-two at full
-   * speed with both - so every row carries the speed and the hand it was
-   * played at. Readings from before those were recorded simply do not
-   * mention them, which is the truth about them.
-   */
-  private renderReadings(): void {
-    const history = this.runtime.history;
-    const best = this.el.readingsBest.checked;
-    const piece = this.el.readingsThisPiece.checked
-      ? this.runtime.controller.pieceKey
-      : undefined;
-    const through = this.el.readingsThrough.checked;
-    const readings = best
-      ? history.bestReadings(50, piece, (key) => this.howHardThePieceIs(key)?.stars ?? null, through)
-      : history.lastReadings(50, piece, through);
-    this.el.readingsEmpty.hidden = readings.length > 0;
-    // Whichever order, the list is empty only when nothing has been read:
-    // the best of it include the readings that stopped. Unless only those
-    // played through are asked for, and then it is those there are none of.
-    this.el.readingsEmpty.textContent = through
-      ? piece === undefined
-        ? 'Nothing played through yet, from the start to the end.'
-        : 'Nothing of this piece played through yet, from the start to the end.'
-      : piece === undefined
-        ? 'Nothing read yet. Play something and it is remembered here.'
-        : 'Nothing read of this piece yet.';
-    this.el.readingsList.replaceChildren();
-
-    const now = Date.now();
-    for (const reading of readings) {
-      const row = this.doc.createElement('li');
-      row.className = 'readings__row';
-
-      const open = this.doc.createElement('button');
-      open.type = 'button';
-      open.className = 'readings__open';
-      // The sentence stays, under the row rather than in it: it is what a
-      // reader of the page hears, and what a test asks for.
-      open.title = describeReading(reading);
-      open.setAttribute('aria-label', `Open the reading: ${describeReading(reading)}`);
-      this.listen(open, 'click', () => {
-        this.showTheReading(reading);
-      });
-
-      const lines = this.doc.createElement('span');
-      lines.className = 'readings__lines';
-
-      const head = this.doc.createElement('span');
-      head.className = 'readings__head';
-      const name = this.doc.createElement('span');
-      name.className = 'readings__name';
-      name.textContent = pieceRead(reading.key);
-      head.append(name, ...this.whatTheReadingWas(reading));
-
-      const under = this.doc.createElement('span');
-      under.className = 'readings__under';
-      const grade = this.doc.createElement('span');
-      grade.className = 'pill pill--grade';
-      grade.dataset['grade'] = reading.grade;
-      grade.textContent = `${percent(reading.overall)} ${reading.grade}`;
-      under.append(grade);
-      if (reading.notes !== undefined) {
-        under.append(this.theNotesOf(reading.notes));
-      }
-      if (reading.tempoPercent !== undefined && reading.tempoPercent !== 100) {
-        const tempo = this.doc.createElement('span');
-        tempo.textContent = `${String(reading.tempoPercent)}% speed`;
-        under.append(tempo);
-      }
-      const when = this.doc.createElement('span');
-      when.className = 'takes__when';
-      when.textContent = describeWhen(reading.atMs, now);
-      under.append(when);
-
-      lines.append(head, under);
-      open.append(lines);
-      row.append(open);
-      this.el.readingsList.append(row);
-    }
-  }
-
-  /**
-   * A reading's notes as four numbers, each behind a dot in the colour it is
-   * drawn on the page: Perfect, Good, missed, wrong.
-   *
-   * Numbers first and words only under the finger, because a row is read
-   * against the rows around it and four short numbers line up. The dots and
-   * not the digits carry the colour: Good's yellow is the page's own, and
-   * as text that small it could not be read.
-   */
-  private theNotesOf(notes: NoteCounts): HTMLElement {
-    const counts = this.doc.createElement('span');
-    counts.className = 'readings__notes';
-    const said = `${notes.perfect} perfect · ${notes.good} good · ${notes.missed} missed · ${notes.wrong} wrong`;
-    counts.title = said;
-    counts.setAttribute('aria-label', said);
-    for (const [kind, count] of [
-      ['perfect', notes.perfect],
-      ['good', notes.good],
-      ['missed', notes.missed],
-      ['wrong', notes.wrong],
-    ] as const) {
-      const one = this.doc.createElement('span');
-      one.className = 'readings__count';
-      one.dataset['kind'] = kind;
-      one.textContent = String(count);
-      counts.append(one);
-    }
-    return counts;
-  }
-
-  /**
-   * What a reading was, as the marks a row and its sheet both wear.
-   *
-   * Built once for the two of them: a row the reader is comparing against its
-   * neighbours and the sheet they open from it are the same reading, and two
-   * lists of what to say about one would differ the first time either was
-   * touched. Only what was true of that run appears - both hands is the usual
-   * way to play and wears no mark, and neither does full speed.
-   */
-  private whatTheReadingWas(reading: PracticeReading): readonly HTMLElement[] {
-    const marks: HTMLElement[] = [];
-    const pill = (kind: string, text: string, what: string): HTMLElement => {
-      const made = this.doc.createElement('span');
-      made.className = `pill pill--${kind}`;
-      made.textContent = text;
-      made.title = what;
-      return made;
-    };
-
-    const [, bars] = reading.key.split(' bars:');
-    // A run picked up partway says where, rather than calling itself the
-    // whole piece or the whole passage it was only the end of.
-    const began = barItBeganIn(reading);
-    marks.push(
-      began !== null
-        ? pill(
-            'slice',
-            `from bar ${String(began)}`,
-            bars === undefined ? 'Picked up partway through the piece' : `Picked up partway through bars ${bars}`,
-          )
-        : bars === undefined
-          ? pill('slice', 'whole piece', 'Read from beginning to end')
-          : pill('slice', `bars ${bars}`, 'A passage of it'),
-    );
-
-    if (reading.hand === 1 || reading.hand === 2) {
-      const right = reading.hand === 1;
-      marks.push(pill('hand', right ? 'RH' : 'LH', right ? 'Right hand alone' : 'Left hand alone'));
-    }
-
-    const hard = this.howHardThePieceIs(reading.key);
-    if (hard !== null) {
-      // The shelf's own mark, colour and all: how hard a piece is has one
-      // answer, and a second way of drawing it would drift from the first.
-      marks.push(this.aDifficultyMark(hard));
-    }
-
-    if (!reading.completed) {
-      const where =
-        reading.stoppedAtBar === undefined || reading.stoppedAtBar === null
-          ? 'stopped'
-          : `stopped at bar ${String(reading.stoppedAtBar)}`;
-      marks.push(pill('stopped', where, 'The reader did not reach the end'));
-    }
-
-    const badges = this.theBadgesOf(reading);
-    if (badges.length > 0) {
-      const worn = this.doc.createElement('span');
-      worn.className = 'readings__modes';
-      worn.append(...badges);
-      marks.push(worn);
-    }
-    return marks;
-  }
-
-  /**
-   * The marks of the kind of run it was, drawn as the squares themselves are.
-   *
-   * The frame from the table the cycling button is drawn from, and each square
-   * from the square: cloned rather than drawn again, because a second drawing
-   * of a mode is a second answer to what it looks like.
-   */
-  private theBadgesOf(reading: PracticeReading): readonly HTMLElement[] {
-    const badges: HTMLElement[] = [];
-    const frame = reading.modeId;
-    if (frame !== undefined && frame !== PLAIN_FRAME && FRAME_ICON[frame] !== undefined) {
-      const badge = this.doc.createElement('span');
-      const slug = FRAME_SLUG[frame] ?? 'frame';
-      badge.className = `score__mode score__mode--${slug} readings__mode`;
-      badge.dataset['mode'] = slug;
-      badge.title = FRAME_NAME[frame] ?? slug;
-      const drawn = this.doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      drawn.setAttribute('viewBox', '0 0 24 24');
-      drawn.setAttribute('aria-hidden', 'true');
-      const path = this.doc.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', FRAME_ICON[frame] ?? '');
-      drawn.append(path);
-      badge.append(drawn);
-      badges.push(badge);
-    }
-    for (const mode of reading.modes ?? []) {
-      const card = this.el.modesGrid.querySelector<HTMLButtonElement>(
-        `button[data-mode="${mode}"]`,
-      );
-      const icon = card?.querySelector('svg');
-      if (card === undefined || card === null || icon === null || icon === undefined) {
-        continue;
-      }
-      const badge = this.doc.createElement('span');
-      badge.className = `score__mode score__mode--${mode} readings__mode`;
-      badge.dataset['mode'] = mode;
-      badge.title = card.querySelector('.mode-card__name')?.textContent ?? mode;
-      badge.append(icon.cloneNode(true));
-      badges.push(badge);
-    }
-    return badges;
-  }
-
-  /** How hard the piece of a reading was marked, or nothing for one nobody marked. */
-  private howHardThePieceIs(key: string): HowHard | null {
-    const [what = ''] = key.split(' bars:');
-    return what.startsWith('score:') ? this.runtime.scores.howHardIs(what.slice('score:'.length)) : null;
-  }
-
-  /**
-   * How hard a piece is, as the shelf draws it: a full star where the reader
-   * said so, a hollow one where only its notes have, so a guess never passes
-   * for a judgement. The colour is the band either way - the same difficulty
-   * is the same colour, whoever gave it.
-   */
-  aDifficultyMark(hard: HowHard): HTMLSpanElement {
-    const stars = this.doc.createElement('span');
-    stars.className = 'scores__stars';
-    stars.dataset['band'] = String(theStarBand(hard.stars));
-    stars.textContent = `${hard.saidBy === 'the reader' ? '★' : '☆'} ${hard.stars.toFixed(1)}`;
-    stars.title =
-      hard.saidBy === 'the reader'
-        ? 'How hard you marked this piece'
-        : 'How hard its notes look: how many come in its busiest few seconds, and how long it is. A mark of your own stands over it.';
-    return stars;
-  }
-
-  /**
-   * One reading, opened over the list.
-   *
-   * What it was: the bars as they read, the shape of the playing, where the
-   * hand fell about the beat. All of it kept with the reading when the run
-   * ended, so a reading of a piece that is not even open draws the same
-   * picture it drew that afternoon. An older one has given its picture up to
-   * make room for newer ones, and says so rather than drawing an empty frame.
-   */
-  private showTheReading(reading: PracticeReading): void {
-    this.theReadingShowing = reading;
-    this.el.readingTitle.textContent = pieceRead(reading.key);
-    this.el.readingWhat.replaceChildren(...this.drawTheReading(reading));
-    this.el.readingRoll.hidden = reading.roll === undefined;
-    this.el.readingReplay.hidden = !this.canReplayTheReading(reading);
-    this.showTheSheet(this.el.sheetReading);
-  }
-
-  /** The parts of the picture a reading kept, in the order the report shows them. */
-  private drawTheReading(reading: PracticeReading): readonly HTMLElement[] {
-    const drawn: HTMLElement[] = [];
-    // The same marks the row wears, so the sheet a reader opens from a row is
-    // recognisably the thing they pressed.
-    const marks = this.doc.createElement('div');
-    marks.className = 'reading__marks';
-    marks.append(...this.whatTheReadingWas(reading));
-    const when = this.doc.createElement('span');
-    when.className = 'takes__when';
-    when.textContent = describeWhen(reading.atMs, Date.now());
-    marks.append(when);
-    drawn.push(marks);
-
-    const grade = this.doc.createElement('div');
-    grade.className = 'result__grade';
-    grade.dataset['grade'] = reading.grade;
-    grade.textContent = `${reading.grade} · ${percent(reading.overall)}${
-      reading.tempoPercent === undefined || reading.tempoPercent === 100
-        ? ''
-        : ` · ${String(reading.tempoPercent)}% speed`
-    }`;
-    drawn.push(grade);
-
-    const picture = reading.picture;
-    if (picture === undefined) {
-      const gone = this.doc.createElement('p');
-      gone.className = 'hint';
-      gone.textContent =
-        'Only the score of this one is left: its picture was given up to make room for newer readings.';
-      drawn.push(gone);
-      return drawn;
-    }
-
-    const bars = barsOfThePicture(picture);
-    if (bars.length >= 2) {
-      const strip = this.doc.createElement('div');
-      strip.className = 'run-strip';
-      for (const cell of bars) {
-        const box = this.doc.createElement('span');
-        box.className = 'run-strip__bar';
-        box.dataset['state'] = cell.state;
-        box.dataset['waited'] = String(cell.waited);
-        box.title = cell.label;
-        strip.append(box);
-      }
-      drawn.push(strip);
-    }
-
-    if (picture.axes.length >= 3) {
-      const figure = this.doc.createElement('div');
-      figure.className = 'profile-figure';
-      figure.append(drawTheProfile(picture.axes));
-      const list = this.doc.createElement('dl');
-      list.className = 'profile-figure__said';
-      for (const axis of picture.axes) {
-        const name = this.doc.createElement('dt');
-        name.textContent = axis.name;
-        const value = this.doc.createElement('dd');
-        value.textContent = axis.said;
-        list.append(name, value);
-      }
-      figure.append(list);
-      drawn.push(figure);
-    }
-
-    const errors = theHitErrors(picture.deviationsMs, picture.toleranceMs, {
-      tiers: tiersOfThePicture(picture),
-      perfectMs: picture.perfectMs ?? null,
-    });
-    if (errors !== null) {
-      drawn.push(drawTheHitErrors(errors));
-      if (picture.pressesJudged > picture.deviationsMs.length) {
-        // Said rather than left to be assumed: a strip of six hundred marks
-        // standing for three thousand presses is the shape of the playing,
-        // but it is not every press, and a reader counting them would be
-        // counting the wrong thing.
-        const some = this.doc.createElement('p');
-        some.className = 'hint';
-        some.textContent = `${picture.deviationsMs.length} of the ${picture.pressesJudged} presses drawn.`;
-        drawn.push(some);
-      }
-    }
-
-    const { totals } = picture;
-    const rows: readonly (readonly [string, string])[] = [
-      [
-        'Notes',
-        `${totals.correctNotes}/${totals.expectedNotes} (${percent(totals.expectedNotes === 0 ? 0 : totals.correctNotes / totals.expectedNotes)})`,
-      ],
-      ['Wrong notes', String(totals.wrongNotes)],
-      ['Timing', `${Math.round(picture.meanAbsoluteDeviationMs)} ms away on average`],
-      [
-        'Tendency',
-        `${describeTendency(picture.meanDeviationMs)} · ± ${Math.round(picture.deviationSpreadMs)} ms`,
-      ],
-      // Only where there is a gate at the bar line to wait at; see
-      // `barsWaitedRow`, which says the same of a run that has just ended.
-      ...(reading.modeId === BAR_MODE_ID
-        ? ([['Bars it waited at', `${totals.barsWaitedFor} of ${picture.bars.length}`]] as const)
-        : reading.modeId === NOTE_MODE_ID
-          ? ([['Notes it waited at', `${totals.barsWaitedFor} of ${totals.playableSteps}`]] as const)
-          : []),
-    ];
-    for (const [name, value] of rows) {
-      const row = this.doc.createElement('div');
-      row.className = 'result__row';
-      const label = this.doc.createElement('span');
-      label.textContent = name;
-      const number = this.doc.createElement('strong');
-      number.textContent = value;
-      row.append(label, number);
-      drawn.push(row);
-    }
-    return drawn;
-  }
-
-  /** Puts the reading away, and the reading it was of with it. */
-  private shutTheReading(): void {
-    this.el.sheetReading.hidden = true;
-    this.theReadingShowing = null;
-  }
-
-  /**
-   * Opens the picture on what a kept reading played.
-   *
-   * The sheet it was asked from steps aside, the way the list of recordings
-   * does: asking to look at a reading is asking for the picture, and a sheet
-   * standing over what it has just opened is the thing it opened being in the
-   * way of itself.
-   */
-  private showTheReadingRoll(reading: PracticeReading): void {
-    const roll = reading.roll;
-    if (roll === undefined) {
-      return;
-    }
-    this.stopTheRoll();
-    this.theOtherRollShowing = {
-      roll,
-      what: describeReading(reading),
-      why: 'A reading kept from before: its bars are not this score’s to practise.',
-      ofTheOpenScore: this.wasPlayedOnTheOpenScore(reading, roll),
-    };
-    this.rollAtMs = 0;
-    this.rollScroller.to(0, 0);
-    this.drawTheRollInto();
-    this.showTheSheet(this.el.sheetRoll);
-    this.showTheView();
-    this.sayWhatWouldBePractised();
-    this.sayWhatThePictureIsOf();
-  }
-
-  /**
-   * The timings the last visit kept, where it kept any.
-   *
-   * What a page closed by the browser leaves behind: the last stage in the
-   * list is the last thing it lived to reach. His: "яж крашусь" - there is no
-   * console to copy from a page that is gone.
-   */
-  private showTheLastTimings(): void {
-    const lines = this.runtime.trail.lastKept();
-    this.el.timingTrail.hidden = lines.length === 0;
-    this.el.timingTrailLines.textContent = lines.join('\n');
-  }
-
   /** Holds the performance where it has got to, to be picked up from there. */
   private holdThePerformance(): void {
     this.runtime.controller.pauseListening();
@@ -3239,7 +2477,7 @@ export class AppView {
     this.applyScoreCover();
     // The last run's verdict is over the music the performance is about to
     // walk through, which the reader asked to watch.
-    this.showVerdict(false);
+    this.result.showVerdict(false);
     this.runtime.controller.listen();
     this.showThePerformance();
   }
@@ -3749,12 +2987,7 @@ export class AppView {
      * that" is to touch it. The one thing inside it that means something
      * else is the drill button, so that stops the tap before it arrives.
      */
-    this.listen(this.el.scoreVerdict, 'click', (event) => {
-      if (event.target instanceof Element && event.target.closest('button') !== null) {
-        return;
-      }
-      this.showVerdict(false);
-    });
+    this.result.listen();
 
     this.listen(this.el.focusBare, 'click', () => {
       this.showOnlyThePage(this.doc.body.dataset['bare'] !== 'true');
@@ -3767,25 +3000,7 @@ export class AppView {
       this.describeDropout();
     });
 
-    this.listen(this.el.latency, 'input', () => {
-      controller.updateSettings({
-        inputLatencyMs: Number.parseInt(this.el.latency.value, 10),
-      });
-      this.describeLatency();
-    });
-
-    this.listen(this.el.latencyTest, 'click', () => {
-      void this.loadCalibration();
-    });
-
-    this.listen(this.el.latencyMeasure, 'click', () => {
-      const wanted = this.latencyWouldBecome();
-      if (wanted === null) {
-        return;
-      }
-      controller.updateSettings({ inputLatencyMs: wanted });
-      this.syncControlsFromSettings();
-    });
+    this.pressDelay.listen();
 
     this.listen(this.el.tolerance, 'input', () => {
       this.el.toleranceValue.value = this.el.tolerance.value;
@@ -3892,52 +3107,7 @@ export class AppView {
       this.syncControlsFromSettings();
     });
 
-    this.listen(this.el.readingsBest, 'change', () => {
-      this.renderReadings();
-    });
-
-    this.listen(this.el.readingsThisPiece, 'change', () => {
-      this.renderReadings();
-    });
-
-    this.listen(this.el.readingsThrough, 'change', () => {
-      this.renderReadings();
-    });
-
-    this.listen(this.el.readingClose, 'click', () => {
-      this.shutTheReading();
-    });
-
-    this.listen(this.el.readingRoll, 'click', () => {
-      if (this.theReadingShowing !== null) {
-        this.showTheReadingRoll(this.theReadingShowing);
-      }
-    });
-
-    this.listen(this.el.readingReplay, 'click', () => {
-      if (this.theReadingShowing !== null) {
-        void this.replayTheReading(this.theReadingShowing);
-      }
-    });
-
-    this.listen(this.el.readingDelete, 'click', () => {
-      const reading = this.theReadingShowing;
-      if (reading === null) {
-        return;
-      }
-      void this.askToDelete(`Forget this reading of ${describeReading(reading)}?`).then((yes) => {
-        if (!yes) {
-          return;
-        }
-        this.runtime.history.remove(reading.key, reading.atMs);
-        this.shutTheReading();
-        this.renderReadings();
-      });
-    });
-
-    this.listen(this.el.readingsClose, 'click', () => {
-      this.el.sheetReadings.hidden = true;
-    });
+    this.readings.listen();
 
     this.listen(this.el.versionsClose, 'click', () => {
       this.sketchVersionsSheet.shut();
@@ -4077,7 +3247,7 @@ export class AppView {
     });
 
     this.bindSheets();
-    this.bindBackup();
+    this.backup.bindBackup();
     this.bindTakeTransport();
 
     this.subscriptions.push(
@@ -4149,41 +3319,6 @@ export class AppView {
     this.subscriptions.push(() => {
       view.removeEventListener('online', changed);
       view.removeEventListener('offline', changed);
-    });
-  }
-
-  /**
-   * Binds the sections of the settings sheet.
-   *
-   * The panel carries which one is showing and the stylesheet does the rest,
-   * so this is only "which question is being answered" - and the tabs read
-   * their own answer off the markup rather than from a list kept here, which
-   * would be a second copy of the sections to keep in step.
-   *
-   * A tab says which pane it *chooses*, which is not the same claim as being
-   * one. They used to say `data-pane`, the word a group of controls uses of
-   * itself, and so the stylesheet's "show this pane" caught the tab of the
-   * chosen section and laid it out as a pane: its mark on one line and its
-   * name below. One attribute cannot answer two questions.
-   */
-  private bindTheSections(): void {
-    const tabs = [...this.el.settingsSections.querySelectorAll('button[data-chooses]')];
-    for (const tab of tabs) {
-      if (tab instanceof HTMLElement) {
-        this.listen(tab, 'click', () => {
-          this.showTheSettingsPane(tab.dataset['chooses'] ?? '');
-        });
-      }
-    }
-    this.showTheSettingsPane(tabs[0]?.getAttribute('data-chooses') ?? '');
-    this.bindTheSettingsSearch();
-
-    // One panel and two doors to it. A second set of the same controls would
-    // be two editors of one setting, disagreeing the moment one is wired up
-    // wrong - so this opens the panel the pill opens. Over the settings, not
-    // instead of them: closing the metronome goes back to where it was opened.
-    this.listen(this.el.settingsMetronome, 'click', () => {
-      this.showTheSheet(this.el.sheetMetronome);
     });
   }
 
@@ -4283,7 +3418,7 @@ export class AppView {
     const { controller } = this.runtime;
     this.bindNarrowLayout();
     this.bindTheNetwork();
-    this.bindTheSections();
+    this.settingsSheet.listen();
     this.modesSheet.bindTheModes();
 
     this.listen(this.el.focusPlay, 'click', () => {
@@ -4453,7 +3588,7 @@ export class AppView {
    * shows a number and then gets out of the way is a view's business.
    */
   private beginRun(): void {
-    this.showVerdict(false);
+    this.result.showVerdict(false);
     this.cancelPreview();
     this.hasLooked = true;
     this.applyScoreCover();
@@ -4567,49 +3702,6 @@ export class AppView {
         }
       }
     }
-  }
-
-  /**
-   * Puts the verdict up in the middle of the page, or takes it away.
-   *
-   * Contents are still {@link renderResult}'s; this only decides whether the
-   * panel holding them is on screen. Away on a tap, and away whenever the
-   * music starts again - which is Start, a performance, or a repeat coming
-   * round - because a grade over the bar being played is a grade in the way.
-   */
-  private showVerdict(shown: boolean): void {
-    this.el.scoreVerdict.hidden = !shown;
-    this.offerTheLastReading();
-    this.syncCard();
-  }
-
-  /**
-   * Whether to offer the way back to the last reading.
-   *
-   * Exactly when it is the only way to one: there is a reading, it is not on
-   * screen, and nothing is playing over the page. Beside a verdict already up it
-   * would be a button for what the reader is looking at; over a run it would be
-   * a button for what they are not.
-   */
-  private offerTheLastReading(): void {
-    this.el.scoreReading.hidden =
-      this.lastReading === null || !this.el.scoreVerdict.hidden || this.somethingIsPlaying();
-  }
-
-  /**
-   * Puts the last reading back up, whole.
-   *
-   * Rendered again rather than merely unhidden: the panel is where messages go
-   * too, so what is in it may be anything by now - and rendering is what builds
-   * the strip, the numbers and the way in to the drawing.
-   */
-  private showTheLastReading(): void {
-    const reading = this.lastReading;
-    if (reading === null) {
-      return;
-    }
-    this.lastLadderMove = reading.move;
-    this.renderResult(reading.score, reading.report);
   }
 
   /**
@@ -5075,117 +4167,6 @@ export class AppView {
     this.syncControlsFromSettings();
   }
 
-  /**
-   * Loads the piece that exists only to be measured against.
-   *
-   * One note, on every beat, one hand, at a walking pace: whatever is left
-   * between the click and the press is the journey, because the reader has
-   * been given nothing else to get wrong.
-   *
-   * The run has to be one the beat drives and the reader can hear, so the
-   * mode, the count-in and the click are set to what the measurement needs.
-   * Said out loud rather than done quietly - they are the reader's settings
-   * and they will find them changed.
-   */
-  private async loadCalibration(): Promise<void> {
-    const { controller } = this.runtime;
-    controller.updateSettings({
-      modeId: FLOW_MODE_ID,
-      clickWhen: 'always',
-      clickOn: true,
-      clickPattern: 'pulse',
-      countInBars: Math.max(1, controller.settings.countInBars),
-      handStaff: null,
-      rangeFromBar: null,
-      rangeToBar: null,
-      survival: false,
-    });
-    await controller.openScore(calibrationExercise());
-    this.syncControlsFromSettings();
-    this.el.latencyDescription.textContent =
-      'Press Start and play middle C on every click, as squarely as you can. ' +
-      'The mode, count-in and click were set to what the measurement needs.';
-  }
-
-  /**
-   * What the last run measured, rounded to what the slider can hold.
-   *
-   * The *tendency*, not the scatter: a steady hand forty milliseconds behind
-   * the beat is a delay on the way in, and correcting it is honest. Landing
-   * wildly either side of the beat averages to the same number and is not
-   * something a constant can fix, so a run whose spread is larger than its
-   * tendency is refused rather than quietly turned into a correction that
-   * would only move the mess.
-   */
-  private measuredLatencyMs(): number | null {
-    const deviations = this.runtime.controller.lastReport?.timing.deviations;
-    if (deviations === undefined || deviations.length < MIN_PRESSES_TO_MEASURE) {
-      return null;
-    }
-    const centre = middle(deviations);
-    if (!isRealTendency(centre, spreadAround(deviations), deviations.length)) {
-      return null;
-    }
-    const step = 5;
-    return Math.round(centre / step) * step;
-  }
-
-  /**
-   * What the delay would become if the last run were taken.
-   *
-   * The run measures what is *left over* after the delay already set, so the
-   * two are added. Replacing one with the other threw away the answer each
-   * time it was found: a reader pressing the button repeatedly went 0, 120,
-   * -100, 105, -90, 95, converging by luck and their own patience rather
-   * than by arithmetic. Added, the first press is the last one needed.
-   */
-  private latencyWouldBecome(): number | null {
-    const measured = this.measuredLatencyMs();
-    if (measured === null) {
-      return null;
-    }
-    const wanted = this.runtime.controller.settings.inputLatencyMs + measured;
-    return Math.min(MAX_LATENCY_MS, Math.max(-MAX_LATENCY_MS, wanted));
-  }
-
-  /**
-   * Says what the delay is for, and whether the last run can settle it.
-   *
-   * A number nobody can explain is a number nobody will touch, and this one
-   * is the difference between "I am late" and "I am told I am late".
-   */
-  private describeLatency(): void {
-    const set = this.runtime.controller.settings.inputLatencyMs;
-    this.el.latencyValue.value = String(set);
-
-    const timing = this.runtime.controller.lastReport?.timing;
-    const measured = this.measuredLatencyMs();
-    const wanted = this.latencyWouldBecome();
-    this.el.latencyMeasure.disabled = wanted === null;
-    this.el.latencyMeasure.textContent =
-      wanted === null ? 'Take it from the last run' : `Take it from the last run (${wanted} ms)`;
-
-    if (set === 0) {
-      this.el.latencyDescription.textContent =
-        'Taken off every press before it is judged. A key struck on the beat is not heard about on the beat.';
-    } else {
-      this.el.latencyDescription.textContent =
-        `Every press is judged ${Math.abs(set)} ms ${set > 0 ? 'earlier' : 'later'} than it arrived.`;
-    }
-
-    if (measured !== null && wanted !== null) {
-      this.el.latencyDescription.textContent +=
-        ` What is left over runs ${Math.abs(measured)} ms ${measured > 0 ? 'late' : 'early'}, steadily,` +
-        ` which would make the delay ${wanted} ms.`;
-      return;
-    }
-    if (timing !== undefined && timing.deviations.length >= MIN_PRESSES_TO_MEASURE) {
-      this.el.latencyDescription.textContent +=
-        ` The last run averaged ${Math.round(timing.meanDeviationMs)} ms with a spread of ` +
-        `${Math.round(timing.deviationSpreadMs)} ms, which is too scattered to call a tendency.`;
-    }
-  }
-
   private describeZoom(): void {
     this.el.focusZoom.value = `${Math.round(this.runtime.controller.settings.zoom * 100)}%`;
   }
@@ -5281,42 +4262,6 @@ export class AppView {
   }
 
   /**
-   * Draws the survival bar, gliding rather than stepping.
-   *
-   * The pulse arrives once a beat on a calm exercise and four times as often
-   * on a busy one, so the glide is timed from the gap between updates rather
-   * than fixed: a constant duration would stutter on the slow piece and lag
-   * behind on the fast one. Which is the same reasoning as the drain itself -
-   * everything here is measured against the music, not the clock.
-   */
-  private renderHealth(health: number, cause: 'drain' | 'settle' = 'settle'): void {
-    // His: only once Start has been pressed. Survival being *chosen* is a
-    // decision about the next run; the falling bar is that run happening,
-    // and a full bar standing over a page nobody is reading yet is the
-    // program showing its working.
-    const running = this.runtime.controller.survivalRuns && this.isPlaying;
-    this.el.focusHealth.hidden = !running;
-    if (!running) {
-      return;
-    }
-    // Only a drain paces a drain. Timed against "the last update of any
-    // kind", a step landing between two pulses left the next glide with
-    // almost no time to run, so the bar jumped and went on jumping until the
-    // two happened to fall apart again.
-    if (cause === 'drain') {
-      // Only a drain re-times the glide, and only a drain moves the mark: a
-      // step landing changes where the bar is going, never how fast.
-      const now = Date.now();
-      this.healthPaceMs = healthGlideMs(this.healthPaceMs, now, this.lastDrainAtMs);
-      this.lastDrainAtMs = now;
-    }
-    const duration = this.healthPaceMs;
-    this.el.focusHealthFill.style.transitionDuration = `${duration}ms`;
-    this.el.focusHealthFill.style.width = `${Math.round(health * 100)}%`;
-    this.el.focusHealthFill.dataset['low'] = String(health <= 0.25);
-  }
-
-  /**
    * Shows which hands are being read, by dimming the one that is not.
    *
    * The control is its own state rather than a label about it, which is what
@@ -5386,7 +4331,7 @@ export class AppView {
         // whatever was opened after it - another round of the Solfege list
         // from its own button, another piece from the list - where only the
         // music drawn again had put it away.
-        this.showVerdict(false);
+        this.result.showVerdict(false);
         // Its place is a step of the piece it walked, and on another piece
         // the same number is some other step that nothing is playing.
         this.stopTheOtherHandsMarker();
@@ -5435,7 +4380,7 @@ export class AppView {
         // Every way of starting a run arrives here - the button, the repeat
         // coming round, a drill - so the verdict on the last one is put away
         // in one place rather than at each of them.
-        this.showVerdict(false);
+        this.result.showVerdict(false);
       }),
     );
 
@@ -5604,7 +4549,7 @@ export class AppView {
 
     this.subscriptions.push(
       controller.events.on('healthChanged', ({ health, cause }) => {
-        this.renderHealth(health, cause);
+        this.result.renderHealth(health, cause);
       }),
     );
 
@@ -5612,7 +4557,7 @@ export class AppView {
       // Fired from inside the run's own `finished`, so it lands before the
       // report is drawn and the report can carry it.
       controller.events.on('ladderMoved', ({ to, direction }) => {
-        this.lastLadderMove = { to, direction };
+        this.result.tellOfTheMove(to, direction);
         this.syncControlsFromSettings();
       }),
     );
@@ -5637,12 +4582,12 @@ export class AppView {
         if (!this.runtime.controller.theRunIsTapped || deviationMs === null || tier === undefined) {
           return;
         }
-        this.liveStrip.land({ deviationMs, tier, windowMs }, this.runtime.controller.settings.matchToleranceMs);
+        this.result.liveStrip.land({ deviationMs, tier, windowMs }, this.runtime.controller.settings.matchToleranceMs);
       }),
       session.events.on('statusChanged', ({ status }) => {
         // Over, the strip under the verdict says it for the whole run.
         if (status === 'completed' || status === 'aborted') {
-          this.liveStrip.clear();
+          this.result.liveStrip.clear();
         }
       }),
     );
@@ -5724,14 +4669,12 @@ export class AppView {
         if (!aKeyWasPlayedIn(session.roll)) {
           return;
         }
-        // Before the render, which empties the ladder move as it uses it.
-        this.lastReading = { score, report, move: this.lastLadderMove };
-        this.renderResult(score, report);
+        this.result.showWhatItCameTo(score, report);
         this.solfege.playedThrough = this.runtime.controller.openedExercise;
         this.solfege.showTheQuestion();
         // The run just measured what it measured; the delay control can say
         // so, and offer to settle itself from it.
-        this.describeLatency();
+        this.pressDelay.describeLatency();
       }),
     );
   }
@@ -5971,7 +4914,7 @@ export class AppView {
     this.el.result.replaceChildren(this.doc.createTextNode(message));
     this.el.drill.hidden = true;
     this.el.verdictFresh.hidden = true;
-    this.showVerdict(true);
+    this.result.showVerdict(true);
   }
 
   /**
@@ -6036,112 +4979,6 @@ export class AppView {
         computerKeyboard: this.el.computerKeyboard.checked,
       });
     }
-  }
-
-  /** Puts one pane of the settings in front of the reader, whichever way it was asked for. */
-  private showTheSettingsPane(pane: string): void {
-    const panel = this.el.sheetSettings.querySelector('.sheet__panel');
-    if (panel instanceof HTMLElement) {
-      panel.dataset['showing'] = pane;
-    }
-    for (const tab of this.el.settingsSections.querySelectorAll('button[data-chooses]')) {
-      tab.setAttribute('aria-pressed', String(tab.getAttribute('data-chooses') === pane));
-    }
-    // Signing in to the drive opens Google's window, which a browser allows
-    // only in answer to a press - so what it needs is fetched when the pane
-    // with the button is opened, not when it is pressed.
-    if (pane === 'library') {
-      this.runtime.cloudDrive.prepare();
-      // Weighed when it is looked at, which is when the question is asked.
-      void this.showWhatIsKept();
-    }
-  }
-
-  /**
-   * Searches the settings as the reader types, and goes from one finding to
-   * the next.
-   *
-   * Every pane is searched and the one a finding is in is opened to show it,
-   * because what cannot be found is usually in a pane not being looked at.
-   * The words are marked where the browser can mark text without touching the
-   * page - which leaves every label and checkbox exactly as it was - and
-   * where it cannot, going to them still opens the pane and brings them into
-   * view.
-   */
-  private bindTheSettingsSearch(): void {
-    this.listen(this.el.settingsSearch, 'input', () => {
-      this.searchTheSettings();
-    });
-    this.listen(this.el.settingsSearch, 'keydown', (event) => {
-      if ((event as KeyboardEvent).key !== 'Enter') {
-        return;
-      }
-      event.preventDefault();
-      this.goToFinding((event as KeyboardEvent).shiftKey ? -1 : 1);
-    });
-    this.listen(this.el.settingsSearchNext, 'click', () => {
-      this.goToFinding(1);
-    });
-    this.listen(this.el.settingsSearchPrevious, 'click', () => {
-      this.goToFinding(-1);
-    });
-  }
-
-  private searchTheSettings(): void {
-    const controls = this.el.sheetSettings.querySelector('.controls');
-    this.found = controls === null ? [] : findAll(wordsIn(controls), this.el.settingsSearch.value);
-    this.foundAt = -1;
-    this.goToFinding(1);
-  }
-
-  /** The next finding, or the one before, round from the end to the start. */
-  private goToFinding(step: 1 | -1): void {
-    const count = this.found.length;
-    this.foundAt = count === 0 ? -1 : (this.foundAt + step + count) % count;
-    const here = this.found[this.foundAt];
-    this.el.settingsSearchCount.value =
-      count === 0
-        ? this.el.settingsSearch.value.trim() === ''
-          ? ''
-          : 'None'
-        : `${String(this.foundAt + 1)} / ${String(count)}`;
-    this.markTheFindings(here);
-    if (here === undefined) {
-      return;
-    }
-    const where = here.node.parentElement;
-    const pane = where?.closest<HTMLElement>('[data-pane]')?.dataset['pane']?.split(/\s+/)[0];
-    if (pane !== undefined) {
-      this.showTheSettingsPane(pane);
-    }
-    where?.scrollIntoView?.({ block: 'center' });
-  }
-
-  /** Marks every finding, and the one gone to more strongly - where the browser can. */
-  private markTheFindings(here: Found | undefined): void {
-    const view = this.doc.defaultView as
-      | (Window & {
-          CSS?: { highlights?: Map<string, unknown> };
-          Highlight?: new (...ranges: Range[]) => unknown;
-        })
-      | null;
-    const highlights = view?.CSS?.highlights;
-    const Highlight = view?.Highlight;
-    if (highlights === undefined || Highlight === undefined) {
-      return;
-    }
-    const range = (found: Found): Range => {
-      const made = this.doc.createRange();
-      made.setStart(found.node, found.start);
-      made.setEnd(found.node, found.end);
-      return made;
-    };
-    highlights.set('settings-found', new Highlight(...this.found.map(range)));
-    if (here === undefined) {
-      highlights.delete('settings-found-here');
-      return;
-    }
-    highlights.set('settings-found-here', new Highlight(range(here)));
   }
 
   /**
@@ -6210,42 +5047,6 @@ export class AppView {
     return button;
   }
 
-  /**
-   * Weighs what the device keeps for the trainer, and draws it as a bar of
-   * its parts and the room left, with a legend under it.
-   *
-   * Asked when the pane is opened, not watched: whether there is room, what
-   * is taking it and whether it will be kept is the question, and it is the
-   * reader's to ask. Weighing reads the offline copy back, some tens of
-   * megabytes, so a second opening while one is going waits for it.
-   */
-  private async showWhatIsKept(): Promise<void> {
-    if (this.weighing) {
-      return;
-    }
-    this.weighing = true;
-    this.el.storageTotal.textContent = 'Weighing…';
-    try {
-      const account = theStorageAccount(await this.runtime.storage.read());
-      this.el.storageTotal.textContent = account.total;
-      drawTheShareBar(
-        this.el.storageBar,
-        this.el.storageLegend,
-        account.pieces.map((piece) => ({
-          kind: piece.kind,
-          name: piece.name,
-          amount: piece.bytes,
-          said:
-            piece.count === null ? sizeOf(piece.bytes) : `${sizeOf(piece.bytes)} · ${String(piece.count)}`,
-        })),
-      );
-      this.el.storageKept.textContent = account.kept;
-      this.el.storageSmall.textContent = account.small;
-    } finally {
-      this.weighing = false;
-    }
-  }
-
   syncControlsFromSettings(): void {
     const settings = this.runtime.controller.settings;
     this.el.preset.value = settings.presetId;
@@ -6297,7 +5098,7 @@ export class AppView {
     this.el.tolerance.value = String(settings.matchToleranceMs);
     this.el.toleranceValue.value = String(settings.matchToleranceMs);
     this.el.latency.value = String(settings.inputLatencyMs);
-    this.describeLatency();
+    this.pressDelay.describeLatency();
     this.el.zoom.value = String(Math.round(settings.zoom * 100));
     this.describeZoom();
     this.el.zoomValue.value = this.el.zoom.value;
@@ -6387,7 +5188,7 @@ export class AppView {
         ? 'Beat as the score on the page does'
         : `Beat as the score on the page does: ${countOf(fromThePiece.beats.length, 'beat')} a bar at ${String(fromThePiece.bpm)}`;
     this.el.freeFromScore.setAttribute('aria-label', this.el.freeFromScore.title);
-    this.renderHealth(this.runtime.controller.health);
+    this.result.renderHealth(this.runtime.controller.health);
     this.ladder.describeLadder();
     this.ladder.showTheRung();
     this.applyScoreCover();
@@ -6508,212 +5309,6 @@ export class AppView {
   }
 
   /**
-   * Carries everything off this device, and back onto another one.
-   *
-   * The reason it exists: installing this page to a Home Screen gives it a
-   * store of its own, separate from the tab it was installed from, and a
-   * reader who had been practising in the tab opened the app to find their
-   * levels, scores and takes gone. Not lost - somewhere the new window cannot
-   * reach. Nothing in a browser bridges that; a file does.
-   */
-  private bindBackup(): void {
-    this.listen(this.el.saveBackup, 'click', () => {
-      void this.saveBackup();
-    });
-
-    this.listen(this.el.openBackup, 'click', () => {
-      this.el.backupFile.click();
-    });
-
-    this.listen(this.el.backupFile, 'change', () => {
-      void this.restoreBackup();
-    });
-
-    this.listen(this.el.saveJudging, 'click', () => {
-      const text = this.judgingLogText();
-      this.runtime.files.save(judgingFileName(Date.now()), new TextEncoder().encode(text), 'text/plain');
-      this.el.backupDescription.textContent = this.judgingWrote('Wrote');
-    });
-
-    this.listen(this.el.copyJudging, 'click', () => {
-      void this.copyJudgingLog();
-    });
-
-    this.listen(this.el.saveTimings, 'click', () => {
-      this.runtime.files.save(
-        `playback-timings-${new Date(Date.now()).toISOString().replace(/[:.]/g, '-')}.txt`,
-        new TextEncoder().encode(this.playbackTimingsText()),
-        'text/plain',
-      );
-      this.el.backupDescription.textContent = 'Wrote the playback timings.';
-    });
-
-    this.listen(this.el.copyTimings, 'click', () => {
-      void this.copyThePlaybackTimings();
-    });
-  }
-
-  /** The playback's timings, under what the page can say of the device. */
-  private playbackTimingsText(): string {
-    const view = this.doc.defaultView;
-    const device = [
-      view?.navigator?.userAgent ?? 'an unknown browser',
-      `${String(view?.innerWidth ?? 0)}x${String(view?.innerHeight ?? 0)} at ${String(view?.devicePixelRatio ?? 1)}x`,
-      `falling notes ${this.runtime.controller.settings.keysShown === 'falling-notes' ? 'on' : 'off'}`,
-    ].join('; ');
-    return thePlaybackTimingsText(device);
-  }
-
-  /** To the clipboard, as the judging log goes, and saying so where it is refused. */
-  private async copyThePlaybackTimings(): Promise<void> {
-    const clipboard = this.doc.defaultView?.navigator?.clipboard;
-    if (clipboard === undefined) {
-      this.el.backupDescription.textContent =
-        'This browser will not let a page write to the clipboard. Save it as a file instead.';
-      return;
-    }
-    try {
-      await clipboard.writeText(this.playbackTimingsText());
-      this.el.backupDescription.textContent = 'Copied the playback timings.';
-    } catch {
-      this.el.backupDescription.textContent = 'The clipboard was refused. Save it as a file instead.';
-    }
-  }
-
-  /**
-   * Straight to the clipboard, which is the short way to hand it over.
-   *
-   * Saving a file and finding it again is several steps on a tablet, and the
-   * thing being handed over is a few dozen lines of text. The file is still
-   * there for a log too long to paste, or for a browser that will not give a
-   * page the clipboard - and one that refuses says so rather than appearing
-   * to have worked.
-   */
-  private async copyJudgingLog(): Promise<void> {
-    const clipboard = this.doc.defaultView?.navigator?.clipboard;
-    if (clipboard === undefined) {
-      this.el.backupDescription.textContent =
-        'This browser will not let a page write to the clipboard. Save it as a file instead.';
-      return;
-    }
-    try {
-      await clipboard.writeText(this.judgingLogText());
-      this.el.backupDescription.textContent = this.judgingWrote('Copied');
-    } catch {
-      this.el.backupDescription.textContent =
-        'The clipboard was refused. Save it as a file instead.';
-    }
-  }
-
-  private judgingWrote(verb: string): string {
-    const count = this.runtime.controller.judgingLog.length;
-    return `${verb} ${count} press${count === 1 ? '' : 'es'}, and the settings that judged them.`;
-  }
-
-  /**
-   * Writes down what was decided about each press, for someone to read.
-   *
-   * Every fault in the judging has been invisible from outside it: a mark in
-   * the wrong colour, in the wrong place, or missing altogether all look the
-   * same on a page - like nothing happening. Guessing from a description of
-   * that costs more than writing the decisions down, so they are written
-   * down, and the settings that shaped them go at the top because half of
-   * these questions have turned out to be a setting.
-   */
-  private judgingLogText(): string {
-    const { controller } = this.runtime;
-    const settings = controller.settings;
-    const report = controller.lastReport;
-    const lines = [
-      `exercise: ${controller.currentExercise?.title ?? 'none'}`,
-      // What the page should be printing over the staves. A passage is cut
-      // out and engraved on its own, so "which bar is this" has an answer
-      // that no longer matches its position, and every fault in that answer
-      // looks the same from outside - like a page that started counting at
-      // one.
-      `bars: ${describeBarRange(controller)}`,
-      `pages: ${describePages(this.runtime.renderer.pages, settings.pagedScore)}`,
-      `mode: ${settings.modeId}   tempo: ${controller.tempoBpm} bpm (${controller.tempoPercent}%)`,
-      `input delay: ${settings.inputLatencyMs} ms   chord window: ${settings.matchToleranceMs} ms`,
-      `marks: ${settings.playedNotes}   hand: ${settings.handStaff ?? 'both'}   count-in: ${settings.countInBars}`,
-      `click: ${settings.clickOn ? '' : 'off, '}${settings.clickPattern} / ${settings.clickWhen}`,
-      report === undefined || report === null
-        ? 'last run: none'
-        : `last run: mean ${Math.round(report.timing.meanDeviationMs)} ms, spread ${Math.round(report.timing.deviationSpreadMs)} ms, over ${report.timing.deviations.length} presses`,
-      '',
-      'note      verdict     step  onset  deviation  offset  drawn',
-    ];
-    for (const press of controller.judgingLog) {
-      lines.push(
-        [
-          midiToLabel(press.midi).padEnd(9),
-          press.verdict.padEnd(11),
-          String(press.stepIndex).padStart(4),
-          String(press.onsetTicks).padStart(6),
-          (press.deviationMs === null ? '-' : `${Math.round(press.deviationMs)}`).padStart(10),
-          press.offset.toFixed(2).padStart(7),
-          press.drawn ? '  yes' : `  no (${press.why})`,
-        ].join(' '),
-      );
-    }
-
-    return lines.join(NEWLINE) + NEWLINE;
-  }
-
-  private async saveBackup(): Promise<void> {
-    try {
-      const document = await this.runtime.backup.create();
-      const bytes = new TextEncoder().encode(JSON.stringify(document));
-      this.runtime.files.save(backupFileName(document.savedAtMs), bytes, 'application/json');
-      this.el.backupDescription.textContent =
-        `Saved: ${document.scores.length} score${document.scores.length === 1 ? '' : 's'}, ` +
-        'and everything this device remembers.';
-    } catch (error) {
-      this.el.backupDescription.textContent =
-        error instanceof Error ? `Could not save a backup. ${error.message}` : 'Could not save a backup.';
-    }
-  }
-
-  /**
-   * Reads a backup back in, and puts the page into what it says.
-   *
-   * Everything is reloaded from its store rather than the page being thrown
-   * away and reopened: the reader chose a file, and answering that by
-   * restarting the application would look like something had gone wrong.
-   */
-  private async restoreBackup(): Promise<void> {
-    const file = this.el.backupFile.files?.[0];
-    // Cleared first, so choosing the same file twice is two restores.
-    this.el.backupFile.value = '';
-    if (file === undefined) {
-      return;
-    }
-
-    try {
-      const document = readBackup(JSON.parse(await file.text()));
-      const summary = await this.runtime.backup.restore(document);
-
-      const restored = this.runtime.settings.load();
-      this.runtime.controller.updateSettings(restored.practice);
-      this.runtime.takes.load();
-      await this.runtime.scores.load();
-      this.syncControlsFromSettings();
-      this.renderTakes();
-      this.scoreShelf.renderScores();
-
-      const already =
-        summary.scoresAlreadyHere === 0
-          ? ''
-          : ` ${summary.scoresAlreadyHere} were already here and were left alone.`;
-      this.el.backupDescription.textContent =
-        `Restored ${summary.stores} kept things and ${summary.scoresAdded} score${summary.scoresAdded === 1 ? '' : 's'}.${already}`;
-    } catch (error) {
-      this.el.backupDescription.textContent =
-        error instanceof Error ? `Could not restore that file. ${error.message}` : 'Could not restore that file.';
-    }
-  }
-
-  /**
    * Raises and drops the sheets, from either place that can reach them.
    *
    * The lists live in one place and are opened from two, which is the whole
@@ -6735,7 +5330,7 @@ export class AppView {
       [
         this.el.sheetReadings,
         [this.el.focusReadings],
-        () => this.renderReadings(),
+        () => this.readings.renderReadings(),
       ],
       [
         this.el.sheetScores,
@@ -6819,10 +5414,6 @@ export class AppView {
       });
     }
 
-    this.listen(this.el.settingsClose, 'click', () => {
-      this.el.sheetSettings.hidden = true;
-    });
-
     this.listen(this.el.takesKeptOnly, 'change', () => {
       this.renderTakes();
     });
@@ -6841,9 +5432,6 @@ export class AppView {
     });
     this.listen(this.el.exerciseClose, 'click', () => {
       this.el.sheetExercise.hidden = true;
-    });
-    this.listen(this.el.scoreReading, 'click', () => {
-      this.showTheLastReading();
     });
     this.listen(this.el.rollClose, 'click', () => {
       this.closeTheRoll();
@@ -7527,7 +6115,7 @@ export class AppView {
     this.showTheTakeOnTheKeys();
   }
 
-  private renderTakes(): void {
+  renderTakes(): void {
     const all = this.runtime.takes.list();
     const takes = this.el.takesKeptOnly.checked
       ? all.filter((take) => take.shelf === 'kept')
@@ -8006,7 +6594,7 @@ export class AppView {
     // music that is playing it is a button for something the reader is not
     // looking at, and the page should be the page. His: "коли гра почалась -
     // можеш і пілюлю з last run теж ховати?".
-    this.offerTheLastReading();
+    this.result.offerTheLastReading();
     this.el.focusBar.dataset['playing'] = String(playing);
     this.applyKeyboardVisibility();
     // His: hold the screen while there is a run, and let it go when there is
@@ -8028,87 +6616,12 @@ export class AppView {
     // The falling bar belongs to a run, so it comes and goes with one. Health
     // itself only reports when it moves, and a run that has just begun has
     // not moved anything yet.
-    this.renderHealth(this.runtime.controller.health);
+    this.result.renderHealth(this.runtime.controller.health);
     if (playing) {
       // Shut rather than merely hidden, so what comes back when the music
       // stops is the bar the reader left, not a drawer they never opened.
       this.setDrawerOpen(false);
       this.todaysPractice.putTheRestAwayForTheMusic();
-    }
-  }
-
-  private renderResult(score: SessionScore, report: PerformanceReport): void {
-    this.showVerdict(true);
-    // Offered only when the run actually left something to work on; a clean
-    // reading has no worst bars, and a button that says otherwise is noise.
-    this.el.drill.hidden = worstPassage(report) === null;
-    // A score is the same score however often it is opened; only a generated
-    // page has another one behind it - and a round of the solfege list another
-    // round, which is what the button offers there.
-    const again = this.solfege.anotherRound !== null;
-    this.el.verdictFresh.hidden = !again && !this.ladder.aGeneratedPageIsOpen();
-    this.el.verdictFresh.textContent = again ? 'Another round' : 'A fresh exercise';
-    this.el.result.replaceChildren();
-
-    const gradeElement = this.doc.createElement('div');
-    gradeElement.className = 'result__grade';
-    // The letter in its own colour, here as on a reading's row: one walk from
-    // green to red, read the same whichever of the two a reader is looking at.
-    gradeElement.dataset['grade'] = score.grade;
-    gradeElement.textContent = score.grade;
-    this.el.result.append(gradeElement);
-    // Under the letter, where the reading that just moved it is being read.
-    const place = this.ladder.aGeneratedPageIsOpen() ? this.ladder.placeOnTheLadder() : null;
-    if (place !== null) {
-      this.el.result.append(drawTheLadderTrack(this.doc, place, { ends: true }));
-    }
-
-    const rows: readonly (readonly [string, string])[] = [
-      ['Overall', percent(score.overall)],
-      [
-        'Notes',
-        `${report.totals.correctNotes}/${report.totals.expectedNotes} (${percent(score.accuracy)})`,
-      ],
-      ['Wrong notes', String(report.totals.wrongNotes)],
-      [
-        'Timing',
-        `${percent(score.timing)} · ${Math.round(report.timing.meanAbsoluteDeviationMs)} ms avg`,
-      ],
-      [
-        'Tendency',
-        `${describeTendency(report.timing.meanDeviationMs)} · ± ${Math.round(report.timing.deviationSpreadMs)} ms`,
-      ],
-      ...barsWaitedRow(report),
-      ...historyRow(this.runtime.controller.passageHistory()),
-      ...(this.lastLadderMove === null
-        ? []
-        : ([
-            [
-              this.lastLadderMove.direction === 'up' ? 'Moved up' : 'Moved down',
-              `${this.lastLadderMove.to.label} · ${this.lastLadderMove.to.description}`,
-            ],
-          ] as const)),
-    ];
-    // Said once, about the run that caused it.
-    this.lastLadderMove = null;
-    this.drawTheBars(report);
-    // The shape of a reading - how it flowed, how steady its pace, how evenly
-    // the keys were struck - is the shape of music read. Of music found by
-    // ear the reader is waited for while they find it, and it says nothing.
-    if (this.runtime.controller.openedExercise?.playedBack === undefined) {
-      this.drawTheProfileOf(report);
-    }
-    this.drawTheHitErrorsOf(report);
-    this.offerTheRoll();
-    for (const [label, value] of rows) {
-      const row = this.doc.createElement('div');
-      row.className = 'result__row';
-      const name = this.doc.createElement('span');
-      name.textContent = label;
-      const strong = this.doc.createElement('strong');
-      strong.textContent = value;
-      row.append(name, strong);
-      this.el.result.append(row);
     }
   }
 
@@ -8120,7 +6633,7 @@ export class AppView {
    * glance. His: "додати кнопку в кінці у статистиці щоб відчинити цей діалог
    * з MIDI viewer".
    */
-  private offerTheRoll(): void {
+  offerTheRoll(): void {
     const roll = this.runtime.controller.lastRoll;
     if (roll === null || roll.presses.length === 0) {
       return;
@@ -8159,7 +6672,7 @@ export class AppView {
    * it as it is now. A generated exercise is another one every time, so there is
    * nothing to show one of its readings on.
    */
-  private canReplayTheReading(reading: PracticeReading): boolean {
+  canReplayTheReading(reading: PracticeReading): boolean {
     const roll = reading.roll;
     if (roll === undefined) {
       return false;
@@ -8183,7 +6696,7 @@ export class AppView {
    * generated exercise is another one every time it is made, so a reading of
    * one was never played on the one open.
    */
-  private wasPlayedOnTheOpenScore(reading: PracticeReading, roll: RunRoll): boolean {
+  wasPlayedOnTheOpenScore(reading: PracticeReading, roll: RunRoll): boolean {
     const piece = pieceOfKey(reading.key);
     const timeline = this.runtime.controller.currentTimeline;
     return (
@@ -8207,12 +6720,12 @@ export class AppView {
    * Shows a kept reading again on the notes, opening its piece first where
    * another is open.
    */
-  private async replayTheReading(reading: PracticeReading): Promise<void> {
+  async replayTheReading(reading: PracticeReading): Promise<void> {
     const roll = reading.roll;
     if (roll === undefined) {
       return;
     }
-    this.shutTheReading();
+    this.readings.shutTheReading();
     this.el.sheetReadings.hidden = true;
     const piece = pieceOfKey(reading.key);
     if (piece !== this.runtime.controller.pieceKey) {
@@ -8238,7 +6751,7 @@ export class AppView {
    * buttons say how fast it is played back.
    */
   private replayTheRun(roll: RunRoll, playedWith: PlayedWith): void {
-    this.showVerdict(false);
+    this.result.showVerdict(false);
     this.endTheReplay();
     // The player is the run's now.
     this.letGoOfTheTakeOnTheKeys();
@@ -9761,7 +8274,7 @@ export class AppView {
    * choose from and practise, though keeping it again is still hidden since it
    * is already in the library.
    */
-  private sayWhatThePictureIsOf(): void {
+  sayWhatThePictureIsOf(): void {
     const other = this.theOtherRollShowing;
     this.el.rollKeep.hidden = other !== null;
     this.sayWhatCanBeChanged();
@@ -10936,7 +9449,7 @@ export class AppView {
    * the setting may have moved since the run. Unknown counts as keeping time:
    * that is what every mode but one does.
    */
-  private theRunKeptTime(): boolean {
+  theRunKeptTime(): boolean {
     const frame = this.runtime.controller.lastReport?.modeId;
     return frame === undefined || this.runtime.modes.get(frame).requiresMetronome;
   }
@@ -11182,7 +9695,7 @@ export class AppView {
     this.el.rollStop.setAttribute('aria-label', this.el.rollStop.title);
   }
 
-  private stopTheRoll(): void {
+  stopTheRoll(): void {
     this.sketchRecording.writeInWhatWasRecorded();
     if (this.runtime.takePlayer.playing === RUN_ROLL_ID) {
       this.runtime.takePlayer.stop();
@@ -11582,121 +10095,6 @@ export class AppView {
       );
     }
     this.askWhereTheViewIs();
-  }
-
-  /**
-   * The shape of the reading, and the numbers behind it.
-   *
-   * Both, and not one: a shape says which way a reading leans - what it is good
-   * at and what it is not - and never what it actually was. Read alone it is a
-   * picture with no scale on it.
-   */
-  private drawTheProfileOf(report: PerformanceReport): void {
-    const axes = theProfile(
-      report,
-      (this.runtime.controller.lastRoll?.presses ?? []).map((press) => press.velocity),
-      this.theRunKeptTime(),
-      this.runtime.controller.whereTheJudgedEntriesFall(report),
-    );
-    if (axes.length < 3) {
-      return;
-    }
-    const figure = this.doc.createElement('div');
-    figure.className = 'profile-figure';
-    figure.id = 'run-profile';
-    figure.append(drawTheProfile(axes));
-    const said = this.doc.createElement('dl');
-    said.className = 'profile-figure__said';
-    for (const axis of axes) {
-      const name = this.doc.createElement('dt');
-      name.textContent = axis.name;
-      const value = this.doc.createElement('dd');
-      value.textContent = axis.said;
-      said.append(name, value);
-    }
-    figure.append(said);
-    this.el.result.append(figure);
-  }
-
-  /**
-   * The strip over the bar of a run's taps as they land, in rhythm only: each
-   * mark where it landed, fading by itself. See `LiveHitStrip`.
-   */
-  private get liveStrip(): LiveHitStrip {
-    this.liveStripMade ??= new LiveHitStrip(this.el.liveHits, {
-      fadeMs: LIVE_TICK_MS,
-      later: (run, ms) => setTimeout(run, ms),
-      cancel: (handle) => {
-        clearTimeout(handle);
-      },
-    });
-    return this.liveStripMade;
-  }
-
-  /**
-   * Draws where the presses of a run landed against the beat.
-   *
-   * Only where a machine kept it. Where the music waits, a "deviation" is how
-   * long the reader took to arrive and not how far off they were - the same
-   * confusion that emptied two axes of the shape beside this one - and a row of
-   * arrival times placed against a tolerance would draw a patient reading as a
-   * wild one, every mark pinned against the late edge.
-   *
-   * Drawn after the run rather than during it, which is the one thing about
-   * this that is not osu!'s answer. There the bar is live because the beatmap
-   * is the whole of what the player is looking at; here the page of music is,
-   * and a strip that twitches under it is an eye taken off the notes - which is
-   * the work the exercise exists for. Except in rhythm only, which is played
-   * as a rhythm game is, and where the last taps are shown as they land as
-   * well: see `liveStrip`.
-   */
-  private drawTheHitErrorsOf(report: PerformanceReport): void {
-    if (!this.theRunKeptTime()) {
-      return;
-    }
-    const errors = theHitErrors(
-      report.timing.deviations,
-      this.runtime.controller.settings.matchToleranceMs,
-      { tiers: report.timing.tiers, perfectMs: report.timing.perfectMs },
-    );
-    if (errors === null) {
-      return;
-    }
-    const drawn = drawTheHitErrors(errors);
-    drawn.id = 'run-hits';
-    this.el.result.append(drawn);
-  }
-
-  /**
-   * The run as a strip, one cell per bar, above the numbers that explain it.
-   *
-   * Drawn rather than written, and drawn first: a reader who has just played
-   * badly is not going to read a table, and this is the one part of the
-   * report that says where to look next.
-   */
-  private drawTheBars(report: PerformanceReport): void {
-    const exercise = this.runtime.controller.currentExercise;
-    const bars =
-      exercise === null
-        ? new Set(report.steps.map((step) => step.measureIndex)).size
-        : exercise.staves[0]?.measures.length ?? 0;
-    const cells = barCells(report, bars);
-    if (cells.length < 2) {
-      // One bar is not a shape, and nothing can be seen in it.
-      return;
-    }
-    const strip = this.doc.createElement('div');
-    strip.className = 'run-strip';
-    strip.id = 'run-strip';
-    for (const cell of cells) {
-      const box = this.doc.createElement('span');
-      box.className = 'run-strip__bar';
-      box.dataset['state'] = cell.state;
-      box.dataset['waited'] = String(cell.waited);
-      box.title = cell.label;
-      strip.append(box);
-    }
-    this.el.result.prepend(strip);
   }
 
   listen<K extends keyof HTMLElementEventMap>(

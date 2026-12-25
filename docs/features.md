@@ -722,9 +722,13 @@ between runs.
 
 ## Practising on a tablet
 
-iPadOS has no Web MIDI in any browser — every browser there is Safari
-underneath — so a tablet can never see a MIDI keyboard by itself. Plug the
-keyboard into a computer on the same Wi-Fi and run:
+Safari on an iPad has no Web MIDI, and neither have Chrome and Firefox there,
+which are Safari underneath. The free "Web MIDI Browser" app has it: connect
+the keyboard to the iPad and open the page in that.
+
+The way before that one is still in the code, but has not been tried since
+September 2026. The keyboard is plugged into a computer on the same Wi-Fi,
+which runs:
 
 ```bash
 npm run bridge
@@ -764,7 +768,8 @@ back.
 
 ## On an iPad
 
-Add it to the Home Screen. Launched from there, iPadOS runs it without any of
+To look at a page or hear it, without a keyboard, it can be added to the Home
+Screen. Launched from there, iPadOS runs it without any of
 Safari's chrome — which is the only way to be rid of the floating close button
 and the swipe-down that fullscreen brings. Neither can be turned off from a
 page, deliberately: a browser has to leave the reader a way out of fullscreen.

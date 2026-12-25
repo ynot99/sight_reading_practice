@@ -48,15 +48,8 @@ install.
 
 ### On an iPad
 
-An iPad's browser cannot see a MIDI keyboard. Plug the keyboard into a computer
-on the same Wi-Fi, run this there, and open the address it prints on the iPad:
-
-```bash
-npm run bridge
-```
-
-The first time takes a little setup: see [the bridge](tools/midi-bridge/README.md).
-Add the page to the Home Screen to have it without the browser around it.
+Safari there cannot see a MIDI keyboard. Connect the keyboard to the iPad and
+open the page in the free "Web MIDI Browser" app instead.
 
 ## Running it yourself
 
@@ -71,7 +64,6 @@ npm run dev        # http://localhost:5173
 | ------------------- | -------------------------------------------------- |
 | `npm run dev`       | Runs it here, updated as the code changes          |
 | `npm run build`     | Checks the types, then builds into `dist/`         |
-| `npm run bridge`    | Builds, then serves it and the keyboard to an iPad |
 | `npm test`          | Runs every test                                    |
 | `npm run typecheck` | Checks the types                                   |
 | `npm run lint`      | Checks the code against its rules                  |

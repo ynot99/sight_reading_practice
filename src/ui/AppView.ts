@@ -3,17 +3,6 @@ import { theSignatureOfTheScale, theTonicOfTheScale, theTonicPitchClass } from '
 import type { PracticeSession } from '../application/session/PracticeSession.js';
 import type { SessionStatus } from '../application/session/SessionState.js';
 import type { PositionEvent } from '../application/session/SessionEvents.js';
-import {
-  CLICK_NOTES_OF,
-  CLICK_WHEN_CHOICES,
-  CLICK_PATTERNS,
-  type ClickNotesOf,
-  dropoutCycleBars,
-  type ChosenClickWhen,
-  type ClickPattern,
-} from '../application/ports/IMetronome.js';
-import { COMMON_KEYS, KeySignature } from '../domain/model/KeySignature.js';
-import { TimeSignature } from '../domain/model/TimeSignature.js';
 import { alterationSign, midiToLabel } from '../domain/model/Pitch.js';
 import {
   theBeatOfTheClickAt,
@@ -24,19 +13,7 @@ import {
   type MidiFileEvent,
 } from '../domain/midi/MidiFile.js';
 import { type StoredSketch } from '../application/SketchLibrary.js';
-import { RULER_DIVISIONS, type RulerDivision } from '../application/rhythmRuler.js';
-import { WHAT_OPENS, type ScoreOrder, type WhatOpens } from '../application/ScoreLibrary.js';
-import { PAGE_TURNS, type PageTurns } from '../application/ports/IScoreRenderer.js';
-import { CLICK_SILENCES, COUNT_IN_WHEN, type ClickSilence, type CountInWhen } from '../application/ports/IMetronome.js';
-import {
-  METRONOME_TAPS,
-  DARK_SYSTEM_THEMES,
-  PLAYED_NOTE_DISPLAYS,
-  THEMES,
-  type MetronomeTap,
-  type PlayedNoteDisplay,
-  type Theme,
-} from '../application/PracticeController.js';
+import { type ScoreOrder } from '../application/ScoreLibrary.js';
 import { MIDDLE_C } from './replayKeys.js';
 import { barLines, barNumberOf, measureIndexAt } from '../domain/model/Exercise.js';
 import {
@@ -59,6 +36,8 @@ import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { SliceOnTheRuler } from './sliceOnTheRuler.js';
 import { KeysOnTheStrip } from './keysOnTheStrip.js';
+import { ControlsOfTheSettings } from './controlsOfTheSettings.js';
+import { theElementsOfThePage, type ElementsOfThePage } from './elementsOfThePage.js';
 import { ColoursOfThePage } from './coloursOfThePage.js';
 import { DrawerOfThePage } from './drawerOfThePage.js';
 import { FilesOpened } from './filesOpened.js';
@@ -171,31 +150,20 @@ import { theKeysOfTheChord } from '../domain/harmony/circleOfFifths.js';
  */
 const SURVIVAL_TICK_MS = 100;
 
-/** How often a rest may be asked for, and what to call each answer. */
-const REST_INTERVALS: readonly { readonly value: string; readonly label: string }[] = [
-  { value: '20', label: 'Every 20 minutes' },
-  { value: '30', label: 'Every 30 minutes' },
-  { value: '45', label: 'Every 45 minutes' },
-  { value: '60', label: 'Every 60 minutes' },
-  { value: '0', label: 'Never' },
-];
-
 
 
 
 
 
 import type { Unsubscribe } from '../shared/EventEmitter.js';
-import { fillSelect, requireElement, isFormControl } from './dom.js';
+import { isFormControl } from './dom.js';
 import { PAUSE_ICON, PLAY_ICON } from './icons.js';
 import { DRUM_KIT, theDrumOf, theNotesAndTheDrumsSwapped } from '../domain/midi/drums.js';
 import { takeWithTheDrumLoopsKeptInStep } from '../domain/midi/drumLoops.js';
 import { DrumLoopEditing } from './drumLoopEditing.js';
 import { DrivesNewerCopy } from './drivesNewerCopy.js';
 import { SketchVersionsSheet } from './sketchVersionsSheet.js';
-import { keepTheTrail, timeTheStart, traceTheStart } from '../shared/timeTheStart.js';
-import { CLICK_LABELS, CLICK_WHEN_LABELS } from './clickInWords.js';
-import { SAMPLE_LOADING_HINTS } from './soundInWords.js';
+import { keepTheTrail, timeTheStart } from '../shared/timeTheStart.js';
 import { handsAfterToggling } from './handsPlaying.js';
 
 /** The viewer's Back button as a rewind, and as a stop. */
@@ -233,260 +201,6 @@ function sized(canvas: HTMLCanvasElement, widePx: number, tallPx: number): Surfa
   };
 }
 
-const CLICK_NOTES_LABELS: Readonly<Record<ClickNotesOf, string>> = {
-  'my-hand': 'The notes I play',
-  'both-hands': 'Every note, both hands',
-};
-
-/** Whose notes a stored or typed value names, or the reader's own. */
-function readClickNotesOf(value: string): ClickNotesOf {
-  return CLICK_NOTES_OF.includes(value as ClickNotesOf) ? (value as ClickNotesOf) : 'my-hand';
-}
-
-const RULER_LABELS: Readonly<Record<RulerDivision, string>> = {
-  off: 'None',
-  metronome: 'Follow metronome',
-  half: 'Halves',
-  quarter: 'Quarters',
-  eighth: 'Eighths',
-  sixteenth: 'Sixteenths',
-  'thirty-second': 'Thirty-seconds',
-};
-
-/** When a count-in happens, said for a run and for a playback. */
-const CLICK_SILENCE_LABELS: Readonly<Record<ClickSilence, string>> = {
-  nothing: 'Nothing - click everything',
-  'the-downbeat': 'The first beat of the bar',
-  'the-beats': 'The beats, leaving the offbeats',
-};
-
-const CLICK_SILENCE_DESCRIPTIONS: Readonly<Record<ClickSilence, string>> = {
-  nothing: 'Every click the pattern asks for is sounded.',
-  'the-downbeat': 'The bar is yours to hold: nothing marks where it begins.',
-  'the-beats':
-    'Only what falls between the beats is sounded, so the beats are yours to place. Needs a ' +
-    'pattern finer than the beat, and says nothing where there is none.',
-};
-
-const COUNT_IN_RUN_LABELS: Readonly<Record<CountInWhen, string>> = {
-  never: 'Never',
-  once: 'The first time only',
-  every: 'Every time round',
-};
-
-const COUNT_IN_PLAYBACK_DESCRIPTIONS: Readonly<Record<CountInWhen, string>> = {
-  never: 'The playback begins on its first note.',
-  once: 'A count-in before it starts, so you can come in with it.',
-  every:
-    'And again before every repeat - which means each time round starts afresh rather than ' +
-    'running straight on.',
-};
-
-const PAGE_TURN_LABELS: Readonly<Record<PageTurns, string>> = {
-  preview: 'Turn them, and show the next page early',
-  automatic: 'Turn them as the music leaves',
-  manual: 'I turn them myself',
-};
-
-const PAGE_TURN_DESCRIPTIONS: Readonly<Record<PageTurns, string>> = {
-  preview:
-    'A page turn is the hardest moment to read across, so the top of the next page ' +
-    'is drawn where the system you have finished used to be.',
-  automatic: 'The page follows the music, and nothing is shown before its time.',
-  manual:
-    'For a piece already learned: the page waits for you, and arrows appear at the ' +
-    'foot of the score. The arrow keys turn it too.',
-};
-
-const OPENING_LABELS: Readonly<Record<WhatOpens, string>> = {
-  generated: 'A new exercise',
-  last: 'The score I read last',
-  random: 'One of my scores, at random',
-  lastSketch: 'The sketch I worked on last',
-  lastOfAll: 'Whatever I had open last',
-};
-
-const OPENING_DESCRIPTIONS: Readonly<Record<WhatOpens, string>> = {
-  generated: 'Material generated at the level the ladder has reached.',
-  last: 'The piece you were working on, where the library has it.',
-  random:
-    'Something to read is already there, so the question becomes whether to play it. ' +
-    'Falls back to a new exercise while nothing is kept.',
-  lastSketch:
-    'The sketch you last edited or wrote down, open in the editor, and written down as a score ' +
-    'under it. Falls back to a new exercise while there is none.',
-  lastOfAll:
-    'The score you read last, the sketch you worked on last, or the Solfege exercise you opened last, ' +
-    'whichever was latest - a Solfege one asked as it was, with other notes. ' +
-    'Falls back to a new exercise while there is none of them.',
-};
-
-const RULER_DESCRIPTIONS: Readonly<Record<RulerDivision, string>> = {
-  off: 'Nothing ruled through the bars.',
-  metronome: 'A line wherever the metronome clicks - on the beat, or on its parts - in the metre of each bar, 6/8 as well.',
-  half: 'A line at every half note - the broad shape of a slow piece.',
-  quarter: 'A line at every quarter, so the beats of the bar can be seen.',
-  eighth: 'A line at every eighth, for reading offbeats against the beat.',
-  sixteenth: 'A line at every sixteenth, for a bar that is full of them.',
-  'thirty-second': 'Every thirty-second, which is a grid more than a ruler.',
-};
-
-/** When a stored or typed value says to count in, or the given fallback. */
-function readCountIn(value: string, fallback: CountInWhen): CountInWhen {
-  return COUNT_IN_WHEN.includes(value as CountInWhen) ? (value as CountInWhen) : fallback;
-}
-
-/** The way of turning a stored or typed value names, or the usual one. */
-function readPageTurns(value: string): PageTurns {
-  return PAGE_TURNS.includes(value as PageTurns) ? (value as PageTurns) : 'preview';
-}
-
-const METRONOME_TAP_LABELS: Readonly<Record<MetronomeTap, string>> = {
-  'opens-its-sheet': 'Opens this sheet',
-  'turns-it-off-and-on': 'Turns the metronome off and on',
-};
-
-const METRONOME_TAP_DESCRIPTIONS: Readonly<Record<MetronomeTap, string>> = {
-  'opens-its-sheet': 'Holding the button turns the metronome off and on.',
-  'turns-it-off-and-on': 'Holding the button, or a right click, opens this sheet.',
-};
-
-/** What a tap on the metronome's button does, as a stored or typed value names it. */
-function readMetronomeTap(value: string): MetronomeTap {
-  return METRONOME_TAPS.includes(value as MetronomeTap) ? (value as MetronomeTap) : 'opens-its-sheet';
-}
-
-/** The opening a stored or typed value names, falling back to generating. */
-function readWhatOpens(value: string): WhatOpens {
-  return WHAT_OPENS.includes(value as WhatOpens) ? (value as WhatOpens) : 'generated';
-}
-
-/** The ruling a stored or typed value names, or none at all. */
-function readRuler(value: string): RulerDivision {
-  return RULER_DIVISIONS.includes(value as RulerDivision) ? (value as RulerDivision) : 'off';
-}
-
-function dropoutDescription(when: ChosenClickWhen, countInBars: number): string {
-  if (when === 'always') {
-    return 'The click plays all the way through.';
-  }
-  if (when === 'count-in-only') {
-    // Chosen together with no count-in, this asks for silence and nothing
-    // else, which is worth saying rather than leaving to be discovered.
-    return countInBars > 0
-      ? 'You are given the tempo and then left with it for the whole run.'
-      : 'There is no count-in to give you the tempo, so nothing will sound at all.';
-  }
-  if (when === 'with-me') {
-    // It fell through to the cycle below, which has no bars to name for it and
-    // said the click would leave the reader alone for nought bars at a time.
-    return 'Every click is where you put it. Nothing sounds until you play.';
-  }
-  if (when === 'with-my-bars') {
-    return 'A steady click inside the bar, started again on your own downbeat at each bar line.';
-  }
-  const bars = dropoutCycleBars(when) ?? 0;
-  return (
-    `The click leaves you alone for ${bars} bar${bars === 1 ? '' : 's'} at a time. ` +
-    'You find out on its return whether you drifted.'
-  );
-}
-
-const CLICK_DESCRIPTIONS: Readonly<Record<ClickPattern, string>> = {
-  downbeat: 'One click per bar. You keep the pulse inside it.',
-  pulse: 'The felt beat: two dotted quarters in 6/8, four quarters in 4/4.',
-  division: 'Halves the beat, or thirds it in compound time.',
-  subdivision: 'The finest click. Useful for sixteenths, busy everywhere else.',
-  notes:
-    'A click as each note falls - the rhythm of the music, heard. The count-in is ' +
-    'beaten as ever, and where the music waits for you it clicks on the beat.',
-};
-
-/**
- * Where the veil sits, as one ordered menu from tidying to demanding.
- *
- * Dimming what is behind and hiding what is under the fingers are the same
- * act at different distances, so they are one control: two checkboxes would
- * let the reader ask for both and mean nothing by it.
- */
-const READ_AHEAD_CHOICES: readonly { readonly value: string; readonly label: string }[] = [
-  { value: 'off', label: 'Never' },
-  { value: '0', label: 'Once I have played them' },
-  { value: '1', label: 'As I reach them' },
-  { value: '2', label: 'One step before I reach them' },
-];
-
-const READ_AHEAD_DESCRIPTIONS: Readonly<Record<string, string>> = {
-  off: 'The whole page stays on screen.',
-  '0': 'The page empties behind you. Nothing is demanded; there is just less to look at.',
-  '1': 'The note under your fingers is already gone, so it has to have been read first.',
-  '2': 'Two steps of reading ahead. Harsh, and the fastest way to stop reading note by note.',
-};
-
-function readAheadValue(steps: number | null): string {
-  return steps === null ? 'off' : String(steps);
-}
-
-function parseReadAhead(value: string): number | null {
-  const steps = Number.parseInt(value, 10);
-  return Number.isFinite(steps) ? steps : null;
-}
-
-const THEME_LABELS: Readonly<Record<Theme, string>> = {
-  system: 'System',
-  light: 'Light',
-  'light-dark-dialogs': 'Light, dark dialogs',
-  dark: 'Dark',
-};
-
-const PLAYED_NOTE_LABELS: Readonly<Record<PlayedNoteDisplay, string>> = {
-  live: 'As I play them',
-  'at-end': 'Only when the run ends',
-  hidden: 'Never',
-};
-
-const PLAYED_NOTE_DESCRIPTIONS: Readonly<Record<PlayedNoteDisplay, string>> = {
-  live: 'Each press appears on the page the moment it lands.',
-  'at-end':
-    'The page stays as the engraver drew it, and the whole reading appears at once when you stop.',
-  hidden: 'Your presses are judged and scored, but never drawn.',
-};
-
-function readPlayedNotes(value: string): PlayedNoteDisplay {
-  return PLAYED_NOTE_DISPLAYS.includes(value as PlayedNoteDisplay)
-    ? (value as PlayedNoteDisplay)
-    : 'live';
-}
-
-const TIME_SIGNATURES = ['4/4', '3/4', '2/4', '3/8', '6/8'] as const;
-
-/**
- * The selectors' answer where a rung draws its key or metre afresh for each
- * exercise. Never a value the settings hold: choosing a key by hand is what
- * leaves the route, and this is the route.
- */
-const DRAWN = 'drawn';
-
-/** How a selector names the set a rung draws from. */
-function drawnFrom(names: readonly string[], noun: string): string {
-  return names.length <= 4
-    ? `Drawn each time: ${names.join(', ')}`
-    : `Drawn each time from ${String(names.length)} ${noun}`;
-}
-
-/** Offers, or takes away, the selector's answer for a rung that draws. */
-function offerTheDraw(select: HTMLSelectElement, label: string | null): void {
-  select.querySelector(`option[value="${DRAWN}"]`)?.remove();
-  if (label === null) {
-    return;
-  }
-  const option = select.ownerDocument.createElement('option');
-  option.value = DRAWN;
-  option.textContent = label;
-  select.prepend(option);
-  select.value = DRAWN;
-}
-
 /**
  * Whether a control is one pressed rather than typed into: a button, a box
  * ticked, a slider dragged, a list chosen from. Pressed by the pointer, the
@@ -500,23 +214,6 @@ function pressedRatherThanTyped(element: Element | null): element is HTMLElement
   const tag = element.tagName;
   const type = tag === 'INPUT' ? (element.getAttribute('type') ?? 'text') : '';
   return tag === 'BUTTON' || tag === 'SELECT' || ['checkbox', 'radio', 'range'].includes(type);
-}
-
-function readClickWhen(value: string): ChosenClickWhen {
-  return CLICK_WHEN_CHOICES.includes(value as ChosenClickWhen) ? (value as ChosenClickWhen) : 'always';
-}
-
-/** Matches what the stored-settings codec will accept back. */
-const MIN_BARS = 1;
-const MAX_BARS = 32;
-
-function keyValue(key: KeySignature): string {
-  return `${key.fifths}:${key.mode}`;
-}
-
-function parseKeyValue(value: string): KeySignature {
-  const [fifths, mode] = value.split(':');
-  return new KeySignature(Number.parseInt(fifths ?? '0', 10), mode === 'minor' ? 'minor' : 'major');
 }
 
 /**
@@ -703,499 +400,7 @@ export class AppView {
   /** Whether the reader has already been given this page. */
   hasLooked = false;
 
-  readonly el: {
-    app: HTMLElement;
-    focusBar: HTMLElement;
-    liveHits: HTMLElement;
-    score: HTMLElement;
-    scoreCover: HTMLElement;
-    scoreCoverText: HTMLElement;
-    scoreCard: HTMLElement;
-    scoreCount: HTMLElement;
-    scoreEngraving: HTMLElement;
-    drillPill: HTMLButtonElement;
-    sheetDrill: HTMLElement;
-    drillWhere: HTMLElement;
-    drillSteps: HTMLOListElement;
-    drillClose: HTMLButtonElement;
-    drillStop: HTMLButtonElement;
-    drillStart: HTMLButtonElement;
-    drillDescription: HTMLElement;
-    drillBars: HTMLInputElement;
-    scoreRest: HTMLElement;
-    restHeading: HTMLElement;
-    restTip: HTMLElement;
-    restRing: SVGElement;
-    restRingArc: SVGCircleElement;
-    restLeft: HTMLOutputElement;
-    restEvery: HTMLSelectElement;
-    restEverySettings: HTMLSelectElement;
-    restTake: HTMLButtonElement;
-    restLater: HTMLButtonElement;
-    restSnooze: HTMLElement;
-    scoreVerdict: HTMLElement;
-    focusPlay: HTMLButtonElement;
-    focusPlayIcon: SVGPathElement;
-    focusReplay: HTMLButtonElement;
-    focusHandle: HTMLButtonElement;
-    focusHealth: HTMLElement;
-    focusPlayFrame: HTMLElement;
-    focusHands: HTMLButtonElement;
-    focusPassage: HTMLElement;
-    focusMetronome: HTMLButtonElement;
-    freeBeatsFewer: HTMLButtonElement;
-    freeBeatsMore: HTMLButtonElement;
-    freeBeatsCount: HTMLOutputElement;
-    freeFromScore: HTMLButtonElement;
-    freeBeatsDots: HTMLElement;
-    freeTap: HTMLButtonElement;
-    metronomeOn: HTMLButtonElement;
-    scoreListening: HTMLButtonElement;
-    freeChord: HTMLOutputElement;
-    focusChordNames: HTMLButtonElement;
-    scoreListeningText: HTMLElement;
-    focusRepeat: HTMLButtonElement;
-    focusBare: HTMLButtonElement;
-    pagedScore: HTMLInputElement;
-    repeatNumbers: HTMLInputElement;
-    traceTheStart: HTMLInputElement;
-    timingTrail: HTMLElement;
-    timingTrailLines: HTMLElement;
-    driveSync: HTMLButtonElement;
-    driveCode: HTMLButtonElement;
-    driveStatus: HTMLElement;
-    driveOnly: HTMLUListElement;
-    driveSketches: HTMLUListElement;
-    driveSketchesSaid: HTMLElement;
-    offerToSync: HTMLInputElement;
-    yourName: HTMLInputElement;
-    settingsSearch: HTMLInputElement;
-    settingsSearchCount: HTMLOutputElement;
-    settingsSearchPrevious: HTMLButtonElement;
-    settingsSearchNext: HTMLButtonElement;
-    scoreSync: HTMLButtonElement;
-    scoreSyncText: HTMLElement;
-    storageTotal: HTMLElement;
-    storageBar: HTMLElement;
-    storageLegend: HTMLUListElement;
-    storageKept: HTMLElement;
-    storageSmall: HTMLElement;
-    focusSmaller: HTMLButtonElement;
-    focusBigger: HTMLButtonElement;
-    focusZoom: HTMLOutputElement;
-    focusHandLeft: SVGElement;
-    focusHandRight: SVGElement;
-    focusHealthFill: HTMLElement;
-    playingAhead: HTMLSelectElement;
-    immediateStart: HTMLInputElement;
-    dimUnplayed: HTMLInputElement;
-    pageTurns: HTMLSelectElement;
-    pageTurnsDescription: HTMLElement;
-    scoreToday: HTMLElement;
-    scoreTodayText: HTMLOutputElement;
-    scoreWeek: HTMLElement;
-    scoreModes: HTMLElement;
-    scorePages: HTMLElement;
-    scorePageBack: HTMLButtonElement;
-    scorePageOn: HTMLButtonElement;
-    scorePageAt: HTMLOutputElement;
-    hearOtherHand: HTMLInputElement;
-    rushingCounts: HTMLInputElement;
-    markListening: HTMLInputElement;
-    showPlaybackNotes: HTMLInputElement;
-    rulerCursor: HTMLInputElement;
-    rulerStrength: HTMLInputElement;
-    rulerStrengthValue: HTMLOutputElement;
-    rhythmRuler: HTMLSelectElement;
-    rhythmRulerDescription: HTMLElement;
-    focusDrawer: HTMLElement;
-    focusRow: HTMLElement;
-    focusSpeed: HTMLElement;
-    focusStop: HTMLButtonElement;
-    focusKeyboard: HTMLButtonElement;
-    focusRewind: HTMLButtonElement;
-    focusSlower: HTMLButtonElement;
-    focusFaster: HTMLButtonElement;
-    focusTempo: HTMLOutputElement;
-    scoresFresh: HTMLButtonElement;
-    scoresFreshRow: HTMLElement;
-    scoresTools: HTMLElement;
-    scoresShowScores: HTMLButtonElement;
-    scoresShowSketches: HTMLButtonElement;
-    scoresShowSolfege: HTMLButtonElement;
-    solfege: HTMLElement;
-    solfegeComplexKey: HTMLSelectElement;
-    solfegeComplexScale: HTMLSelectElement;
-    solfegeComplexOpen: HTMLButtonElement;
-    solfegeIntervalsWhich: HTMLElement;
-    solfegeIntervalsWay: HTMLSelectElement;
-    solfegeIntervalsOpen: HTMLButtonElement;
-    scoreHearAgain: HTMLButtonElement;
-    scoreAnswers: HTMLElement;
-    scoreAnswersStreak: HTMLOutputElement;
-    scoreAnswersNext: HTMLButtonElement;
-    scoreAnswersAgain: HTMLButtonElement;
-    scoreAnswersTap: HTMLButtonElement;
-    scoreAnswersAsks: HTMLElement;
-    scoreAnswersParts: HTMLElement;
-    solfegeIntervalsNameThem: HTMLButtonElement;
-    solfegeIntervalsHearName: HTMLButtonElement;
-    solfegeChordsAsks: HTMLSelectElement;
-    solfegeChordsOpen: HTMLButtonElement;
-    solfegeChordsByEar: HTMLButtonElement;
-    solfegeFunctionsByEar: HTMLButtonElement;
-    solfegeCadencesKey: HTMLSelectElement;
-    solfegeCadencesMode: HTMLSelectElement;
-    solfegeCadencesOpen: HTMLButtonElement;
-    solfegeCadencesByEar: HTMLButtonElement;
-    solfegeRhythmLevel: HTMLSelectElement;
-    solfegeRhythmOpen: HTMLButtonElement;
-    solfegeRhythmRead: HTMLButtonElement;
-    solfegeKeysAs: HTMLSelectElement;
-    solfegeKeysOpen: HTMLButtonElement;
-    solfegeFunctionsKey: HTMLSelectElement;
-    solfegeFunctionsMode: HTMLSelectElement;
-    solfegeFunctionsOpen: HTMLButtonElement;
-    solfegeProgressionsWhich: HTMLSelectElement;
-    solfegeProgressionsKey: HTMLSelectElement;
-    solfegeProgressionsMode: HTMLSelectElement;
-    solfegeProgressionsWhere: HTMLSelectElement;
-    solfegeProgressionsOpen: HTMLButtonElement;
-    solfegeTransposeKey: HTMLSelectElement;
-    solfegeTransposeMode: HTMLSelectElement;
-    solfegeTransposeBy: HTMLSelectElement;
-    solfegeTransposeOpen: HTMLButtonElement;
-    solfegeDictationKey: HTMLSelectElement;
-    solfegeDictationMode: HTMLSelectElement;
-    solfegeDictationBars: HTMLSelectElement;
-    solfegeDictationRhythm: HTMLSelectElement;
-    solfegeDictationOpen: HTMLButtonElement;
-    solfegeDictationName: HTMLButtonElement;
-    sketchesList: HTMLElement;
-    sketchesEmpty: HTMLElement;
-    sketchesNew: HTMLButtonElement;
-    scoresRung: HTMLElement;
-    scoresExercise: HTMLButtonElement;
-    sheetExercise: HTMLElement;
-    exerciseClose: HTMLElement;
-    ladderTrack: HTMLElement;
-    grades: HTMLElement;
-    gradeNew: HTMLElement;
-    gradeNotYet: HTMLElement;
-    midiStatus: HTMLElement;
-    pedalStatus: HTMLElement;
-    connectMidi: HTMLButtonElement;
-    midiInput: HTMLSelectElement;
-    midiHint: HTMLElement;
-    result: HTMLElement;
-    drill: HTMLButtonElement;
-    verdictFresh: HTMLButtonElement;
-    focusKeep: HTMLButtonElement;
-    focusKeepText: HTMLElement;
-    focusRecord: HTMLElement;
-    focusRecordEye: HTMLButtonElement;
-    focusTakes: HTMLButtonElement;
-    focusScores: HTMLButtonElement;
-    sheetMetronome: HTMLElement;
-    metronomeClose: HTMLButtonElement;
-    sheetTakes: HTMLElement;
-    sheetScores: HTMLElement;
-    scoreReading: HTMLButtonElement;
-    sheetRoll: HTMLElement;
-    rollBody: HTMLElement;
-    rollKeep: HTMLButtonElement;
-    rollEdit: HTMLButtonElement;
-    rollPassage: HTMLElement;
-    rollVelocity: HTMLElement;
-    rollVelocityLevel: HTMLInputElement;
-    rollVelocityAs: HTMLButtonElement;
-    rollDynamics: HTMLElement;
-    rollVelocityTicks: HTMLElement;
-    rollVelocitySaid: HTMLOutputElement;
-    rollHands: HTMLElement;
-    rollMute: HTMLButtonElement;
-    rollSketchStart: HTMLElement;
-    rollAuthorGroup: HTMLElement;
-    rollAuthor: HTMLInputElement;
-    rollKey: HTMLSelectElement;
-    rollScale: HTMLSelectElement;
-    rollHearScale: HTMLButtonElement;
-    rollMetre: HTMLSelectElement;
-    rollTempo: HTMLInputElement;
-    rollHearPace: HTMLButtonElement;
-    rollHandLeft: HTMLButtonElement;
-    rollHandPitch: HTMLButtonElement;
-    rollHandRight: HTMLButtonElement;
-    rollQuantize: HTMLButtonElement;
-    rollHumanize: HTMLButtonElement;
-    rollDelete: HTMLButtonElement;
-    rollSelect: HTMLButtonElement;
-    rollDrums: HTMLButtonElement;
-    rollDrumsHeard: HTMLButtonElement;
-    rollDrumLoop: HTMLButtonElement;
-    rollUndo: HTMLButtonElement;
-    rollRedo: HTMLButtonElement;
-    rollChordsOpen: HTMLButtonElement;
-    rollChartOpen: HTMLButtonElement;
-    rollGoals: readonly HTMLButtonElement[];
-    rollGoalsSays: HTMLElement;
-    rollChart: HTMLElement;
-    rollMark: HTMLButtonElement;
-    sheetRollMark: HTMLElement;
-    rollMarkTitle: HTMLElement;
-    rollMarkMetre: HTMLSelectElement;
-    rollMarkKey: HTMLSelectElement;
-    rollMarkScale: HTMLSelectElement;
-    rollMarkHearScale: HTMLButtonElement;
-    rollMarkTempo: HTMLInputElement;
-    rollMarkTap: HTMLButtonElement;
-    rollMarkHearPace: HTMLButtonElement;
-    rollMarkDynamic: HTMLSelectElement;
-    rollMarkSection: HTMLInputElement;
-    rollMarkReached: HTMLSelectElement;
-    rollMarkRemove: HTMLButtonElement;
-    rollMarkInsert: HTMLButtonElement;
-    rollMarkDeleteBar: HTMLButtonElement;
-    rollMarkYes: HTMLButtonElement;
-    rollMarkNo: HTMLButtonElement;
-    rollChords: HTMLElement;
-    rollSide: HTMLElement;
-    rollCircle: HTMLElement;
-    rollCircleNames: HTMLButtonElement;
-    rollCircleKeysShown: HTMLButtonElement;
-    rollCircleKeys: HTMLElement;
-    rollCircleDraft: HTMLElement;
-    rollCircleDraftYes: HTMLButtonElement;
-    rollCircleDraftNo: HTMLButtonElement;
-    rollChordsOfTheKey: HTMLElement;
-    rollChordsList: HTMLElement;
-    chordFinder: HTMLElement;
-    chordFinderOpen: HTMLButtonElement;
-    chordFinderSizes: readonly HTMLButtonElement[];
-    chordFinderSays: HTMLElement;
-    chordFinderList: HTMLElement;
-    chordFinderWrite: HTMLButtonElement;
-    rollChordsKeep: HTMLButtonElement;
-    rollChordsForget: HTMLButtonElement;
-    rollCopyChosen: HTMLButtonElement;
-    rollArpeggioUp: HTMLButtonElement;
-    rollArpeggioDown: HTMLButtonElement;
-    rollArpeggioUpAndDown: HTMLButtonElement;
-    rollPaste: HTMLButtonElement;
-    rollTitle: HTMLElement;
-    rollBox: HTMLElement;
-    rollChord: HTMLOutputElement;
-    rollChordHeld: HTMLOutputElement;
-    rollChordHeldName: HTMLElement;
-    rollRename: HTMLInputElement;
-    rollMap: HTMLElement;
-    rollMapWindow: HTMLElement;
-    rollMapHead: HTMLElement;
-    rollPitchMap: HTMLElement;
-    rollPitchMapWindow: HTMLElement;
-    rollFrom: HTMLButtonElement;
-    rollTo: HTMLButtonElement;
-    rollPassageWhat: HTMLElement;
-    rollPractise: HTMLButtonElement;
-    rollZoom: HTMLInputElement;
-    rollSnap: HTMLInputElement;
-    rollGhosts: HTMLInputElement;
-    rollSlips: HTMLInputElement;
-    rollScrollPlayback: HTMLInputElement;
-    rollSounds: HTMLButtonElement;
-    rollHeadAt: HTMLInputElement;
-    rollHeadAtValue: HTMLOutputElement;
-    rollOptions: HTMLButtonElement;
-    sheetRollOptions: HTMLElement;
-    rollOptionsClose: HTMLButtonElement;
-    rollSpeed: HTMLSelectElement;
-    rollClick: HTMLInputElement;
-    rollGrid: HTMLSelectElement;
-    rollPlay: HTMLButtonElement;
-    rollPlayIcon: SVGPathElement;
-    rollStop: HTMLButtonElement;
-    rollRecord: HTMLButtonElement;
-    rollStopIcon: SVGPathElement;
-    rollClose: HTMLElement;
-    sheetSettings: HTMLElement;
-    settingsSections: HTMLElement;
-    sheetPlaces: HTMLElement;
-    focusPlaces: HTMLButtonElement;
-    focusRoll: HTMLButtonElement;
-    focusSketch: HTMLButtonElement;
-    placesClose: HTMLButtonElement;
-    sheetModes: HTMLElement;
-    modesGrid: HTMLElement;
-    frameChoices: readonly HTMLButtonElement[];
-    modesClose: HTMLButtonElement;
-    focusModes: HTMLButtonElement;
-    settingsMetronome: HTMLButtonElement;
-    focusSettings: HTMLButtonElement;
-    settingsClose: HTMLButtonElement;
-    takesClose: HTMLButtonElement;
-    scoresClose: HTMLButtonElement;
-    takesEmpty: HTMLElement;
-    takeTransport: HTMLElement;
-    takePlay: HTMLButtonElement;
-    takePlayIcon: SVGPathElement;
-    takePosition: HTMLOutputElement;
-    takeDuration: HTMLOutputElement;
-    takeScrub: HTMLInputElement;
-    takeOnTheKeys: HTMLButtonElement;
-    takeOffTheKeys: HTMLButtonElement;
-    takeOnKeys: HTMLElement;
-    replayOnKeys: HTMLElement;
-    listenOnKeys: HTMLElement;
-    listenGoesOn: HTMLButtonElement;
-    listenGoesOnIcon: SVGPathElement;
-    listenPrevious: HTMLButtonElement;
-    listenNext: HTMLButtonElement;
-    listenPosition: HTMLOutputElement;
-    listenScrub: HTMLInputElement;
-    listenDuration: HTMLOutputElement;
-    replayPosition: HTMLOutputElement;
-    replayScrub: HTMLInputElement;
-    replayDuration: HTMLOutputElement;
-    scoresEmpty: HTMLElement;
-    scoresAdded: HTMLElement;
-    sheetConfirm: HTMLElement;
-    confirmText: HTMLElement;
-    confirmYes: HTMLButtonElement;
-    confirmNo: HTMLButtonElement;
-    scoresList: HTMLUListElement;
-    scoresOrder: HTMLSelectElement;
-    sheetStars: HTMLElement;
-    starsText: HTMLElement;
-    starsValue: HTMLInputElement;
-    starsNone: HTMLButtonElement;
-    starsNo: HTMLButtonElement;
-    starsYes: HTMLButtonElement;
-    scoresSearch: HTMLInputElement;
-    sheetReadings: HTMLElement;
-    readingsList: HTMLUListElement;
-    readingsEmpty: HTMLElement;
-    readingsBest: HTMLInputElement;
-    readingsThisPiece: HTMLInputElement;
-    readingsThrough: HTMLInputElement;
-    sheetReading: HTMLElement;
-    readingTitle: HTMLElement;
-    readingWhat: HTMLElement;
-    readingRoll: HTMLButtonElement;
-    readingReplay: HTMLButtonElement;
-    replayKeys: HTMLElement;
-    readingDelete: HTMLButtonElement;
-    readingClose: HTMLButtonElement;
-    readingsClose: HTMLButtonElement;
-    focusReadings: HTMLButtonElement;
-    sheetOffer: HTMLElement;
-    offerText: HTMLElement;
-    offerTake: HTMLButtonElement;
-    offerKeep: HTMLButtonElement;
-    offerLater: HTMLButtonElement;
-    sheetVersions: HTMLElement;
-    versionsText: HTMLElement;
-    versionsList: HTMLElement;
-    versionsEmpty: HTMLElement;
-    versionsClose: HTMLButtonElement;
-    sheetRename: HTMLElement;
-    renameText: HTMLElement;
-    renameName: HTMLInputElement;
-    renameProblem: HTMLElement;
-    confirmTyped: HTMLInputElement;
-    renameYes: HTMLButtonElement;
-    renameNo: HTMLButtonElement;
-    whatOpens: HTMLSelectElement;
-    whatOpensDescription: HTMLElement;
-    scoresClear: HTMLButtonElement;
-    takesList: HTMLUListElement;
-    takesClear: HTMLButtonElement;
-    takesKeptOnly: HTMLInputElement;
-    scoresAdd: HTMLButtonElement;
-    scoreFile: HTMLInputElement;
-    ladderDown: HTMLButtonElement;
-    ladderUp: HTMLButtonElement;
-    ladderStep: HTMLElement;
-    ladderDescription: HTMLElement;
-    preset: HTMLSelectElement;
-    presetDescription: HTMLElement;
-    rhythm: HTMLSelectElement;
-    rhythmDescription: HTMLElement;
-    key: HTMLSelectElement;
-    timeSignature: HTMLSelectElement;
-    measures: HTMLInputElement;
-    measuresValue: HTMLInputElement;
-    tempo: HTMLInputElement;
-    tempoValue: HTMLOutputElement;
-    click: HTMLSelectElement;
-    clickDescription: HTMLElement;
-    clickNotesGroup: HTMLElement;
-    clickNotes: HTMLSelectElement;
-    dropout: HTMLSelectElement;
-    dropoutDescription: HTMLElement;
-    focusFrom: HTMLInputElement;
-    focusTo: HTMLInputElement;
-    focusBars: HTMLOutputElement;
-    focusWhole: HTMLButtonElement;
-    preview: HTMLInputElement;
-    previewValue: HTMLOutputElement;
-    countIn: HTMLInputElement;
-    passageList: HTMLUListElement;
-    passageEmpty: HTMLElement;
-    passageName: HTMLInputElement;
-    passageSave: HTMLButtonElement;
-    clickSilences: HTMLSelectElement;
-    clickSilencesDescription: HTMLElement;
-    countInRun: HTMLSelectElement;
-    countInPlayback: HTMLSelectElement;
-    countInPlaybackDescription: HTMLElement;
-    metronomeTap: HTMLSelectElement;
-    metronomeTapDescription: HTMLElement;
-    countInValue: HTMLOutputElement;
-    tolerance: HTMLInputElement;
-    latency: HTMLInputElement;
-    latencyValue: HTMLOutputElement;
-    latencyMeasure: HTMLButtonElement;
-    latencyTest: HTMLButtonElement;
-    latencyDescription: HTMLElement;
-    saveBackup: HTMLButtonElement;
-    openBackup: HTMLButtonElement;
-    backupFile: HTMLInputElement;
-    backupDescription: HTMLElement;
-    saveJudging: HTMLButtonElement;
-    copyJudging: HTMLButtonElement;
-    saveTimings: HTMLButtonElement;
-    copyTimings: HTMLButtonElement;
-    toleranceValue: HTMLOutputElement;
-    zoom: HTMLInputElement;
-    zoomValue: HTMLOutputElement;
-    showPlayed: HTMLSelectElement;
-    theme: HTMLSelectElement;
-    darkSystemTheme: HTMLSelectElement;
-    showPlayedDescription: HTMLElement;
-    readAhead: HTMLSelectElement;
-    readAheadDescription: HTMLElement;
-    cursorListening: HTMLInputElement;
-    cursorRest: HTMLInputElement;
-    sampleLoading: HTMLSelectElement;
-    instrumentSound: HTMLSelectElement;
-    soundFontFile: HTMLInputElement;
-    instrumentSoundHint: HTMLElement;
-    sampleLoadingHint: HTMLElement;
-    networkState: HTMLElement;
-    metronomeVolume: HTMLInputElement;
-    metronomeVolumeValue: HTMLOutputElement;
-    soundMetronomeVolume: HTMLInputElement;
-    soundMetronomeVolumeValue: HTMLOutputElement;
-    instrumentVolume: HTMLInputElement;
-    instrumentVolumeValue: HTMLOutputElement;
-    learnKnob: HTMLButtonElement;
-    knobStatus: HTMLElement;
-    learnMetronomeKnob: HTMLButtonElement;
-    metronomeKnobStatus: HTMLElement;
-    pitchClass: HTMLInputElement;
-    audioFeedback: HTMLInputElement;
-    computerKeyboard: HTMLInputElement;
-  };
+  readonly el: ElementsOfThePage;
 
   /** What a pointer and the keys do to the notes of a sketch being edited: see `SketchEditing`. */
   readonly sketchEditing = new SketchEditing(this);
@@ -1212,6 +417,7 @@ export class AppView {
   readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
   readonly sliceOnTheRuler = new SliceOnTheRuler(this);
   readonly keysOnTheStrip = new KeysOnTheStrip(this);
+  readonly settingsControls = new ControlsOfTheSettings(this);
   readonly colours = new ColoursOfThePage(this);
   readonly drawer = new DrawerOfThePage(this);
   readonly files = new FilesOpened(this);
@@ -1247,501 +453,7 @@ export class AppView {
   constructor(runtime: AppRuntime, doc: Document = document) {
     this.runtime = runtime;
     this.doc = doc;
-    this.el = {
-      app: requireElement(doc, 'app'),
-      focusBar: requireElement(doc, 'focus-bar'),
-      liveHits: requireElement(doc, 'live-hits'),
-      score: requireElement(doc, 'score'),
-      scoreCover: requireElement(doc, 'score-cover'),
-      scoreCoverText: requireElement(doc, 'score-cover-text'),
-      scoreCard: requireElement(doc, 'score-card'),
-      scoreCount: requireElement(doc, 'score-count'),
-      scoreEngraving: requireElement(doc, 'score-engraving'),
-      drillPill: requireElement(doc, 'drill-pill'),
-      sheetDrill: requireElement(doc, 'sheet-drill'),
-      drillWhere: requireElement(doc, 'drill-where'),
-      drillSteps: requireElement(doc, 'drill-steps'),
-      drillClose: requireElement(doc, 'drill-close'),
-      drillStop: requireElement(doc, 'drill-stop'),
-      drillStart: requireElement(doc, 'drill-start'),
-      drillDescription: requireElement(doc, 'drill-description'),
-      drillBars: requireElement(doc, 'drill-bars'),
-      scoreRest: requireElement(doc, 'score-rest'),
-      restHeading: requireElement(doc, 'rest-heading'),
-      restTip: requireElement(doc, 'rest-tip'),
-      restRing: requireElement(doc, 'rest-ring'),
-      restRingArc: requireElement(doc, 'rest-ring-arc'),
-      restLeft: requireElement(doc, 'rest-left'),
-      restEvery: requireElement(doc, 'rest-every'),
-      restEverySettings: requireElement(doc, 'rest-every-settings'),
-      restTake: requireElement(doc, 'rest-take'),
-      restLater: requireElement(doc, 'rest-later'),
-      restSnooze: requireElement(doc, 'rest-snooze'),
-      scoreVerdict: requireElement(doc, 'score-verdict'),
-      focusPlay: requireElement(doc, 'focus-play'),
-      focusPlayIcon: requireElement(doc, 'focus-play-icon'),
-      focusReplay: requireElement(doc, 'focus-replay'),
-      focusHandle: requireElement(doc, 'focus-handle'),
-      focusHealth: requireElement(doc, 'focus-health'),
-      focusPlayFrame: requireElement(doc, 'focus-play-frame'),
-      focusHands: requireElement(doc, 'focus-hands'),
-      focusPassage: requireElement(doc, 'focus-passage'),
-      focusMetronome: requireElement(doc, 'focus-metronome'),
-      freeBeatsFewer: requireElement(doc, 'free-beats-fewer'),
-      freeBeatsMore: requireElement(doc, 'free-beats-more'),
-      freeBeatsCount: requireElement(doc, 'free-beats-count'),
-      freeFromScore: requireElement(doc, 'free-from-score'),
-      freeBeatsDots: requireElement(doc, 'free-beats-dots'),
-      freeTap: requireElement(doc, 'free-tap'),
-      metronomeOn: requireElement(doc, 'metronome-on'),
-      scoreListening: requireElement(doc, 'score-listening'),
-      freeChord: requireElement(doc, 'free-chord'),
-      focusChordNames: requireElement(doc, 'focus-chord-names'),
-      scoreListeningText: requireElement(doc, 'score-listening-text'),
-      focusRepeat: requireElement(doc, 'focus-repeat'),
-      focusBare: requireElement(doc, 'focus-bare'),
-      pagedScore: requireElement(doc, 'paged-score'),
-      repeatNumbers: requireElement(doc, 'repeat-numbers'),
-      traceTheStart: requireElement(doc, 'trace-the-start'),
-      timingTrail: requireElement(doc, 'timing-trail'),
-      timingTrailLines: requireElement(doc, 'timing-trail-lines'),
-      driveSync: requireElement(doc, 'drive-sync'),
-      driveCode: requireElement(doc, 'drive-code'),
-      driveStatus: requireElement(doc, 'drive-status'),
-      driveOnly: requireElement(doc, 'drive-only'),
-      driveSketches: requireElement(doc, 'drive-sketches'),
-      driveSketchesSaid: requireElement(doc, 'drive-sketches-said'),
-      offerToSync: requireElement(doc, 'offer-to-sync'),
-      yourName: requireElement(doc, 'your-name'),
-      settingsSearch: requireElement(doc, 'settings-search'),
-      settingsSearchCount: requireElement(doc, 'settings-search-count'),
-      settingsSearchPrevious: requireElement(doc, 'settings-search-previous'),
-      settingsSearchNext: requireElement(doc, 'settings-search-next'),
-      scoreSync: requireElement(doc, 'score-sync'),
-      scoreSyncText: requireElement(doc, 'score-sync-text'),
-      storageTotal: requireElement(doc, 'storage-total'),
-      storageBar: requireElement(doc, 'storage-bar'),
-      storageLegend: requireElement(doc, 'storage-legend'),
-      storageKept: requireElement(doc, 'storage-kept'),
-      storageSmall: requireElement(doc, 'storage-small'),
-      focusSmaller: requireElement(doc, 'focus-smaller'),
-      focusBigger: requireElement(doc, 'focus-bigger'),
-      focusZoom: requireElement(doc, 'focus-zoom'),
-      focusHandLeft: requireElement(doc, 'focus-hand-left'),
-      focusHandRight: requireElement(doc, 'focus-hand-right'),
-      focusHealthFill: requireElement(doc, 'focus-health-fill'),
-      playingAhead: requireElement(doc, 'playing-ahead'),
-      immediateStart: requireElement(doc, 'immediate-start'),
-      dimUnplayed: requireElement(doc, 'dim-unplayed'),
-      pageTurns: requireElement(doc, 'page-turns'),
-      pageTurnsDescription: requireElement(doc, 'page-turns-description'),
-      scoreToday: requireElement(doc, 'score-today'),
-      scoreTodayText: requireElement(doc, 'score-today-text'),
-      scoreWeek: requireElement(doc, 'score-week'),
-      scoreModes: requireElement(doc, 'score-modes'),
-      scorePages: requireElement(doc, 'score-pages'),
-      scorePageBack: requireElement(doc, 'score-page-back'),
-      scorePageOn: requireElement(doc, 'score-page-on'),
-      scorePageAt: requireElement(doc, 'score-page-at'),
-      hearOtherHand: requireElement(doc, 'hear-other-hand'),
-      rushingCounts: requireElement(doc, 'rushing-counts'),
-      markListening: requireElement(doc, 'mark-listening'),
-      showPlaybackNotes: requireElement(doc, 'show-playback-notes'),
-      rulerCursor: requireElement(doc, 'ruler-cursor'),
-      rulerStrength: requireElement(doc, 'ruler-strength'),
-      rulerStrengthValue: requireElement(doc, 'ruler-strength-value'),
-      rhythmRuler: requireElement(doc, 'rhythm-ruler'),
-      rhythmRulerDescription: requireElement(doc, 'rhythm-ruler-description'),
-      focusDrawer: requireElement(doc, 'focus-drawer'),
-      focusRow: requireElement(doc, 'focus-row'),
-      focusSpeed: requireElement(doc, 'focus-speed'),
-      focusStop: requireElement(doc, 'focus-stop'),
-      focusKeyboard: requireElement(doc, 'focus-keyboard'),
-      focusRewind: requireElement(doc, 'focus-rewind'),
-      focusSlower: requireElement(doc, 'focus-slower'),
-      focusFaster: requireElement(doc, 'focus-faster'),
-      focusTempo: requireElement(doc, 'focus-tempo'),
-      scoresFresh: requireElement(doc, 'scores-fresh'),
-      scoresFreshRow: requireElement(doc, 'scores-fresh-row'),
-      scoresTools: requireElement(doc, 'scores-tools'),
-      scoresShowScores: requireElement(doc, 'scores-show-scores'),
-      scoresShowSketches: requireElement(doc, 'scores-show-sketches'),
-      scoresShowSolfege: requireElement(doc, 'scores-show-solfege'),
-      solfege: requireElement(doc, 'solfege'),
-      solfegeComplexKey: requireElement(doc, 'solfege-complex-key'),
-      solfegeComplexScale: requireElement(doc, 'solfege-complex-scale'),
-      solfegeComplexOpen: requireElement(doc, 'solfege-complex-open'),
-      solfegeIntervalsWhich: requireElement(doc, 'solfege-intervals-which'),
-      solfegeIntervalsWay: requireElement(doc, 'solfege-intervals-way'),
-      solfegeIntervalsOpen: requireElement(doc, 'solfege-intervals-open'),
-      scoreHearAgain: requireElement(doc, 'score-hear-again'),
-      scoreAnswers: requireElement(doc, 'score-answers'),
-      scoreAnswersStreak: requireElement(doc, 'score-answers-streak'),
-      scoreAnswersNext: requireElement(doc, 'score-answers-next'),
-      scoreAnswersAgain: requireElement(doc, 'score-answers-again'),
-      scoreAnswersTap: requireElement(doc, 'score-answers-tap'),
-      scoreAnswersAsks: requireElement(doc, 'score-answers-asks'),
-      scoreAnswersParts: requireElement(doc, 'score-answers-parts'),
-      solfegeIntervalsNameThem: requireElement(doc, 'solfege-intervals-name-them'),
-      solfegeIntervalsHearName: requireElement(doc, 'solfege-intervals-hear-name'),
-      solfegeChordsAsks: requireElement(doc, 'solfege-chords-asks'),
-      solfegeChordsOpen: requireElement(doc, 'solfege-chords-open'),
-      solfegeChordsByEar: requireElement(doc, 'solfege-chords-by-ear'),
-      solfegeFunctionsByEar: requireElement(doc, 'solfege-functions-by-ear'),
-      solfegeCadencesKey: requireElement(doc, 'solfege-cadences-key'),
-      solfegeCadencesMode: requireElement(doc, 'solfege-cadences-mode'),
-      solfegeCadencesOpen: requireElement(doc, 'solfege-cadences-open'),
-      solfegeCadencesByEar: requireElement(doc, 'solfege-cadences-by-ear'),
-      solfegeRhythmLevel: requireElement(doc, 'solfege-rhythm-level'),
-      solfegeRhythmOpen: requireElement(doc, 'solfege-rhythm-open'),
-      solfegeRhythmRead: requireElement(doc, 'solfege-rhythm-read'),
-      solfegeKeysAs: requireElement(doc, 'solfege-keys-as'),
-      solfegeKeysOpen: requireElement(doc, 'solfege-keys-open'),
-      solfegeFunctionsKey: requireElement(doc, 'solfege-functions-key'),
-      solfegeFunctionsMode: requireElement(doc, 'solfege-functions-mode'),
-      solfegeFunctionsOpen: requireElement(doc, 'solfege-functions-open'),
-      solfegeProgressionsWhich: requireElement(doc, 'solfege-progressions-which'),
-      solfegeProgressionsKey: requireElement(doc, 'solfege-progressions-key'),
-      solfegeProgressionsMode: requireElement(doc, 'solfege-progressions-mode'),
-      solfegeProgressionsWhere: requireElement(doc, 'solfege-progressions-where'),
-      solfegeProgressionsOpen: requireElement(doc, 'solfege-progressions-open'),
-      solfegeTransposeKey: requireElement(doc, 'solfege-transpose-key'),
-      solfegeTransposeMode: requireElement(doc, 'solfege-transpose-mode'),
-      solfegeTransposeBy: requireElement(doc, 'solfege-transpose-by'),
-      solfegeTransposeOpen: requireElement(doc, 'solfege-transpose-open'),
-      solfegeDictationKey: requireElement(doc, 'solfege-dictation-key'),
-      solfegeDictationMode: requireElement(doc, 'solfege-dictation-mode'),
-      solfegeDictationBars: requireElement(doc, 'solfege-dictation-bars'),
-      solfegeDictationRhythm: requireElement(doc, 'solfege-dictation-rhythm'),
-      solfegeDictationOpen: requireElement(doc, 'solfege-dictation-open'),
-      solfegeDictationName: requireElement(doc, 'solfege-dictation-hear-name'),
-      sketchesList: requireElement(doc, 'sketches-list'),
-      sketchesEmpty: requireElement(doc, 'sketches-empty'),
-      sketchesNew: requireElement(doc, 'sketches-new'),
-      scoresRung: requireElement(doc, 'scores-rung'),
-      scoresExercise: requireElement(doc, 'scores-exercise'),
-      sheetExercise: requireElement(doc, 'sheet-exercise'),
-      exerciseClose: requireElement(doc, 'exercise-close'),
-      ladderTrack: requireElement(doc, 'ladder-track'),
-      grades: requireElement(doc, 'grades'),
-      gradeNew: requireElement(doc, 'grade-new'),
-      gradeNotYet: requireElement(doc, 'grade-not-yet'),
-      midiStatus: requireElement(doc, 'midi-status'),
-      pedalStatus: requireElement(doc, 'pedal-status'),
-      connectMidi: requireElement(doc, 'connect-midi'),
-      midiInput: requireElement(doc, 'midi-input'),
-      midiHint: requireElement(doc, 'midi-hint'),
-      result: requireElement(doc, 'result'),
-      drill: requireElement(doc, 'drill'),
-      verdictFresh: requireElement(doc, 'verdict-fresh'),
-      focusKeep: requireElement(doc, 'focus-keep'),
-      focusKeepText: requireElement(doc, 'focus-keep-text'),
-      focusRecord: requireElement(doc, 'focus-record'),
-      focusRecordEye: requireElement(doc, 'focus-record-eye'),
-      focusTakes: requireElement(doc, 'focus-takes'),
-      focusScores: requireElement(doc, 'focus-scores'),
-      sheetMetronome: requireElement(doc, 'sheet-metronome'),
-      metronomeClose: requireElement(doc, 'metronome-close'),
-      sheetTakes: requireElement(doc, 'sheet-takes'),
-      sheetScores: requireElement(doc, 'sheet-scores'),
-      scoreReading: requireElement(doc, 'score-reading'),
-      sheetRoll: requireElement(doc, 'sheet-roll'),
-      rollBody: requireElement(doc, 'roll-body'),
-      rollKeep: requireElement(doc, 'roll-keep'),
-      rollEdit: requireElement(doc, 'roll-edit'),
-      rollPassage: requireElement(doc, 'roll-passage'),
-      rollVelocity: requireElement(doc, 'roll-velocity'),
-      rollVelocityLevel: requireElement(doc, 'roll-velocity-level'),
-      rollVelocityAs: requireElement(doc, 'roll-velocity-as'),
-      rollDynamics: requireElement(doc, 'roll-dynamics'),
-      rollVelocityTicks: requireElement(doc, 'roll-velocity-ticks'),
-      rollVelocitySaid: requireElement(doc, 'roll-velocity-said'),
-      rollHands: requireElement(doc, 'roll-hands'),
-      rollMute: requireElement(doc, 'roll-mute'),
-      rollSketchStart: requireElement(doc, 'roll-sketch-start'),
-      rollAuthorGroup: requireElement(doc, 'roll-author-group'),
-      rollAuthor: requireElement(doc, 'roll-author'),
-      rollKey: requireElement(doc, 'roll-key'),
-      rollScale: requireElement(doc, 'roll-scale'),
-      rollHearScale: requireElement(doc, 'roll-hear-scale'),
-      rollMetre: requireElement(doc, 'roll-metre'),
-      rollTempo: requireElement(doc, 'roll-tempo'),
-      rollHearPace: requireElement(doc, 'roll-hear-pace'),
-      rollHandLeft: requireElement(doc, 'roll-hand-left'),
-      rollHandPitch: requireElement(doc, 'roll-hand-pitch'),
-      rollHandRight: requireElement(doc, 'roll-hand-right'),
-      rollQuantize: requireElement(doc, 'roll-quantize'),
-      rollHumanize: requireElement(doc, 'roll-humanize'),
-      rollDelete: requireElement(doc, 'roll-delete'),
-      rollSelect: requireElement(doc, 'roll-select'),
-      rollDrums: requireElement(doc, 'roll-drums'),
-      rollDrumsHeard: requireElement(doc, 'roll-drums-heard'),
-      rollDrumLoop: requireElement(doc, 'roll-drum-loop'),
-      rollUndo: requireElement(doc, 'roll-undo'),
-      rollRedo: requireElement(doc, 'roll-redo'),
-      rollChordsOpen: requireElement(doc, 'roll-chords-open'),
-      rollChartOpen: requireElement(doc, 'roll-chart-open'),
-      rollGoals: [...doc.querySelectorAll<HTMLButtonElement>('.roll-goals__goal')],
-      rollGoalsSays: requireElement(doc, 'roll-goals-says'),
-      rollChart: requireElement(doc, 'roll-chart'),
-      rollMark: requireElement(doc, 'roll-mark'),
-      sheetRollMark: requireElement(doc, 'sheet-roll-mark'),
-      rollMarkTitle: requireElement(doc, 'roll-mark-title'),
-      rollMarkMetre: requireElement(doc, 'roll-mark-metre'),
-      rollMarkKey: requireElement(doc, 'roll-mark-key'),
-      rollMarkScale: requireElement(doc, 'roll-mark-scale'),
-      rollMarkHearScale: requireElement(doc, 'roll-mark-hear-scale'),
-      rollMarkTempo: requireElement(doc, 'roll-mark-tempo'),
-      rollMarkTap: requireElement(doc, 'roll-mark-tap'),
-      rollMarkHearPace: requireElement(doc, 'roll-mark-hear-pace'),
-      rollMarkDynamic: requireElement(doc, 'roll-mark-dynamic'),
-      rollMarkSection: requireElement(doc, 'roll-mark-section'),
-      rollMarkReached: requireElement(doc, 'roll-mark-reached'),
-      rollMarkRemove: requireElement(doc, 'roll-mark-remove'),
-      rollMarkInsert: requireElement(doc, 'roll-mark-insert'),
-      rollMarkDeleteBar: requireElement(doc, 'roll-mark-delete-bar'),
-      rollMarkYes: requireElement(doc, 'roll-mark-yes'),
-      rollMarkNo: requireElement(doc, 'roll-mark-no'),
-      rollChords: requireElement(doc, 'roll-chords'),
-      rollSide: requireElement(doc, 'roll-side'),
-      rollCircle: requireElement(doc, 'roll-circle'),
-      rollCircleNames: requireElement(doc, 'roll-circle-names'),
-      rollCircleKeysShown: requireElement(doc, 'roll-circle-keys-shown'),
-      rollCircleKeys: requireElement(doc, 'roll-circle-keys'),
-      rollCircleDraft: requireElement(doc, 'roll-circle-draft'),
-      rollCircleDraftYes: requireElement(doc, 'roll-circle-draft-yes'),
-      rollCircleDraftNo: requireElement(doc, 'roll-circle-draft-no'),
-      rollChordsOfTheKey: requireElement(doc, 'roll-chords-of-the-key'),
-      rollChordsList: requireElement(doc, 'roll-chords-list'),
-      chordFinder: requireElement(doc, 'chord-finder'),
-      chordFinderOpen: requireElement(doc, 'chord-finder-open'),
-      chordFinderSizes: [...doc.querySelectorAll<HTMLButtonElement>('.chord-finder__size')],
-      chordFinderSays: requireElement(doc, 'chord-finder-says'),
-      chordFinderList: requireElement(doc, 'chord-finder-list'),
-      chordFinderWrite: requireElement(doc, 'chord-finder-write'),
-      rollChordsKeep: requireElement(doc, 'roll-chords-keep'),
-      rollChordsForget: requireElement(doc, 'roll-chords-forget'),
-      rollCopyChosen: requireElement(doc, 'roll-copy-chosen'),
-      rollArpeggioUp: requireElement(doc, 'roll-arpeggio-up'),
-      rollArpeggioDown: requireElement(doc, 'roll-arpeggio-down'),
-      rollArpeggioUpAndDown: requireElement(doc, 'roll-arpeggio-up-and-down'),
-      rollPaste: requireElement(doc, 'roll-paste'),
-      rollTitle: requireElement(doc, 'roll-title'),
-      rollBox: requireElement(doc, 'roll-box'),
-      rollChord: requireElement(doc, 'roll-chord'),
-      rollChordHeld: requireElement(doc, 'roll-chord-held'),
-      rollChordHeldName: requireElement(doc, 'roll-chord-held-name'),
-      rollRename: requireElement(doc, 'roll-rename'),
-      rollMap: requireElement(doc, 'roll-map'),
-      rollMapWindow: requireElement(doc, 'roll-map-window'),
-      rollMapHead: requireElement(doc, 'roll-map-head'),
-      rollPitchMap: requireElement(doc, 'roll-pitch-map'),
-      rollPitchMapWindow: requireElement(doc, 'roll-pitch-map-window'),
-      rollFrom: requireElement(doc, 'roll-from'),
-      rollTo: requireElement(doc, 'roll-to'),
-      rollPassageWhat: requireElement(doc, 'roll-passage-what'),
-      rollPractise: requireElement(doc, 'roll-practise'),
-      rollZoom: requireElement(doc, 'roll-zoom'),
-      rollSnap: requireElement(doc, 'roll-snap'),
-      rollGhosts: requireElement(doc, 'roll-ghosts'),
-      rollSlips: requireElement(doc, 'roll-slips'),
-      rollScrollPlayback: requireElement(doc, 'roll-scroll-playback'),
-      rollSounds: requireElement(doc, 'roll-sounds'),
-      rollHeadAt: requireElement(doc, 'roll-head-at'),
-      rollHeadAtValue: requireElement(doc, 'roll-head-at-value'),
-      rollOptions: requireElement(doc, 'roll-options'),
-      sheetRollOptions: requireElement(doc, 'sheet-roll-options'),
-      rollOptionsClose: requireElement(doc, 'roll-options-close'),
-      rollSpeed: requireElement(doc, 'roll-speed'),
-      rollClick: requireElement(doc, 'roll-click'),
-      rollGrid: requireElement(doc, 'roll-grid'),
-      rollPlay: requireElement(doc, 'roll-play'),
-      rollPlayIcon: requireElement(doc, 'roll-play-icon'),
-      rollStop: requireElement(doc, 'roll-stop'),
-      rollRecord: requireElement(doc, 'roll-record'),
-      rollStopIcon: requireElement(doc, 'roll-stop-icon'),
-      rollClose: requireElement(doc, 'roll-close'),
-      sheetSettings: requireElement(doc, 'sheet-settings'),
-      settingsSections: requireElement(doc, 'settings-sections'),
-      sheetPlaces: requireElement(doc, 'sheet-places'),
-      focusPlaces: requireElement(doc, 'focus-places'),
-      focusRoll: requireElement(doc, 'focus-roll'),
-      focusSketch: requireElement(doc, 'focus-sketch'),
-      placesClose: requireElement(doc, 'places-close'),
-      sheetModes: requireElement(doc, 'sheet-modes'),
-      modesGrid: requireElement(doc, 'modes-grid'),
-      frameChoices: [
-        ...requireElement(doc, 'modes-grid').querySelectorAll<HTMLButtonElement>('button[data-frame]'),
-      ],
-      modesClose: requireElement(doc, 'modes-close'),
-      focusModes: requireElement(doc, 'focus-modes'),
-      settingsMetronome: requireElement(doc, 'settings-metronome'),
-      focusSettings: requireElement(doc, 'focus-settings'),
-      settingsClose: requireElement(doc, 'settings-close'),
-      takesClose: requireElement(doc, 'takes-close'),
-      scoresClose: requireElement(doc, 'scores-close'),
-      takesEmpty: requireElement(doc, 'takes-empty'),
-      takeTransport: requireElement(doc, 'take-transport'),
-      takeOnTheKeys: requireElement(doc, 'take-on-the-keys'),
-      takeOffTheKeys: requireElement(doc, 'take-off-the-keys'),
-      takeOnKeys: requireElement(doc, 'take-on-keys'),
-      replayOnKeys: requireElement(doc, 'replay-on-keys'),
-      listenOnKeys: requireElement(doc, 'listen-on-keys'),
-      listenGoesOn: requireElement(doc, 'listen-goes-on'),
-      listenGoesOnIcon: requireElement(doc, 'listen-goes-on-icon'),
-      listenPrevious: requireElement(doc, 'listen-previous'),
-      listenNext: requireElement(doc, 'listen-next'),
-      listenPosition: requireElement(doc, 'listen-position'),
-      listenScrub: requireElement(doc, 'listen-scrub'),
-      listenDuration: requireElement(doc, 'listen-duration'),
-      replayPosition: requireElement(doc, 'replay-position'),
-      replayScrub: requireElement(doc, 'replay-scrub'),
-      replayDuration: requireElement(doc, 'replay-duration'),
-      takePlay: requireElement(doc, 'take-play'),
-      takePlayIcon: requireElement(doc, 'take-play-icon'),
-      takePosition: requireElement(doc, 'take-position'),
-      takeDuration: requireElement(doc, 'take-duration'),
-      takeScrub: requireElement(doc, 'take-scrub'),
-      scoresEmpty: requireElement(doc, 'scores-empty'),
-      scoresAdded: requireElement(doc, 'scores-added'),
-      sheetConfirm: requireElement(doc, 'sheet-confirm'),
-      confirmText: requireElement(doc, 'confirm-text'),
-      confirmYes: requireElement(doc, 'confirm-yes'),
-      confirmNo: requireElement(doc, 'confirm-no'),
-      scoresList: requireElement(doc, 'scores-list'),
-      scoresOrder: requireElement(doc, 'scores-order'),
-      sheetStars: requireElement(doc, 'sheet-stars'),
-      starsText: requireElement(doc, 'stars-text'),
-      starsValue: requireElement(doc, 'stars-value'),
-      starsNone: requireElement(doc, 'stars-none'),
-      starsNo: requireElement(doc, 'stars-no'),
-      starsYes: requireElement(doc, 'stars-yes'),
-      scoresSearch: requireElement(doc, 'scores-search'),
-      sheetReadings: requireElement(doc, 'sheet-readings'),
-      readingsList: requireElement(doc, 'readings-list'),
-      readingsEmpty: requireElement(doc, 'readings-empty'),
-      readingsBest: requireElement(doc, 'readings-best'),
-      readingsThisPiece: requireElement(doc, 'readings-this-piece'),
-      readingsThrough: requireElement(doc, 'readings-through'),
-      sheetReading: requireElement(doc, 'sheet-reading'),
-      readingTitle: requireElement(doc, 'reading-title'),
-      readingWhat: requireElement(doc, 'reading-what'),
-      readingRoll: requireElement(doc, 'reading-roll'),
-      readingReplay: requireElement(doc, 'reading-replay'),
-      replayKeys: requireElement(doc, 'replay-keys'),
-      readingDelete: requireElement(doc, 'reading-delete'),
-      readingClose: requireElement(doc, 'reading-close'),
-      readingsClose: requireElement(doc, 'readings-close'),
-      focusReadings: requireElement(doc, 'focus-readings'),
-      sheetOffer: requireElement(doc, 'sheet-offer'),
-      offerText: requireElement(doc, 'offer-text'),
-      offerTake: requireElement(doc, 'offer-take'),
-      offerKeep: requireElement(doc, 'offer-keep'),
-      offerLater: requireElement(doc, 'offer-later'),
-      sheetVersions: requireElement(doc, 'sheet-versions'),
-      versionsText: requireElement(doc, 'versions-text'),
-      versionsList: requireElement(doc, 'versions-list'),
-      versionsEmpty: requireElement(doc, 'versions-empty'),
-      versionsClose: requireElement(doc, 'versions-close'),
-      sheetRename: requireElement(doc, 'sheet-rename'),
-      renameText: requireElement(doc, 'rename-text'),
-      renameName: requireElement(doc, 'rename-name'),
-      renameProblem: requireElement(doc, 'rename-problem'),
-      confirmTyped: requireElement(doc, 'confirm-typed'),
-      renameYes: requireElement(doc, 'rename-yes'),
-      renameNo: requireElement(doc, 'rename-no'),
-      whatOpens: requireElement(doc, 'what-opens'),
-      whatOpensDescription: requireElement(doc, 'what-opens-description'),
-      scoresClear: requireElement(doc, 'scores-clear'),
-      takesList: requireElement(doc, 'takes-list'),
-      takesClear: requireElement(doc, 'takes-clear'),
-      takesKeptOnly: requireElement(doc, 'takes-kept-only'),
-      scoresAdd: requireElement(doc, 'scores-add'),
-      scoreFile: requireElement(doc, 'score-file'),
-      ladderDown: requireElement(doc, 'ladder-down'),
-      ladderUp: requireElement(doc, 'ladder-up'),
-      ladderStep: requireElement(doc, 'ladder-step'),
-      ladderDescription: requireElement(doc, 'ladder-description'),
-      preset: requireElement(doc, 'preset'),
-      presetDescription: requireElement(doc, 'preset-description'),
-      rhythm: requireElement(doc, 'rhythm'),
-      rhythmDescription: requireElement(doc, 'rhythm-description'),
-      key: requireElement(doc, 'key'),
-      timeSignature: requireElement(doc, 'time-signature'),
-      measures: requireElement(doc, 'measures'),
-      measuresValue: requireElement(doc, 'measures-value'),
-      tempo: requireElement(doc, 'tempo'),
-      tempoValue: requireElement(doc, 'tempo-value'),
-      click: requireElement(doc, 'click'),
-      clickDescription: requireElement(doc, 'click-description'),
-      clickNotesGroup: requireElement(doc, 'click-notes-group'),
-      clickNotes: requireElement(doc, 'click-notes'),
-      dropout: requireElement(doc, 'dropout'),
-      dropoutDescription: requireElement(doc, 'dropout-description'),
-      focusFrom: requireElement(doc, 'focus-from'),
-      focusTo: requireElement(doc, 'focus-to'),
-      focusBars: requireElement(doc, 'focus-bars'),
-      focusWhole: requireElement(doc, 'focus-whole'),
-      preview: requireElement(doc, 'preview'),
-      previewValue: requireElement(doc, 'preview-value'),
-      countIn: requireElement(doc, 'count-in'),
-      passageList: requireElement(doc, 'passage-list'),
-      passageEmpty: requireElement(doc, 'passage-empty'),
-      passageName: requireElement(doc, 'passage-name'),
-      passageSave: requireElement(doc, 'passage-save'),
-      clickSilences: requireElement(doc, 'click-silences'),
-      clickSilencesDescription: requireElement(doc, 'click-silences-description'),
-      countInRun: requireElement(doc, 'count-in-run'),
-      countInPlayback: requireElement(doc, 'count-in-playback'),
-      countInPlaybackDescription: requireElement(doc, 'count-in-playback-description'),
-      metronomeTap: requireElement(doc, 'metronome-tap'),
-      metronomeTapDescription: requireElement(doc, 'metronome-tap-description'),
-      countInValue: requireElement(doc, 'count-in-value'),
-      tolerance: requireElement(doc, 'tolerance'),
-      latency: requireElement(doc, 'latency'),
-      latencyValue: requireElement(doc, 'latency-value'),
-      latencyMeasure: requireElement(doc, 'latency-measure'),
-      latencyTest: requireElement(doc, 'latency-test'),
-      latencyDescription: requireElement(doc, 'latency-description'),
-      saveBackup: requireElement(doc, 'save-backup'),
-      openBackup: requireElement(doc, 'open-backup'),
-      backupFile: requireElement(doc, 'backup-file'),
-      backupDescription: requireElement(doc, 'backup-description'),
-      saveJudging: requireElement(doc, 'save-judging'),
-      copyJudging: requireElement(doc, 'copy-judging'),
-      saveTimings: requireElement(doc, 'save-timings'),
-      copyTimings: requireElement(doc, 'copy-timings'),
-      toleranceValue: requireElement(doc, 'tolerance-value'),
-      zoom: requireElement(doc, 'zoom'),
-      zoomValue: requireElement(doc, 'zoom-value'),
-      showPlayed: requireElement(doc, 'show-played'),
-      theme: requireElement(doc, 'theme'),
-      darkSystemTheme: requireElement(doc, 'dark-system-theme'),
-      showPlayedDescription: requireElement(doc, 'show-played-description'),
-      readAhead: requireElement(doc, 'read-ahead'),
-      readAheadDescription: requireElement(doc, 'read-ahead-description'),
-      cursorListening: requireElement(doc, 'cursor-listening'),
-      cursorRest: requireElement(doc, 'cursor-rest'),
-      sampleLoading: requireElement(doc, 'sample-loading'),
-      instrumentSound: requireElement(doc, 'instrument-sound'),
-      soundFontFile: requireElement(doc, 'soundfont-file'),
-      instrumentSoundHint: requireElement(doc, 'instrument-sound-hint'),
-      sampleLoadingHint: requireElement(doc, 'sample-loading-hint'),
-      networkState: requireElement(doc, 'network-state'),
-      metronomeVolume: requireElement(doc, 'metronome-volume'),
-      metronomeVolumeValue: requireElement(doc, 'metronome-volume-value'),
-      soundMetronomeVolume: requireElement(doc, 'sound-metronome-volume'),
-      soundMetronomeVolumeValue: requireElement(doc, 'sound-metronome-volume-value'),
-      instrumentVolume: requireElement(doc, 'instrument-volume'),
-      instrumentVolumeValue: requireElement(doc, 'instrument-volume-value'),
-      learnKnob: requireElement(doc, 'learn-knob'),
-      knobStatus: requireElement(doc, 'knob-status'),
-      learnMetronomeKnob: requireElement(doc, 'learn-metronome-knob'),
-      metronomeKnobStatus: requireElement(doc, 'metronome-knob-status'),
-      pitchClass: requireElement(doc, 'pitch-class'),
-      audioFeedback: requireElement(doc, 'audio-feedback'),
-      computerKeyboard: requireElement(doc, 'computer-keyboard'),
-    };
+    this.el = theElementsOfThePage(doc);
     this.circleDrawing = drawTheCircle(doc);
     // Over the keys, which stand under it.
     this.el.rollCircleKeys.before(this.circleDrawing);
@@ -1757,7 +469,7 @@ export class AppView {
     keepTheTrail((lines) => {
       this.runtime.trail.keep(lines);
     });
-    this.populateSelects();
+    this.settingsControls.populateSelects();
     this.bindControls();
     this.bindTransport();
     this.bindControllerEvents();
@@ -1843,23 +555,6 @@ export class AppView {
   }
 
   /**
-   * Writes the click back to the score it was chosen for.
-   *
-   * The score being read, found the way the passages beside it are found - by
-   * the title of what is open - so that nothing has to carry an id around for
-   * this. Nothing kept, nothing remembered: a generated exercise is not a
-   * piece anybody comes back to.
-   */
-  private async letTheScoreKeepTheClick(pattern: ClickPattern): Promise<void> {
-    const opened = this.runtime.controller.openedExercise;
-    const kept = this.runtime.scores.list().find((score) => score.title === opened?.title);
-    if (kept === undefined) {
-      return;
-    }
-    await this.runtime.scores.keepTheClick(kept.id, pattern, Date.now());
-  }
-
-  /**
    * Shows the top of the next page only while there is music moving.
    *
    * It exists to soften a page turn, and nothing is about to turn when
@@ -1901,182 +596,14 @@ export class AppView {
     });
   }
 
-  private populateSelects(): void {
-    fillSelect(
-      this.el.preset,
-      this.runtime.presets.list().map((preset) => ({ value: preset.id, label: preset.label })),
-      this.runtime.controller.settings.presetId,
-    );
-    fillSelect(
-      this.el.rhythm,
-      this.runtime.rhythms
-        .list()
-        .map((profile) => ({ value: profile.id, label: profile.label })),
-      this.runtime.controller.settings.rhythmProfileId,
-    );
-    fillSelect(
-      this.el.click,
-      CLICK_PATTERNS.map((pattern) => ({ value: pattern, label: CLICK_LABELS[pattern] })),
-      this.runtime.controller.settings.clickPattern,
-    );
-    fillSelect(
-      this.el.clickNotes,
-      CLICK_NOTES_OF.map((whose) => ({ value: whose, label: CLICK_NOTES_LABELS[whose] })),
-      this.runtime.controller.settings.clickNotesOf,
-    );
-    fillSelect(
-      this.el.dropout,
-      CLICK_WHEN_CHOICES.map((choice) => ({ value: choice, label: CLICK_WHEN_LABELS[choice] })),
-      this.runtime.controller.settings.clickWhen,
-    );
-    fillSelect(
-      this.el.rhythmRuler,
-      RULER_DIVISIONS.map((choice) => ({ value: choice, label: RULER_LABELS[choice] })),
-      this.runtime.controller.settings.rhythmRuler,
-    );
-    // "Never" belongs to the length rather than to the when: nought bars is
-    // no count-in, and two answers for one thing would let them disagree.
-    fillSelect(
-      this.el.clickSilences,
-      CLICK_SILENCES.map((choice) => ({ value: choice, label: CLICK_SILENCE_LABELS[choice] })),
-      this.runtime.controller.settings.clickSilences,
-    );
-    fillSelect(
-      this.el.countInRun,
-      (['once', 'every'] as const).map((choice) => ({
-        value: choice,
-        label: COUNT_IN_RUN_LABELS[choice],
-      })),
-      this.runtime.controller.settings.countInRun,
-    );
-    fillSelect(
-      this.el.countInPlayback,
-      COUNT_IN_WHEN.map((choice) => ({ value: choice, label: COUNT_IN_RUN_LABELS[choice] })),
-      this.runtime.controller.settings.countInPlayback,
-    );
-    fillSelect(
-      this.el.pageTurns,
-      PAGE_TURNS.map((choice) => ({ value: choice, label: PAGE_TURN_LABELS[choice] })),
-      this.runtime.controller.settings.pageTurns,
-    );
-    fillSelect(
-      this.el.whatOpens,
-      WHAT_OPENS.map((choice) => ({ value: choice, label: OPENING_LABELS[choice] })),
-      this.runtime.controller.settings.whatOpens,
-    );
-    fillSelect(
-      this.el.metronomeTap,
-      METRONOME_TAPS.map((choice) => ({ value: choice, label: METRONOME_TAP_LABELS[choice] })),
-      this.runtime.controller.settings.metronomeTap,
-    );
-    for (const select of [this.el.restEvery, this.el.restEverySettings]) {
-      fillSelect(
-        select,
-        REST_INTERVALS.map((choice) => ({ ...choice })),
-        String(this.runtime.controller.settings.restEveryMinutes),
-      );
-    }
-    fillSelect(
-      this.el.theme,
-      THEMES.map((choice) => ({ value: choice, label: THEME_LABELS[choice] })),
-      this.runtime.controller.settings.theme,
-    );
-    fillSelect(
-      this.el.darkSystemTheme,
-      DARK_SYSTEM_THEMES.map((choice) => ({ value: choice, label: THEME_LABELS[choice] })),
-      this.runtime.controller.settings.darkSystemTheme,
-    );
-    fillSelect(
-      this.el.showPlayed,
-      PLAYED_NOTE_DISPLAYS.map((choice) => ({ value: choice, label: PLAYED_NOTE_LABELS[choice] })),
-      this.runtime.controller.settings.playedNotes,
-    );
-    fillSelect(
-      this.el.readAhead,
-      READ_AHEAD_CHOICES.map((choice) => ({ value: choice.value, label: choice.label })),
-      readAheadValue(this.runtime.controller.settings.readAheadSteps),
-    );
-    fillSelect(
-      this.el.key,
-      COMMON_KEYS.map((key) => ({ value: keyValue(key), label: key.name })),
-      keyValue(this.runtime.controller.settings.key),
-    );
-    fillSelect(
-      this.el.timeSignature,
-      TIME_SIGNATURES.map((value) => ({ value, label: value })),
-      this.runtime.controller.settings.timeSignature.toString(),
-    );
-  }
-
   private bindControls(): void {
     const { controller } = this.runtime;
 
     this.files.listen();
 
-    this.listen(this.el.preset, 'change', () => {
-      if (this.el.preset.value === DRAWN) {
-        return;
-      }
-      controller.updateSettings({ presetId: this.el.preset.value });
-      this.syncControlsFromSettings();
-      void this.reload(true);
-    });
+    this.settingsControls.listenToTheExercise();
 
-    this.listen(this.el.rhythm, 'change', () => {
-      controller.updateSettings({ rhythmProfileId: this.el.rhythm.value });
-      this.syncControlsFromSettings();
-      void this.reload(true);
-    });
-
-    this.listen(this.el.click, 'change', () => {
-      const pattern = this.el.click.value as ClickPattern;
-      controller.updateSettings({ clickPattern: pattern });
-      // And the piece keeps it. Choosing here is the only way this setting
-      // ever moves, so it is the only place that has to remember.
-      void this.letTheScoreKeepTheClick(pattern);
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.clickNotes, 'change', () => {
-      controller.updateSettings({ clickNotesOf: readClickNotesOf(this.el.clickNotes.value) });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.dropout, 'change', () => {
-      controller.updateSettings({ clickWhen: readClickWhen(this.el.dropout.value) });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.key, 'change', () => {
-      if (this.el.key.value === DRAWN) {
-        return;
-      }
-      controller.updateSettings({ key: parseKeyValue(this.el.key.value) });
-      void this.reload(true);
-    });
-
-    this.listen(this.el.timeSignature, 'change', () => {
-      if (this.el.timeSignature.value === DRAWN) {
-        return;
-      }
-      controller.updateSettings({
-        timeSignature: TimeSignature.parse(this.el.timeSignature.value),
-      });
-      void this.reload(true);
-    });
-
-    this.listen(this.el.measures, 'input', () => {
-      this.el.measuresValue.value = this.el.measures.value;
-    });
-
-    this.listen(this.el.measures, 'change', () => {
-      this.applyMeasures(Number.parseInt(this.el.measures.value, 10));
-    });
-
-    // Typing a number reaches lengths that are tedious to drag to.
-    this.listen(this.el.measuresValue, 'change', () => {
-      this.applyMeasures(Number.parseInt(this.el.measuresValue.value, 10));
-    });
+    this.settingsControls.listenToTheClick();
 
     this.paceAndSize.listen();
 
@@ -2117,96 +644,15 @@ export class AppView {
 
     this.drawer.listen();
 
-    this.listen(this.el.countIn, 'input', () => {
-      this.el.countInValue.value = this.el.countIn.value;
-      controller.updateSettings({ countInBars: Number.parseInt(this.el.countIn.value, 10) });
-      // "Only the count-in" means something different once there is not one.
-      this.describeDropout();
-    });
-
     this.pressDelay.listen();
-
-    this.listen(this.el.tolerance, 'input', () => {
-      this.el.toleranceValue.value = this.el.tolerance.value;
-      controller.updateSettings({
-        matchToleranceMs: Number.parseInt(this.el.tolerance.value, 10),
-      });
-    });
 
     this.ladder.listen();
 
     this.colours.listen();
 
-    this.listen(this.el.showPlayed, 'change', () => {
-      controller.updateSettings({ playedNotes: readPlayedNotes(this.el.showPlayed.value) });
-      // Everything that shows this setting has to be told: the switch in the
-      // fullscreen drawer is the same value seen from the stand, and two
-      // controls that disagree about one setting is worse than either.
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.readAhead, 'change', () => {
-      controller.updateSettings({ readAheadSteps: parseReadAhead(this.el.readAhead.value) });
-      this.el.readAheadDescription.textContent = READ_AHEAD_DESCRIPTIONS[this.el.readAhead.value] ?? '';
-      // The veil is also a mode square, and one answer read in two places has
-      // to be written to both: set here and left alone, the square went on
-      // saying the opposite of what the setting said.
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.cursorListening, 'change', () => {
-      controller.updateSettings({ cursorWhileListening: this.el.cursorListening.checked });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.cursorRest, 'change', () => {
-      controller.updateSettings({ cursorAtRest: this.el.cursorRest.checked });
-      this.syncControlsFromSettings();
-    });
+    this.settingsControls.listenToThePage();
 
     this.soundSettings.listen();
-
-    this.listen(this.el.playingAhead, 'change', () => {
-      controller.updateSettings({
-        playingAhead: this.el.playingAhead.value === 'moves-on' ? 'moves-on' : 'a-mistake',
-      });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.immediateStart, 'change', () => {
-      controller.updateSettings({ immediateStart: this.el.immediateStart.checked });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.whatOpens, 'change', () => {
-      controller.updateSettings({ whatOpens: readWhatOpens(this.el.whatOpens.value) });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.metronomeTap, 'change', () => {
-      controller.updateSettings({ metronomeTap: readMetronomeTap(this.el.metronomeTap.value) });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.clickSilences, 'change', () => {
-      const wanted = this.el.clickSilences.value as ClickSilence;
-      controller.updateSettings({
-        clickSilences: CLICK_SILENCES.includes(wanted) ? wanted : 'nothing',
-      });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.countInRun, 'change', () => {
-      controller.updateSettings({ countInRun: readCountIn(this.el.countInRun.value, 'every') });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.countInPlayback, 'change', () => {
-      controller.updateSettings({
-        countInPlayback: readCountIn(this.el.countInPlayback.value, 'never'),
-      });
-      this.syncControlsFromSettings();
-    });
 
     this.readings.listen();
 
@@ -2242,53 +688,6 @@ export class AppView {
 
     this.todaysPractice.listen();
 
-    this.listen(this.el.rulerStrength, 'input', () => {
-      controller.updateSettings({ rulerStrength: Number(this.el.rulerStrength.value) / 100 });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.rulerCursor, 'change', () => {
-      controller.updateSettings({ rulerCursor: this.el.rulerCursor.checked });
-      this.syncControlsFromSettings();
-      if (!this.el.rulerCursor.checked) {
-        this.metronomeOnThePage.forgetTheBeats();
-      }
-    });
-
-    this.listen(this.el.rhythmRuler, 'change', () => {
-      controller.updateSettings({ rhythmRuler: readRuler(this.el.rhythmRuler.value) });
-      this.syncControlsFromSettings();
-      // The page is engraved differently for a ruled score - room is made in
-      // every bar for the beats to stand at even distances - so this is one
-      // of the few settings that has to be drawn again to be seen.
-      void this.reload(false);
-    });
-
-    this.listen(this.el.hearOtherHand, 'change', () => {
-      controller.updateSettings({ hearTheOtherHand: this.el.hearOtherHand.checked });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.rushingCounts, 'change', () => {
-      controller.updateSettings({ rushingCounts: this.el.rushingCounts.checked });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.markListening, 'change', () => {
-      controller.updateSettings({ markWhileListening: this.el.markListening.checked });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.showPlaybackNotes, 'change', () => {
-      controller.updateSettings({ showPlaybackNotes: this.el.showPlaybackNotes.checked });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.pageTurns, 'change', () => {
-      controller.updateSettings({ pageTurns: readPageTurns(this.el.pageTurns.value) });
-      this.syncControlsFromSettings();
-    });
-
     this.listen(this.el.scorePageBack, 'click', () => {
       this.runtime.renderer.turnPages(-1);
       this.showThePages();
@@ -2297,14 +696,6 @@ export class AppView {
     this.listen(this.el.scorePageOn, 'click', () => {
       this.runtime.renderer.turnPages(1);
       this.showThePages();
-    });
-
-    this.listen(this.el.dimUnplayed, 'change', () => {
-      controller.updateSettings({ dimUnplayed: this.el.dimUnplayed.checked });
-    });
-
-    this.listen(this.el.pitchClass, 'change', () => {
-      controller.updateSettings({ pitchClassOnly: this.el.pitchClass.checked });
     });
 
     this.keyboard.listen();
@@ -2322,14 +713,6 @@ export class AppView {
 
     this.bindSheets();
     this.backup.bindBackup();
-
-    this.listen(this.el.preview, 'input', () => {
-      this.el.previewValue.value = this.el.preview.value;
-      controller.updateSettings({ previewSeconds: Number.parseInt(this.el.preview.value, 10) });
-      // Asking for a look while staring at the page would be asking for
-      // nothing, so the page goes back under until the look is taken.
-      this.applyScoreCover();
-    });
 
     // The hint is the thing to press. A browser will only start audio inside a
     // gesture it believes in, and the page cannot manufacture one - so rather
@@ -2459,16 +842,6 @@ export class AppView {
       this.rewindToTheStart();
     });
 
-    this.listen(this.el.repeatNumbers, 'change', () => {
-      controller.updateSettings({ showRepeatNumbers: this.el.repeatNumbers.checked });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.traceTheStart, 'change', () => {
-      controller.updateSettings({ traceTheStart: this.el.traceTheStart.checked });
-      this.syncControlsFromSettings();
-    });
-
     this.listen(this.el.driveSync, 'click', () => {
       void this.driveSyncing.syncWithTheDrive();
     });
@@ -2480,22 +853,6 @@ export class AppView {
 
     this.listen(this.el.scoreSync, 'click', () => {
       void this.driveSyncing.syncWithTheDrive();
-    });
-
-    this.listen(this.el.yourName, 'change', () => {
-      controller.updateSettings({ yourName: this.el.yourName.value.trim() });
-      this.syncControlsFromSettings();
-    });
-
-    this.listen(this.el.offerToSync, 'change', () => {
-      controller.updateSettings({ offerToSync: this.el.offerToSync.checked });
-      this.syncControlsFromSettings();
-      this.driveSyncing.offerToSync();
-    });
-
-    this.listen(this.el.pagedScore, 'change', () => {
-      controller.updateSettings({ pagedScore: this.el.pagedScore.checked });
-      this.syncControlsFromSettings();
     });
 
     this.subscriptions.push(
@@ -3359,27 +1716,6 @@ export class AppView {
   }
 
   /**
-   * Accepts a bar count from either the slider or the box.
-   *
-   * Typed input can be empty, negative or absurd, so it is clamped to what the
-   * generator will actually accept and both controls are put back in step.
-   */
-  private applyMeasures(requested: number): void {
-    const bounded = Number.isFinite(requested)
-      ? Math.min(MAX_BARS, Math.max(MIN_BARS, Math.round(requested)))
-      : this.runtime.controller.settings.measures;
-
-    this.el.measures.value = String(bounded);
-    this.el.measuresValue.value = String(bounded);
-
-    if (bounded === this.runtime.controller.settings.measures) {
-      return;
-    }
-    this.runtime.controller.updateSettings({ measures: bounded });
-    void this.reload(true);
-  }
-
-  /**
    * Draws a sketch again as it is kept now, where it is the one in the
    * editor and something other than the editor changed it: the notes chosen
    * let go of, since they were chosen among notes that are not there now.
@@ -3447,183 +1783,36 @@ export class AppView {
 
   syncControlsFromSettings(): void {
     const settings = this.runtime.controller.settings;
-    this.el.preset.value = settings.presetId;
-    this.el.rhythm.value = settings.rhythmProfileId;
-    this.el.key.value = keyValue(settings.key);
-    this.el.timeSignature.value = settings.timeSignature.toString();
-    // After the settings' own key, which a rung that draws does not use.
-    const draws = this.runtime.controller.ladderStep?.draws;
-    offerTheDraw(
-      this.el.preset,
-      draws?.materials === undefined
-        ? null
-        : drawnFrom(
-            draws.materials.map((id) => this.runtime.presets.get(id).label),
-            'materials',
-          ),
-    );
-    offerTheDraw(
-      this.el.key,
-      draws?.keys === undefined ? null : drawnFrom(draws.keys.map((key) => key.name), 'keys'),
-    );
-    offerTheDraw(
-      this.el.timeSignature,
-      draws?.times === undefined ? null : drawnFrom(draws.times.map(String), 'metres'),
-    );
-    this.el.measures.value = String(settings.measures);
-    this.el.measuresValue.value = String(settings.measures);
-    this.el.tempo.value = String(this.runtime.controller.tempoBpm);
+    this.settingsControls.sayWhatTheyAre();
     this.paceAndSize.describeTempo();
-    this.el.tempoValue.value = String(this.runtime.controller.tempoBpm);
     this.paceAndSize.describeHands(settings.handStaff);
-    this.el.click.value = settings.clickPattern;
-    this.el.clickDescription.textContent = CLICK_DESCRIPTIONS[settings.clickPattern];
-    // Shown, not dimmed: it is a question about the notes and nothing else.
-    this.el.clickNotesGroup.hidden = settings.clickPattern !== 'notes';
-    this.el.clickNotes.value = settings.clickNotesOf;
-    this.el.dropout.value = settings.clickWhen;
-    this.describeDropout();
     this.places.describePassageRange();
     // Here as well as on a new engraving: the repeat button changes what the
     // markers say without changing what is on the page.
     this.places.showPassageMarkers();
     this.listening.describeTheRepeat();
     this.listening.describeWhatPlaysNext();
-    this.el.preview.value = String(settings.previewSeconds);
-    this.el.previewValue.value = String(settings.previewSeconds);
-    this.el.countIn.value = String(settings.countInBars);
-    this.el.countInValue.value = String(settings.countInBars);
-    this.el.tolerance.value = String(settings.matchToleranceMs);
-    this.el.toleranceValue.value = String(settings.matchToleranceMs);
-    this.el.latency.value = String(settings.inputLatencyMs);
     this.pressDelay.describeLatency();
-    this.el.zoom.value = String(Math.round(settings.zoom * 100));
     this.paceAndSize.describeZoom();
-    this.el.zoomValue.value = this.el.zoom.value;
-    this.el.showPlayed.value = settings.playedNotes;
-    this.el.theme.value = settings.theme;
-    this.el.darkSystemTheme.value = settings.darkSystemTheme;
-    // Said on the root, where the stylesheet's tokens are, and said as they
-    // are: which of them the system's theme makes of System is the
-    // stylesheet's to ask the system, so a change of it needs nobody here.
-    this.doc.documentElement.dataset['theme'] = settings.theme;
-    this.doc.documentElement.dataset['darkSystem'] = settings.darkSystemTheme;
     this.colours.colourTheSystemBar();
-    this.el.showPlayedDescription.textContent = PLAYED_NOTE_DESCRIPTIONS[settings.playedNotes];
-    this.el.readAhead.value = readAheadValue(settings.readAheadSteps);
-    this.el.readAheadDescription.textContent =
-      READ_AHEAD_DESCRIPTIONS[this.el.readAhead.value] ?? '';
-    this.el.cursorListening.checked = settings.cursorWhileListening;
-    this.el.cursorRest.checked = settings.cursorAtRest;
-    this.el.pagedScore.checked = settings.pagedScore;
-    this.el.repeatNumbers.checked = settings.showRepeatNumbers;
-    // The switch as well as the box, and from here: this is where every setting
-    // reaches the page, so a reader who left it on finds it on the next visit
-    // without having touched it.
-    this.el.traceTheStart.checked = settings.traceTheStart;
-    traceTheStart(settings.traceTheStart);
-    // Said on the page rather than drawn again: the marks belong to the
-    // engraving and outlive a setting being changed, so what changes is
-    // whether they are shown - no re-engraving for a checkbox.
-    this.doc.body.dataset['repeats'] = settings.showRepeatNumbers ? 'shown' : 'hidden';
-    this.runtime.renderer.setPaged(settings.pagedScore);
-    this.el.pitchClass.checked = settings.pitchClassOnly;
-    this.el.playingAhead.value = settings.playingAhead;
-    this.el.offerToSync.checked = settings.offerToSync;
-    this.el.yourName.value = settings.yourName;
-    this.el.immediateStart.checked = settings.immediateStart;
-    this.el.dimUnplayed.checked = settings.dimUnplayed;
     this.places.renderPassages();
-    this.el.clickSilences.value = settings.clickSilences;
-    this.el.clickSilencesDescription.textContent =
-      CLICK_SILENCE_DESCRIPTIONS[settings.clickSilences];
-    this.el.countInRun.value = settings.countInRun;
-    this.el.countInPlayback.value = settings.countInPlayback;
-    this.el.countInPlaybackDescription.textContent =
-      COUNT_IN_PLAYBACK_DESCRIPTIONS[settings.countInPlayback];
-    this.el.pageTurns.value = settings.pageTurns;
-    this.el.pageTurnsDescription.textContent = PAGE_TURN_DESCRIPTIONS[settings.pageTurns];
-    // Said rather than hidden: the answer means nothing while the score is
-    // one long strip, and a control that disappears is one the reader goes
-    // looking for.
-    this.el.pageTurns.disabled = !settings.pagedScore;
-    this.runtime.renderer.turnPagesWithTheMusic(settings.pageTurns !== 'manual');
     this.showThePages();
-    this.el.hearOtherHand.checked = settings.hearTheOtherHand;
     this.chordsBeside.showWhetherTheChordIsNamed();
-    this.el.rushingCounts.checked = settings.rushingCounts;
-    this.el.markListening.checked = settings.markWhileListening;
     this.modesSheet.showTheModes();
     this.showTheListening();
     this.keysOnThePage.applyKeyboardVisibility();
     this.modesSheet.dimWhatHasNothingToSay();
-    this.el.showPlaybackNotes.checked = settings.showPlaybackNotes;
-    this.el.rollScrollPlayback.checked = settings.rollScrollPlayback;
     this.sayWhetherTheEditingIsHeard();
     this.sayWhereTheHeadStands();
-    this.el.restEvery.value = String(settings.restEveryMinutes);
-    this.el.restEverySettings.value = this.el.restEvery.value;
-    this.el.rulerCursor.checked = settings.rulerCursor;
-    this.el.rulerStrength.value = String(Math.round(settings.rulerStrength * 100));
-    this.el.rulerStrengthValue.value = this.el.rulerStrength.value;
-    // A display decision, so the stylesheet is told and does the rest: the
-    // three weights keep their difference from one another whatever it is
-    // turned down to.
-    this.el.score.style.setProperty('--ruler-strength', String(settings.rulerStrength));
-    this.el.rhythmRuler.value = settings.rhythmRuler;
-    this.el.rhythmRulerDescription.textContent = RULER_DESCRIPTIONS[settings.rhythmRuler];
-    this.el.whatOpens.value = settings.whatOpens;
-    this.el.whatOpensDescription.textContent = OPENING_DESCRIPTIONS[settings.whatOpens];
-    this.el.metronomeTap.value = settings.metronomeTap;
-    this.el.metronomeTapDescription.textContent = METRONOME_TAP_DESCRIPTIONS[settings.metronomeTap];
     this.applyPreview();
     this.metronomeOnThePage.describeMetronomeButton(settings);
     this.metronomeOnThePage.describeTheFreeBeats(settings);
-    // What it would take, said before it is pressed.
-    const fromThePiece = this.runtime.controller.theFreeClickOfThePiece();
-    this.el.freeFromScore.title =
-      fromThePiece === null
-        ? 'Beat as the score on the page does'
-        : `Beat as the score on the page does: ${countOf(fromThePiece.beats.length, 'beat')} a bar at ${String(fromThePiece.bpm)}`;
-    this.el.freeFromScore.setAttribute('aria-label', this.el.freeFromScore.title);
     this.result.renderHealth(this.runtime.controller.health);
     this.ladder.describeLadder();
     this.ladder.showTheRung();
     this.applyScoreCover();
-    this.el.presetDescription.textContent = this.runtime.presets.get(settings.presetId).description;
-    this.el.rhythmDescription.textContent = this.runtime.rhythms.get(
-      settings.rhythmProfileId,
-    ).description;
-
-    const audio = this.runtime.settings.currentAudio;
-    this.el.audioFeedback.checked = audio.audioFeedback;
-    this.el.computerKeyboard.checked = audio.computerKeyboard;
     this.keyboard.applyInputSettings(false);
-    this.el.metronomeVolume.value = String(Math.round(audio.metronomeVolume * 100));
-    this.el.metronomeVolumeValue.value = this.el.metronomeVolume.value;
-    this.el.instrumentVolume.value = String(Math.round(audio.instrumentVolume * 100));
-    this.el.instrumentVolumeValue.value = this.el.instrumentVolume.value;
     this.soundSettings.applyVolumes(false);
-
-    const mode = this.runtime.settings.currentAudio.sampleLoading;
-    this.el.sampleLoading.value = mode;
-    this.el.sampleLoadingHint.textContent = SAMPLE_LOADING_HINTS[mode];
-    this.runtime.samples?.setLoading(mode);
-
-  }
-
-  /**
-   * Restates what the dropout choice means for the count-in now set.
-   *
-   * Its own method because two controls change the answer: the dropout menu
-   * and the count-in slider, which would otherwise leave the line lying.
-   */
-  private describeDropout(): void {
-    const settings = this.runtime.controller.settings;
-    this.el.dropoutDescription.textContent = dropoutDescription(
-      settings.clickWhen,
-      settings.countInBars,
-    );
   }
 
   /**

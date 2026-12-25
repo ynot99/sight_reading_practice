@@ -3,6 +3,7 @@ import type { RulerMark } from '../application/rhythmRuler.js';
 import type { BeatSound } from '../application/ports/IMetronome.js';
 import { HOLD_MS } from '../shared/holding.js';
 import { CLICK_LABELS, CLICK_WHEN_LABELS } from './clickInWords.js';
+import { countOf } from './inWords.js';
 import type { AppView } from './AppView.js';
 
 /** What a beat of the click in free play is, in words. */
@@ -277,9 +278,16 @@ export class MetronomeOnThePage {
 
   /**
    * The bar the click beats in free play, a dot a beat, each saying what it
-   * is and what a tap makes it.
+   * is and what a tap makes it; and beside it what the click would take from
+   * the score on the page, said before it is pressed.
    */
   describeTheFreeBeats(settings: PracticeSettings): void {
+    const fromThePiece = this.host.runtime.controller.theFreeClickOfThePiece();
+    this.host.el.freeFromScore.title =
+      fromThePiece === null
+        ? 'Beat as the score on the page does'
+        : `Beat as the score on the page does: ${countOf(fromThePiece.beats.length, 'beat')} a bar at ${String(fromThePiece.bpm)}`;
+    this.host.el.freeFromScore.setAttribute('aria-label', this.host.el.freeFromScore.title);
     const beats = settings.freePlayBeats;
     const heard = this.freeBeatHeard;
     this.host.el.freeBeatsCount.value = String(beats.length);

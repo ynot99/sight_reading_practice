@@ -496,7 +496,7 @@ export function decodePracticeSettings(
     clickOn: readBoolean(value['clickOn']) ?? (storedWhen === 'never' ? false : undefined),
     metronomeTap: readMetronomeTap(value['metronomeTap']),
     matchToleranceMs: readNumber(value['matchToleranceMs'], 1, 60_000),
-    // Bounded either way: a relay can only add delay, but a keyboard stamped
+    // Bounded either way: the way in can only add delay, but a keyboard stamped
     // at the source can arrive fractionally ahead of when the page notices.
     inputLatencyMs: readInteger(value['inputLatencyMs'], -200, 800),
     pitchClassOnly: readBoolean(value['pitchClassOnly']),

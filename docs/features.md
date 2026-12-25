@@ -553,8 +553,7 @@ Learning waits for a few *distinct positions* rather than one message, because
 a keyboard announces bank selects and modes on connect and any of those would
 otherwise be learned instantly and then never move again. The knob writes
 through the volume slider rather than past it, so the two can never disagree
-about how loud the piano is. Knobs travel over the desktop bridge too — the
-tablet is where the reader is, and it can only learn what reaches it.
+about how loud the piano is.
 
 ## Finding the piece you want
 
@@ -639,8 +638,7 @@ The report says **how scattered** the presses were as well as how late: "12 ms
 late · ± 9 ms" is a habit to correct, while "12 ms late · ± 40 ms" is a
 precision problem. The two are different faults and the average alone cannot
 tell them apart — and if the scatter appears only on the tablet, it is not the
-reader at all but the path the notes travelled. Which is why the bridge now
-stamps a press at the source: see `tools/midi-bridge/README.md`.
+reader at all but the path the notes travelled.
 
 The geometry is measured from notes the engraver has already drawn rather than
 assumed, so zoom, engraving rules, or a different engraver cannot silently
@@ -726,28 +724,6 @@ Safari on an iPad has no Web MIDI, and neither have Chrome and Firefox there,
 which are Safari underneath. The free "Web MIDI Browser" app has it: connect
 the keyboard to the iPad and open the page in that.
 
-The way before that one is still in the code, but has not been tried since
-September 2026. The keyboard is plugged into a computer on the same Wi-Fi,
-which runs:
-
-```bash
-npm run bridge
-```
-
-It prints an address to open on the tablet. The keyboard's notes are relayed
-over the local network, and the iPad becomes a screen on the music stand. See
-[tools/midi-bridge](../tools/midi-bridge/README.md) for the details.
-
-The relay stamps each press with the moment the key went down and the page
-corrects for the difference between the two clocks, measured rather than
-assumed - a desktop whose clock has drifted otherwise hands over every press
-wrong by the same amount, with nothing to show for it. What cannot be
-corrected is a hop that varies, and that is what a player feels, so the bridge
-pill says it: `Bridge: Casio · ±37 ms` is a connection worth fixing before
-blaming the keyboard. It says nothing while the hop is steady. The relay's
-sockets are told not to wait for a second packet before sending the first,
-which is the difference between a note and a file.
-
 The space bar starts, pauses and resumes, so a run can be driven without
 reaching for the mouse. It steps aside whenever a control has focus, since
 that is how buttons and checkboxes are worked.
@@ -832,8 +808,8 @@ where a beat is. It stops at the beat they come in on: that one is theirs to
 place, and sounding it early would be the machine playing their part.
 
 Both are reckoned from the moment the **key went down** rather than from the
-moment the page heard about it, which over the relay is a hop apart - anchored
-on the hearing, everything after a press came out that much late.
+moment the page heard about it, which is a little later - anchored on the
+hearing, everything after a press came out that much late.
 
 ## The marker, and when it says something
 

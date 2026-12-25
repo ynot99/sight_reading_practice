@@ -479,20 +479,20 @@ describe('CompositeMidiSource', () => {
 describe('one press arriving by two ways', () => {
   function twoWays(): { first: MockMidiAdapter; second: MockMidiAdapter; heard: MidiEvent[] } {
     const first = new MockMidiAdapter({ sourceId: 'keyboard' });
-    const second = new MockMidiAdapter({ sourceId: 'bridge' });
+    const second = new MockMidiAdapter({ sourceId: 'the same keyboard' });
     const heard: MidiEvent[] = [];
     new CompositeMidiSource([first, second]).subscribe((event) => heard.push(event));
     return { first, second, heard };
   }
 
   it('is heard once', () => {
-    // The keyboard plugged in, and the bridge relaying the same keyboard: a
-    // second strike counts as an extra note, and this is not one.
+    // A keyboard connected twice over, or listed as two inputs: a second
+    // strike counts as an extra note, and this is not one.
     const { first, second, heard } = twoWays();
 
     first.noteOn(60, 1000);
     second.noteOn(60, 1012);
-    // A relay over the network can be tens of milliseconds behind.
+    // One of the two ways can be tens of milliseconds behind the other.
     first.noteOn(64, 2000);
     second.noteOn(64, 2045);
 

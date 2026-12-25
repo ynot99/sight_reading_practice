@@ -32,7 +32,7 @@ drawn in [How it works](how-it-works.md#the-layers).
 | `src/application/solfege/`     | A round of a solfege exercise                                             |
 | `src/application/ports/`       | What the application needs, said as interfaces                            |
 | **Infrastructure**             | The only code that touches the browser and its devices                    |
-| `src/infrastructure/midi/`     | Keyboards: over MIDI, over the bridge, the computer's own, on the screen  |
+| `src/infrastructure/midi/`     | Keyboards: over MIDI, the computer's own, on the screen                   |
 | `src/infrastructure/audio/`    | The click, the piano, the drums, soundfonts                               |
 | `src/infrastructure/rendering/`| Verovio, in a worker of its own, and what is drawn over its page          |
 | `src/infrastructure/notation/` | Opening a file: MusicXML, `.mxl` or `.mid`                                |
@@ -48,8 +48,8 @@ drawn in [How it works](how-it-works.md#the-layers).
 | `src/composition/`             | `createApp`, the one place parts are made and joined                      |
 | `src/shared/`                  | Small tools that know nothing of music                                    |
 
-Beside `src/` stand `tools/midi-bridge/`, which passes a keyboard's notes from a
-computer to a tablet, and `tests/`, laid out as `src/` is.
+Beside `src/` stand `tools/samples/`, which fetches the piano's recordings, and
+`tests/`, laid out as `src/` is.
 
 ## The one idea that holds it together
 
@@ -130,7 +130,7 @@ is asserted in `tests/application/session-state.test.ts`.
 
 | Port                 | Production adapter                              | Test double            |
 | -------------------- | ----------------------------------------------- | ---------------------- |
-| `IMidiSource`        | `WebMidiAdapter`, `WebSocketMidiSource`, `ComputerKeyboardMidiSource`, `CompositeMidiSource` | `MockMidiAdapter` |
+| `IMidiSource`        | `WebMidiAdapter`, `ComputerKeyboardMidiSource`, `CompositeMidiSource` | `MockMidiAdapter` |
 | `IMidiConnection`    | `WebMidiAdapter`                                | `MockMidiAdapter`      |
 | `IMidiDeviceDirectory` | `WebMidiAdapter`                              | `MockMidiAdapter`      |
 | `IMetronome`         | `WebAudioMetronome`                             | `ManualMetronome`      |

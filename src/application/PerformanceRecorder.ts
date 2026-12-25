@@ -237,18 +237,16 @@ export class PerformanceRecorder {
   /**
    * When the key was struck, rather than when the message got here.
    *
-   * These are the same thing at the desk and they are not over a network. A
-   * relay stamps each event at the keyboard and then sends it; the sending
-   * is not steady, and a tablet does not wake at a steady rate either, so
-   * what arrives is the right notes at slightly wrong moments - a few tens
-   * of milliseconds either way, every note. That is inaudible as a number
-   * and unmistakable as a sound: the recording comes back uneven, and the
-   * same playing captured at the desk comes back clean. Which is exactly
-   * how the reader described it.
+   * These are nearly the same thing at a desk and they are not everywhere.
+   * Each event is stamped as it comes in and handed over later: a wireless
+   * link does not deliver at a steady rate and a tablet does not wake at one,
+   * so what is handed over is the right notes at slightly wrong moments - a
+   * few tens of milliseconds either way, every note. That is inaudible as a
+   * number and unmistakable as a sound: the recording comes back uneven, and
+   * the same playing captured at a desk comes back clean.
    *
-   * The stamp is already the honest answer - it is what every judgement is
-   * measured against, and the whole clock-skew estimate exists to make it
-   * so. This was simply never told.
+   * The stamp is already the honest answer: it is what every judgement is
+   * measured against.
    *
    * The clock stays as the fallback, for a source that stamps nothing.
    */

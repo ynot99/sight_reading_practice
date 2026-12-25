@@ -10,9 +10,8 @@ import type { MidiEvent } from './ports/IMidiSource.js';
  * held.
  *
  * The moments are the caller's, taken when an event is heard rather than
- * read off the event: a keyboard's own timestamps may run on another clock -
- * the bridge's did, a second apart - and what is drawn here is drawn against
- * the page's.
+ * read off the event: a keyboard's own timestamps may run on another clock,
+ * and what is drawn here is drawn against the page's.
  */
 export class FreePlayed {
   private presses: KeyDown[] = [];

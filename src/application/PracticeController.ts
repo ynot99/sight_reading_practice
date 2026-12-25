@@ -479,7 +479,7 @@ export interface PracticeSettings {
    * How long a press takes to reach the page, in milliseconds.
    *
    * Taken off every timestamp before it is judged. A key struck on the beat is
-   * not heard about on the beat - the keyboard scans, a relay forwards, the
+   * not heard about on the beat - the keyboard scans, the link carries it, the
    * tablet wakes - and without this the reader who plays perfectly reads
    * "late" on every note with no way to tell their own habit from the path
    * their notes travelled.
@@ -4708,10 +4708,9 @@ export class PracticeController {
       this.emitter.emit('otherHandOvertaken', { atMs: now });
     }
     this.otherHandLaidUntilMs = null;
-    // From the moment the key went down. Over the bridge that is a hop
-    // before the run heard about it, and anchored on the hearing the whole
-    // phrase after it came out that much late - which is exactly what a
-    // reader feels as lag.
+    // From the moment the key went down. That is a little before the run
+    // heard about it, and anchored on the hearing the whole phrase after it
+    // came out that much late - which is exactly what a reader feels as lag.
     this.otherHandAnchor = { wallMs: atMs, ticks: step.onsetTicks };
     this.soundTheOtherHand(step, atMs);
     // The reader's own step, reached by the other hand the moment they play it.

@@ -542,7 +542,6 @@ function createRig(
     scorings,
     modes,
     webMidi: webMidiOverride ?? midi,
-    bridge: null,
     computerKeyboard: new ComputerKeyboardMidiSource(
       document as unknown as KeyboardTarget,
       clock,
@@ -25997,8 +25996,8 @@ describe('AppView', () => {
 
 describe('the middle of a run, rather than its average', () => {
   it('ignores a handful of readings that were a second out', () => {
-    // Exactly what happened: the opening presses of a run arrived before the
-    // relay's clock had been measured and were a whole second wrong.
+    // A run as it was measured: its opening presses stamped by a clock that
+    // had not been set right yet, a whole second wrong.
     // Averaged with the rest they gave three hundred and seventy against a
     // truth of a hundred and twenty.
     const run = [1149, 1144, 1133, 1122, 128, 120, 119, 122, 104, 124, 153, 129, 122, 96, 109, 68];
@@ -26300,7 +26299,7 @@ describe('measuring how long a press takes to arrive', () => {
     expect(judged[0]).toBe(0);
   });
 
-  it('holds a delay past the old ceiling, since a relay can cost that much', async () => {
+  it('holds a delay past the old ceiling, since a wireless link can cost that much', async () => {
     // Three hundred was the first ceiling and a reader measured exactly that,
     // which is what a ceiling looks like from underneath.
     const store = new InMemorySettingsStore();

@@ -312,14 +312,12 @@ describe('the takes that were kept', () => {
   });
 });
 
-describe('a take captured over a relay', () => {
+describe('a take whose keys were heard about late', () => {
   it('keeps the moments the keys were struck, not the moments they arrived', () => {
-    // The reader's report: the same playing recorded at the desk came back
-    // clean and recorded through the relay came back uneven. A relay stamps
-    // each event at the keyboard and then sends it, and neither the sending
-    // nor the tablet's waking is steady - so what arrives is the right notes
-    // at slightly wrong moments, every note. Inaudible as a number,
-    // unmistakable as a sound.
+    // Each event is stamped as it comes in and handed over later, and neither
+    // a wireless link nor a tablet's waking is steady - so what is handed over
+    // is the right notes at slightly wrong moments, every note. Inaudible as a
+    // number, unmistakable as a sound.
     const clock = new ManualClock();
     const midi = new MockMidiAdapter({ clock });
     const recorder = new PerformanceRecorder(clock);

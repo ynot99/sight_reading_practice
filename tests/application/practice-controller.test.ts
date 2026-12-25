@@ -2964,8 +2964,8 @@ describe('hearing the hand you are not reading', () => {
   });
 
   it('counts from the key going down, not from hearing about it', async () => {
-    // Over the bridge those are a hop apart, and the whole phrase after a
-    // press came out that much late - which is what a reader feels as lag.
+    // Those are as far apart as a press takes to arrive, and the whole phrase
+    // after it came out that much late - which is what a reader feels as lag.
     const { controller, midi, instrument, clock } = await readingTheTreble();
     controller.updateSettings({ handStaff: 2 });
     controller.start();
@@ -5987,8 +5987,8 @@ describe('the last run that reached an end', () => {
     it('counts it however late the page heard about it', async () => {
       // Reported from the page: with immediate start the first note is not
       // counted, and has to be played twice. A press carries the moment the
-      // key went down; over the bridge the page hears about it later, by the
-      // hop and by whatever the two clocks disagree about. Judged against the
+      // key went down; the page hears about it later, by the way it came and
+      // by whatever the two clocks disagree about. Judged against the
       // early-press window, the chord that started the run was thrown away
       // for being too old - and the run then asked for it again.
       const { controller, midi, clock } = createController(true, undefined, {

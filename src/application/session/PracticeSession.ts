@@ -1195,8 +1195,8 @@ export class PracticeSession {
       return;
     }
     // Whatever the clock says about it. A press carries the moment the key
-    // went down, and the page hears about it later - by the hop from the
-    // bridge, and by however much the two machines disagree about the time.
+    // went down, and the page hears about it later - by the way it came, and
+    // by however much the keyboard's clock and the page's disagree.
     // Weighed against the early window, the chord that had just started the
     // run was thrown out for being too old, and the run then asked the reader
     // to play it a second time. There is nothing to weigh: this chord was

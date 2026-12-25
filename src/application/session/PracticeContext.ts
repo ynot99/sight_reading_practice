@@ -82,7 +82,7 @@ export interface SessionOptions {
    *
    * Taken off every timestamp before anything is judged by it. A key struck
    * exactly on the beat is not *heard about* on the beat: the keyboard scans,
-   * the relay forwards, the tablet wakes, and by then the beat has gone. The
+   * the link carries it, the tablet wakes, and by then the beat has gone. The
    * reader who is playing perfectly then reads "late" on every note and has no
    * way to tell their habit from the path their notes travelled.
    *

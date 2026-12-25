@@ -1,5 +1,4 @@
 import { PracticeController } from '../application/PracticeController.js';
-import type { Unsubscribe } from '../shared/EventEmitter.js';
 import { BarMode } from '../application/modes/BarMode.js';
 import { NoteMode } from '../application/modes/NoteMode.js';
 import { FlowMode } from '../application/modes/FlowMode.js';
@@ -133,8 +132,6 @@ import {
   type KeyboardTarget,
 } from '../infrastructure/midi/ComputerKeyboardMidiSource.js';
 import { WebMidiAdapter } from '../infrastructure/midi/WebMidiAdapter.js';
-import { WebSocketMidiSource } from '../infrastructure/midi/WebSocketMidiSource.js';
-import { resolveBridgeUrl, type LocationLike } from '../infrastructure/midi/bridgeUrl.js';
 import { browserMidiAccessProvider } from '../infrastructure/midi/webmidi-dom.js';
 import { VerovioEngraver } from '../infrastructure/rendering/verovio/VerovioEngraver.js';
 import { VerovioScoreRenderer } from '../infrastructure/rendering/verovio/VerovioScoreRenderer.js';
@@ -147,8 +144,6 @@ import { SoundFontShelf } from '../infrastructure/audio/SoundFontShelf.js';
 export interface AppRuntimeOptions {
   readonly scoreContainer: HTMLElement;
   readonly keyboardTarget: KeyboardTarget;
-  /** Where the page was loaded from; decides whether to look for a bridge. */
-  readonly location: LocationLike;
   /** Defaults to this device's browser storage. */
   readonly settingsStore?: ISettingsStore;
   /** Where past readings are kept; browser storage by default. */
@@ -170,32 +165,6 @@ export interface AppRuntimeOptions {
   readonly sampleBaseUrl?: string;
   /** Where a soundfont of the reader's own is kept; for the visit only where there is none. */
   readonly soundFontDatabase?: ShelfDatabase | null;
-}
-
-/**
- * A desktop relay standing in for hardware the browser cannot reach itself.
- */
-export interface IMidiBridge extends IMidiSource, IMidiConnection {
-  readonly deviceName: string | null;
-  readonly endpoint: string;
-  /**
-   * How far the relay's clock is from this page's, or `null` until it can say.
-   *
-   * Worth having where a reader can see it: a hundred milliseconds of
-   * lateness looks the same whether it came from their keyboard or from a
-   * computer that thinks it is a different time, and only one of those is
-   * theirs to fix.
-   */
-  readonly clockSkewMs: number | null;
-  /**
-   * How unsteady the hop is, or `null` until it can say.
-   *
-   * The half of the delay that cannot be corrected away, and therefore the
-   * half worth showing: a steady hop is folded into the clock difference and
-   * subtracted with it, while an unsteady one is felt directly.
-   */
-  readonly hopSpreadMs: number | null;
-  onDeviceChange(listener: (device: string | null) => void): Unsubscribe;
 }
 
 /**
@@ -265,8 +234,6 @@ export interface AppRuntime {
   readonly scorings: ScoringStrategyRegistry;
   readonly modes: PracticeModeRegistry;
   readonly webMidi: IMidiSource & IMidiConnection & IMidiDeviceDirectory;
-  /** `null` when the page cannot reach a bridge, e.g. on the public site. */
-  readonly bridge: IMidiBridge | null;
   readonly computerKeyboard: IMidiSource & IToggleableInput & Pick<ComputerKeyboardMidiSource, 'strikeThePadsWith'>;
   /** The keys drawn on the screen, which play where the reader plays freely. */
   readonly screenKeys: IMidiSource & IPlayableKeys;
@@ -407,17 +374,7 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
   const computerKeyboard = new ComputerKeyboardMidiSource(options.keyboardTarget, clock);
   const screenKeys = new ScreenKeysMidiSource(clock);
 
-  // On a tablet the keyboard is plugged into a computer on the same network,
-  // not into the device showing the page.
-  const bridgeUrl = resolveBridgeUrl(options.location);
-  const bridge =
-    bridgeUrl === null ? null : new WebSocketMidiSource({ url: bridgeUrl, clock });
-
-  const sources: IMidiSource[] = [webMidi, computerKeyboard, screenKeys];
-  if (bridge !== null) {
-    sources.push(bridge);
-  }
-  const midi = new CompositeMidiSource(sources);
+  const midi = new CompositeMidiSource([webMidi, computerKeyboard, screenKeys]);
 
   // Verovio lays the music out in a worker of its own, so a long score is
   // laid out while the page goes on answering the reader.
@@ -649,7 +606,6 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
     scorings,
     modes,
     webMidi,
-    bridge,
     computerKeyboard,
     screenKeys,
     pitchPlayer,
@@ -685,7 +641,6 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
       metronomeKnob.dispose();
       computerKeyboard.disable();
       void webMidi.disconnect();
-      void bridge?.disconnect();
       metronome.stop();
       pitchPlayer.stopAll();
       renderer.dispose();

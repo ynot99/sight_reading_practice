@@ -6,10 +6,10 @@ import type { Unsubscribe } from '../../shared/EventEmitter.js';
  *
  * A key has to rise before it can be struck again, and no piano action
  * repeats a note this fast - so a second press of the same key inside it is
- * the first one arriving by another way: the keyboard plugged in, and the
- * bridge relaying the same keyboard. A key struck twice counts as an extra
- * note, and an echo counted as one would put a wrong note beside every right
- * one.
+ * the first one arriving by another way: a keyboard connected twice over, or
+ * one the browser lists as two inputs, every one of which is listened to. A
+ * key struck twice counts as an extra note, and an echo counted as one would
+ * put a wrong note beside every right one.
  */
 export const ONE_PRESS_MS = 50;
 

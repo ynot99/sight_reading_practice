@@ -15,7 +15,7 @@ const BARS = 4;
  * that: the same pitch throughout so there is nothing to read, one hand so
  * there is nothing to coordinate, and quarter notes at a walking pace so
  * there is no hurry. Whatever is left between the click and the press is the
- * journey - the keyboard's scan, the relay, the network, the tablet waking -
+ * journey - the keyboard's scan, the cable or the air, the tablet waking -
  * because the reader has been given nothing else to get wrong.
  *
  * Sixteen of them, because an average is only as good as the number of

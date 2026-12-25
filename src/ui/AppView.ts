@@ -279,9 +279,6 @@ import { calibrationExercise } from '../domain/generation/calibrationExercise.js
 const SYSTEM_BAR_LIGHT = '#ffffff';
 const SYSTEM_BAR_DARK = '#14181f';
 
-/** How often the bridge pill may redraw while he plays. */
-const HOP_REFRESH_MS = 1_000;
-
 /**
  * How often the waiting bar is drained.
  *
@@ -364,8 +361,8 @@ const MIN_PRESSES_TO_MEASURE = 8;
  * The largest delay the slider can hold.
  *
  * Three hundred was the first ceiling and a reader measured exactly that,
- * which is what a ceiling looks like from underneath - a relay over a
- * wireless network can cost more than a third of a second on its own.
+ * which is what a ceiling looks like from underneath - a keyboard heard over
+ * a wireless link can cost more than a third of a second on its own.
  */
 const MAX_LATENCY_MS = 600;
 
@@ -373,8 +370,8 @@ const MAX_LATENCY_MS = 600;
  * The middle value, which is what a run's tendency really is.
  *
  * An average is pulled about by a handful of wild readings, and a run has
- * them: the opening presses of one arrived before the relay's clock had been
- * measured and were a whole second out, and averaged with the rest they gave
+ * them: the opening presses of one were stamped by a clock that had not been
+ * set right yet, a whole second out, and averaged with the rest they gave
  * a number belonging to neither - three hundred and seventy against a truth
  * of a hundred and twenty. The middle value does not care how wrong the worst
  * few were.
@@ -1179,41 +1176,6 @@ function takeName(savedAtMs: number): string {
   return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
-/**
- * What to add to the bridge pill about the hop, if anything.
- *
- * Only the spread, because only the spread is felt. A hop that takes the
- * same time every press is taken off every stamp along with the difference
- * between the two clocks; one that varies cannot be, and it is that
- * variation a reader feels as their timing wobbling.
- *
- * Nothing at all while it is steady enough not to matter: a pill that says
- * a number nobody needs is furniture.
- */
-function describeHop(spreadMs: number | null): string {
-  if (spreadMs === null || spreadMs < 8) {
-    return '';
-  }
-  return ` · ±${Math.round(spreadMs)} ms`;
-}
-
-/**
- * What the relay's clock is doing, in words.
- *
- * The number matters most when it is large: a reader looking at a third of a
- * second of lateness has no way of telling a slow keyboard from a computer
- * that thinks it is a different time, and only one of those is theirs.
- */
-function describeSkew(skewMs: number | null): string {
-  if (skewMs === null) {
-    return 'not measured (no relay, or too few presses yet)';
-  }
-  const rounded = Math.round(skewMs);
-  return Math.abs(rounded) < 20
-    ? `agrees with this page (${rounded} ms)`
-    : `${Math.abs(rounded)} ms ${rounded > 0 ? 'behind' : 'ahead of'} this page, and taken off every press`;
-}
-
 /** Named the same way as a backup, so a pair of them stay together. */
 function judgingFileName(savedAtMs: number): string {
   return backupFileName(savedAtMs).replace(/^sight-reading-/, 'judging-').replace(/\.json$/, '.txt');
@@ -2004,7 +1966,6 @@ export class AppView {
     gradeNew: HTMLElement;
     gradeNotYet: HTMLElement;
     midiStatus: HTMLElement;
-    bridgeStatus: HTMLElement;
     pedalStatus: HTMLElement;
     connectMidi: HTMLButtonElement;
     midiInput: HTMLSelectElement;
@@ -2522,7 +2483,6 @@ export class AppView {
       gradeNew: requireElement(doc, 'grade-new'),
       gradeNotYet: requireElement(doc, 'grade-not-yet'),
       midiStatus: requireElement(doc, 'midi-status'),
-      bridgeStatus: requireElement(doc, 'bridge-status'),
       pedalStatus: requireElement(doc, 'pedal-status'),
       connectMidi: requireElement(doc, 'connect-midi'),
       midiInput: requireElement(doc, 'midi-input'),
@@ -7429,7 +7389,6 @@ export class AppView {
     );
 
     this.subscriptions.push(this.runtime.webMidi.onInputsChanged(() => this.refreshInputs()));
-    this.bindBridge();
 
     this.subscriptions.push(this.subscribeAudioFeedback());
     // While a sketch's drums are written, the letters of the computer
@@ -7521,58 +7480,6 @@ export class AppView {
   }
 
   /**
-   * Surfaces the desktop relay, when the page was served by one.
-   *
-   * This is the path that makes a tablet usable, so its state has to be
-   * visible: which computer, which keyboard, and whether notes can arrive.
-   */
-  private bindBridge(): void {
-    const bridge = this.runtime.bridge;
-    if (bridge === null) {
-      this.el.bridgeStatus.hidden = true;
-      return;
-    }
-
-    this.el.bridgeStatus.hidden = false;
-    const render = (): void => {
-      const status = bridge.status;
-      const device = bridge.deviceName;
-      this.el.bridgeStatus.textContent =
-        status === 'connected'
-          ? `Bridge: ${device ?? 'no keyboard'}${describeHop(bridge.hopSpreadMs)}`
-          : status === 'connecting'
-            ? 'Bridge: connecting…'
-            : 'Bridge: offline';
-      this.el.bridgeStatus.className =
-        status === 'connected' && device !== null
-          ? 'pill pill--connected'
-          : status === 'connected'
-            ? 'pill pill--idle'
-            : 'pill pill--error';
-      this.renderMidiHint(this.runtime.webMidi.status);
-    };
-
-    this.subscriptions.push(bridge.onStatusChange(render));
-    this.subscriptions.push(bridge.onDeviceChange(render));
-    // And as he plays, because the number is about the hop he is feeling now
-    // rather than the one when the socket opened. Throttled: it is a pill,
-    // and he is in the middle of a piece.
-    let shownAt = 0;
-    this.subscriptions.push(
-      bridge.subscribe(() => {
-        const now = this.runtime.clock.now();
-        if (now - shownAt < HOP_REFRESH_MS) {
-          return;
-        }
-        shownAt = now;
-        render();
-      }),
-    );
-    render();
-    void bridge.connect();
-  }
-
-  /**
    * Explains a missing MIDI connection instead of just reporting it.
    *
    * iPadOS matters here: every browser on it is WebKit, and WebKit ships no
@@ -7580,12 +7487,6 @@ export class AppView {
    * most likely to be practised on.
    */
   private renderMidiHint(status: MidiConnectionStatus): void {
-    // A working bridge means notes are already arriving; telling the reader
-    // that this browser lacks Web MIDI would be true but useless noise.
-    if (this.runtime.bridge?.status === 'connected') {
-      this.el.midiHint.hidden = true;
-      return;
-    }
     const hint = MIDI_HINTS[status];
     this.el.midiHint.textContent = hint ?? '';
     this.el.midiHint.hidden = hint === undefined;
@@ -7632,12 +7533,10 @@ export class AppView {
     const fromHardware = this.runtime.webMidi.subscribe(handler);
     const fromKeyboard = this.runtime.computerKeyboard.subscribe(handler);
     const fromTheScreen = this.runtime.screenKeys.subscribe(handler);
-    const fromBridge = this.runtime.bridge?.subscribe(handler) ?? (() => undefined);
     return () => {
       fromHardware();
       fromKeyboard();
       fromTheScreen();
-      fromBridge();
     };
   }
 
@@ -8661,7 +8560,6 @@ export class AppView {
       `input delay: ${settings.inputLatencyMs} ms   chord window: ${settings.matchToleranceMs} ms`,
       `marks: ${settings.playedNotes}   hand: ${settings.handStaff ?? 'both'}   count-in: ${settings.countInBars}`,
       `click: ${settings.clickOn ? '' : 'off, '}${settings.clickPattern} / ${settings.clickWhen}`,
-      `bridge clock: ${describeSkew(this.runtime.bridge?.clockSkewMs ?? null)}`,
       report === undefined || report === null
         ? 'last run: none'
         : `last run: mean ${Math.round(report.timing.meanDeviationMs)} ms, spread ${Math.round(report.timing.deviationSpreadMs)} ms, over ${report.timing.deviations.length} presses`,

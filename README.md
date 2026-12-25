@@ -866,6 +866,9 @@ down and two notes say when they are up.
 
 ## Architecture
 
+[How it works](docs/how-it-works.md) draws the main paths through the program,
+one picture each, and is the place to begin.
+
 Four layers, dependencies pointing strictly inwards. The domain knows nothing
 about the application, the application knows nothing about the browser.
 
@@ -1066,7 +1069,7 @@ is asserted in `tests/application/session-state.test.ts`.
 | `IMidiDeviceDirectory` | `WebMidiAdapter`                              | `MockMidiAdapter`      |
 | `IMetronome`         | `WebAudioMetronome`                             | `ManualMetronome`      |
 | `IClock`             | `SystemClock`                                   | `ManualClock`          |
-| `IScoreRenderer` / `IScoreCursor` / `IPlayedNoteOverlay` / `IScoreZoom` | `OsmdScoreRenderer` / `CursorNavigator` | `FakeScoreRenderer` |
+| `IScoreRenderer` / `IScoreCursor` / `IPlayedNoteOverlay` / `IScoreZoom` | `VerovioScoreRenderer` | `FakeScoreRenderer` |
 | `IExerciseProvider`  | `GeneratedExerciseProvider`                     | any stub               |
 | `ISettingsStore`     | `LocalStorageSettingsStore`                     | `InMemorySettingsStore` |
 | `IVolumeControl`     | `WebAudioMetronome`, `WebAudioPitchPlayer`      | any stub               |
@@ -1079,8 +1082,8 @@ in the code base constructs an adapter.
 ## Testing
 
 ```bash
-npm test           # ~460 tests
-npm run coverage   # ~92% of statements in src/
+npm test
+npm run coverage
 ```
 
 The whole practice loop runs headless: a `ManualClock`, a `ManualMetronome` and

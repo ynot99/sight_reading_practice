@@ -16,7 +16,6 @@ import type { AppView } from './AppView.js';
 export type TheViewOfTheReplay = Pick<
   AppView,
   | 'clickTheRunsBeats'
-  | 'describeTempo'
   | 'doc'
   | 'el'
   | 'fallingLane'
@@ -24,7 +23,7 @@ export type TheViewOfTheReplay = Pick<
   | 'listen'
   | 'listening'
   | 'modesSheet'
-  | 'placeTheSpeed'
+  | 'paceAndSize'
   | 'readings'
   | 'result'
   | 'runtime'
@@ -216,13 +215,13 @@ export class ReplayOfTheRun {
     this.host.el.replayOnKeys.hidden = false;
     this.describeTheReplaysBar();
     this.replayClicksSent = 0;
-    this.host.placeTheSpeed();
+    this.host.paceAndSize.placeTheSpeed();
     this.host.doc.body.dataset['replaying'] = 'true';
     this.host.modesSheet.showTheModes();
     this.host.keysOnThePage.applyKeyboardVisibility();
     this.showTheReplaysKeys(0);
     this.host.keysOnThePage.standAt(roll.presses[0]?.midi ?? MIDDLE_C);
-    this.host.describeTempo();
+    this.host.paceAndSize.describeTempo();
     // Going at once: pressing "See replay" was asking to see it, and a replay
     // standing at its first note is one more press before that. His: "коли я
     // починаю "see replay" - я думаю що варто запускати replay автоматично".
@@ -402,13 +401,13 @@ export class ReplayOfTheRun {
     this.holdTheReplay();
     this.replayRoll = null;
     this.host.el.replayOnKeys.hidden = true;
-    this.host.placeTheSpeed();
+    this.host.paceAndSize.placeTheSpeed();
     this.host.keysOnThePage.putOut();
     delete this.host.doc.body.dataset['replaying'];
     this.host.modesSheet.showTheModes();
     this.host.keysOnThePage.applyKeyboardVisibility();
     this.host.listening.showThePerformance();
-    this.host.describeTempo();
+    this.host.paceAndSize.describeTempo();
   }
 
   /**
@@ -437,7 +436,7 @@ export class ReplayOfTheRun {
         player.positionMs,
       );
     }
-    this.host.describeTempo();
+    this.host.paceAndSize.describeTempo();
   }
 
   /** Lets go of the timer that follows it, as the view goes. */

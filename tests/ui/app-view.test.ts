@@ -19425,7 +19425,7 @@ describe('AppView', () => {
       // reader never opened, over the score they had just been graded on.
       const { view } = createRig();
       await view.initialize();
-      view.setDrawerOpen(true);
+      view.drawer.setDrawerOpen(true);
       expect(element('focus-bar').dataset['open']).toBe('true');
 
       element<HTMLButtonElement>('focus-play').click();
@@ -25863,24 +25863,24 @@ describe('AppView', () => {
       const { view } = createRig();
       await view.initialize();
 
-      view.handleDragged(-60);
-      expect(view.isDrawerOpen).toBe(true);
+      view.drawer.handleDragged(-60);
+      expect(view.drawer.isDrawerOpen).toBe(true);
 
-      view.handleDragged(60);
-      expect(view.isDrawerOpen).toBe(false);
+      view.drawer.handleDragged(60);
+      expect(view.drawer.isDrawerOpen).toBe(false);
     });
 
     it('treats a small movement as a tap, not a drag', async () => {
       const { view } = createRig();
       await view.initialize();
-      view.setDrawerOpen(true);
+      view.drawer.setDrawerOpen(true);
 
       // A thumb never lands perfectly still; a few pixels must not decide
       // the opposite of what the tap meant.
-      view.handleDragged(-4);
-      view.handleDragged(4);
+      view.drawer.handleDragged(-4);
+      view.drawer.handleDragged(4);
 
-      expect(view.isDrawerOpen).toBe(true);
+      expect(view.drawer.isDrawerOpen).toBe(true);
     });
 
     it('says which of the three the one button is', async () => {

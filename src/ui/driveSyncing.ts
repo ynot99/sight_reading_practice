@@ -63,7 +63,6 @@ const TRASH_ICON = 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-
 export type TheViewOfTheSync = Pick<
   AppView,
   | 'anIconButton'
-  | 'askToTypeIt'
   | 'chordsBeside'
   | 'doc'
   | 'el'
@@ -71,6 +70,7 @@ export type TheViewOfTheSync = Pick<
   | 'lookAtASketchAsItWas'
   | 'runtime'
   | 'scoreShelf'
+  | 'sheets'
   | 'showTheSketchAgain'
   | 'sketchesList'
   | 'theOtherRollShowing'
@@ -479,7 +479,7 @@ export class DriveSyncing {
       if (refused(this.whyNotDeletedFromTheDrive(entry.id))) {
         return;
       }
-      void this.host.askToTypeIt(
+      void this.host.sheets.askToTypeIt(
         `Delete ${entry.title} from the drive? A device that still has it will send it back at its next sync.`,
       ).then((yes) => {
         if (yes) {
@@ -589,7 +589,7 @@ export class DriveSyncing {
       ask(offer.bring, offer.notBrought);
     });
     remove.addEventListener('click', () => {
-      void this.host.askToTypeIt(
+      void this.host.sheets.askToTypeIt(
         `Delete ${offer.name} from the drive? A device that still has it will send it back at its next sync.`,
       ).then((yes) => {
         if (yes) {

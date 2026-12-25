@@ -13,7 +13,7 @@ export type TheViewOfTheSettings = Pick<
   | 'el'
   | 'listen'
   | 'runtime'
-  | 'showTheSheet'
+  | 'sheets'
 >;
 
 /**
@@ -67,7 +67,7 @@ export class SettingsSheet {
     // wrong - so this opens the panel the pill opens. Over the settings, not
     // instead of them: closing the metronome goes back to where it was opened.
     this.host.listen(this.host.el.settingsMetronome, 'click', () => {
-      this.host.showTheSheet(this.host.el.sheetMetronome);
+      this.host.sheets.showTheSheet(this.host.el.sheetMetronome);
     });
   }
 

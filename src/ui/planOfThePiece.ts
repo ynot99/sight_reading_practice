@@ -14,12 +14,11 @@ function describeTheDrillTask(task: DrillTask): string {
  */
 export type TheViewOfThePlan = Pick<
   AppView,
-  | 'ask'
   | 'doc'
   | 'el'
   | 'listen'
   | 'runtime'
-  | 'showTheSheet'
+  | 'sheets'
   | 'syncControlsFromSettings'
 >;
 
@@ -45,7 +44,7 @@ export class PlanOfThePiece {
     const controller = this.host.runtime.controller;
     if (
       controller.drillTask !== null &&
-      !(await this.host.ask('Start the plan over? Where it has got to on this piece is forgotten.', null, 'Start over'))
+      !(await this.host.sheets.ask('Start the plan over? Where it has got to on this piece is forgotten.', null, 'Start over'))
     ) {
       return;
     }
@@ -66,7 +65,7 @@ export class PlanOfThePiece {
     const controller = this.host.runtime.controller;
     if (
       controller.drillTask !== null &&
-      !(await this.host.ask('Stop the plan? Where it has got to on this piece is forgotten.', null, 'Stop the plan'))
+      !(await this.host.sheets.ask('Stop the plan? Where it has got to on this piece is forgotten.', null, 'Stop the plan'))
     ) {
       return;
     }
@@ -161,7 +160,7 @@ export class PlanOfThePiece {
     });
 
     this.host.listen(this.host.el.drillPill, 'click', () => {
-      this.host.showTheSheet(this.host.el.sheetDrill);
+      this.host.sheets.showTheSheet(this.host.el.sheetDrill);
     });
 
     // On the list rather than on each step: the list is drawn again whenever

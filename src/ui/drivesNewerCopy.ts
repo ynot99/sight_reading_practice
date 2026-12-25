@@ -6,7 +6,7 @@ import type { AppView } from './AppView.js';
 /** What offering the drive's copy of a sketch asks of the view: its elements, the sketches, the drive, and the sketch open. */
 export type TheViewOfTheOffer = Pick<
   AppView,
-  'el' | 'sketchesList' | 'runtime' | 'showTheSheet' | 'showTheSketchAgain' | 'theOtherRollShowing'
+  'el' | 'sketchesList' | 'runtime' | 'sheets' | 'showTheSketchAgain' | 'theOtherRollShowing'
 >;
 
 /**
@@ -54,7 +54,7 @@ export class DrivesNewerCopy {
       news === 'newer'
         ? `The drive has a newer version of “${here.sketch.title}”, changed on another device.`
         : `“${here.sketch.title}” was changed here and on another device.`;
-    this.host.showTheSheet(el.sheetOffer);
+    this.host.sheets.showTheSheet(el.sheetOffer);
   }
 
   /** Takes the drive's copy on offer: this one kept among its versions. */

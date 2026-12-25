@@ -20,8 +20,10 @@ export type TheViewOfThePlaces = Pick<
   | 'el'
   | 'isPlaying'
   | 'listen'
+  | 'paceAndSize'
+  | 'replay'
   | 'runtime'
-  | 'showHandSwitches'
+  | 'subscriptions'
   | 'syncControlsFromSettings'
 >;
 
@@ -315,7 +317,7 @@ export class PlacesInThePiece {
    */
   showPassageMarkers(): void {
     const bars = this.host.runtime.controller.currentExercise;
-    this.host.showHandSwitches();
+    this.host.paceAndSize.showHandSwitches();
     // Music answered by name is not played, so it has no passage to play and
     // no hand to play it with: the drawer says neither, nor does the page.
     const named = this.host.runtime.controller.isAnsweredByName;
@@ -438,5 +440,52 @@ export class PlacesInThePiece {
     this.host.listen(this.host.el.placesClose, 'click', () => {
       this.host.el.sheetPlaces.hidden = true;
     });
+  }
+
+  /** Listens to the page itself: a marker dragged or held, a bar held, and a touch on the music. */
+  listenToThePage(): void {
+    this.host.subscriptions.push(
+      // Dragging a marker is how a passage is chosen at the stand, where the
+      // bar boxes are out of reach and reading their numbers off the page is
+      // work in itself.
+      this.host.runtime.renderer.onPassageDragged((passage) => {
+        void this.choosePassageFrom(passage);
+      }),
+    );
+
+    this.host.subscriptions.push(
+      // Held on a bar: the reader is filling in the next mark that is
+      // missing - where to start, then the two ends of the passage.
+      // While a run is shown again it is the reader asking to see it from
+      // there, not setting up the next one; and while the music is played,
+      // or held, to hear it from there - at once, the playback going on.
+      this.host.runtime.renderer.onBarHeld((measureIndex) => {
+        if (this.host.replay.replayRoll !== null) {
+          this.host.replay.replayFromBar(measureIndex);
+          return;
+        }
+        if (this.host.runtime.controller.movePerformanceToBar(measureIndex)) {
+          return;
+        }
+        this.placeNextMark(measureIndex);
+      }),
+    );
+
+    this.host.subscriptions.push(
+      this.host.runtime.renderer.onMarkerHeld((end) => {
+        this.closeOnto(end);
+      }),
+    );
+
+    this.host.subscriptions.push(
+      // A touch on the music puts the markers away, and brings them back.
+      // They are two lines across the staves and they are wanted only while
+      // a passage is being chosen; the rest of the time they are furniture
+      // standing in front of the notes.
+      this.host.runtime.renderer.onScoreTapped(() => {
+        this.passageMarkersWanted = !this.passageMarkersWanted;
+        this.showPassageMarkers();
+      }),
+    );
   }
 }

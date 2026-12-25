@@ -76,7 +76,7 @@ export type TheViewOfTheChanges = Pick<
   | 'runtime'
   | 'sayTheKeyIn'
   | 'sayWhetherThereIsAnythingToPaste'
-  | 'showTheSheet'
+  | 'sheets'
   | 'sketchEditing'
   | 'theChosenMovedWith'
   | 'theOtherRollShowing'
@@ -136,7 +136,7 @@ export class ChangesAtABeat {
   askForAChangeAtTheHead(): void {
     const roll = this.host.theRoll();
     if (roll !== null && this.askAboutTheBeatAt(this.host.headIsAtMs() + rollBeganAtMs(roll))) {
-      this.host.showTheSheet(this.host.el.sheetRollMark);
+      this.host.sheets.showTheSheet(this.host.el.sheetRollMark);
     }
   }
 
@@ -343,7 +343,7 @@ export class ChangesAtABeat {
     const origin = rollBeganAtMs(roll);
     if (target.closest('.roll__mark-change') !== null && this.markChosenAtMs !== null) {
       if (this.askAboutTheBeatAt(this.markChosenAtMs)) {
-        this.host.showTheSheet(this.host.el.sheetRollMark);
+        this.host.sheets.showTheSheet(this.host.el.sheetRollMark);
       }
       return true;
     }
@@ -367,7 +367,7 @@ export class ChangesAtABeat {
     }
     if (this.markChosenAtMs !== null && Math.abs(this.markChosenAtMs - atMs) < 1) {
       if (this.askAboutTheBeatAt(atMs)) {
-        this.host.showTheSheet(this.host.el.sheetRollMark);
+        this.host.sheets.showTheSheet(this.host.el.sheetRollMark);
       }
     } else {
       this.chooseTheMark(atMs);

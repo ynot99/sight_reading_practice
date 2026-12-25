@@ -3,7 +3,6 @@ import { theSignatureOfTheScale, theTonicOfTheScale, theTonicPitchClass } from '
 import type { PracticeSession } from '../application/session/PracticeSession.js';
 import type { SessionStatus } from '../application/session/SessionState.js';
 import type { PositionEvent } from '../application/session/SessionEvents.js';
-import type { MidiConnectionStatus, MidiEvent } from '../application/ports/IMidiSource.js';
 import {
   CLICK_NOTES_OF,
   CLICK_WHEN_CHOICES,
@@ -24,7 +23,6 @@ import {
   type KeyOfTheMusic,
   type MidiFileEvent,
 } from '../domain/midi/MidiFile.js';
-import { FREE_CLICK_STEP_BPM, TEMPO_STEP_PERCENT } from '../application/PracticeController.js';
 import { type StoredSketch } from '../application/SketchLibrary.js';
 import { RULER_DIVISIONS, type RulerDivision } from '../application/rhythmRuler.js';
 import { WHAT_OPENS, type ScoreOrder, type WhatOpens } from '../application/ScoreLibrary.js';
@@ -35,15 +33,12 @@ import {
   DARK_SYSTEM_THEMES,
   PLAYED_NOTE_DISPLAYS,
   THEMES,
-  type DarkSystemTheme,
   type MetronomeTap,
   type PlayedNoteDisplay,
   type Theme,
 } from '../application/PracticeController.js';
-import { HOLD_MS } from '../shared/holding.js';
 import { MIDDLE_C } from './replayKeys.js';
-import { barLines, barNumberOf, measureIndexAt, type Exercise } from '../domain/model/Exercise.js';
-import type { ImportWarning } from '../domain/notation/MusicXmlParser.js';
+import { barLines, barNumberOf, measureIndexAt } from '../domain/model/Exercise.js';
 import {
   SketchEditing,
   ROOM_IN_A_SKETCH,
@@ -64,6 +59,12 @@ import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { SliceOnTheRuler } from './sliceOnTheRuler.js';
 import { KeysOnTheStrip } from './keysOnTheStrip.js';
+import { ColoursOfThePage } from './coloursOfThePage.js';
+import { DrawerOfThePage } from './drawerOfThePage.js';
+import { FilesOpened } from './filesOpened.js';
+import { KeyboardConnected } from './keyboardConnected.js';
+import { PaceAndSize } from './paceAndSize.js';
+import { SheetsOverThePage } from './sheetsOverThePage.js';
 import { MusicOfTheDrawing } from './musicOfTheDrawing.js';
 import { SketchesList } from './sketchesList.js';
 import { PageWrittenDown } from './pageWrittenDown.js';
@@ -85,7 +86,7 @@ import { ModesSheet } from './modesSheet.js';
 import { SoundSettings } from './soundSettings.js';
 import { MetronomeOnThePage } from './metronomeOnThePage.js';
 import { PlacesInThePiece } from './placesInThePiece.js';
-import { countOf, whyAScoreWasRefused, BEGIN_A_SKETCH_OF_A_TAKE } from './inWords.js';
+import { countOf, BEGIN_A_SKETCH_OF_A_TAKE } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import { ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
 
@@ -162,13 +163,6 @@ import { drawTheCircle, drawTheKeysUnderTheCircle } from './circleView.js';
 import { theKeysOfTheChord } from '../domain/harmony/circleOfFifths.js';
 
 /**
- * The bar the system draws above the app once it is installed, light and
- * dark: the page's own ground in each, so the bar and the page read as one.
- */
-const SYSTEM_BAR_LIGHT = '#ffffff';
-const SYSTEM_BAR_DARK = '#14181f';
-
-/**
  * How often the waiting bar is drained.
  *
  * Ten times a second, which is smooth enough to watch fall and cheap enough
@@ -186,28 +180,10 @@ const REST_INTERVALS: readonly { readonly value: string; readonly label: string 
   { value: '0', label: 'Never' },
 ];
 
-/**
- * How long the page waits after the last tempo press before re-engraving.
- *
- * Long enough that a run of presses costs one redraw rather than one each,
- * short enough that a single press still looks immediate.
- */
-const TEMPO_REDRAW_DELAY_MS = 350;
 
 
 
 
-
-
-/**
- * How long a held step button waits before its `count`th step after the
- * first: a hundred and fifty milliseconds, then twelve fewer each time down
- * to thirty, so a tempo a few beats away is easy to land on and one a hundred
- * away is reached in seconds.
- */
-function repeatGapMs(count: number): number {
-  return Math.max(30, 150 - 12 * (count - 1));
-}
 
 import type { Unsubscribe } from '../shared/EventEmitter.js';
 import { fillSelect, requireElement, isFormControl } from './dom.js';
@@ -216,12 +192,11 @@ import { DRUM_KIT, theDrumOf, theNotesAndTheDrumsSwapped } from '../domain/midi/
 import { takeWithTheDrumLoopsKeptInStep } from '../domain/midi/drumLoops.js';
 import { DrumLoopEditing } from './drumLoopEditing.js';
 import { DrivesNewerCopy } from './drivesNewerCopy.js';
-import { reportToTheConsole } from './reportToTheConsole.js';
 import { SketchVersionsSheet } from './sketchVersionsSheet.js';
 import { keepTheTrail, timeTheStart, traceTheStart } from '../shared/timeTheStart.js';
 import { CLICK_LABELS, CLICK_WHEN_LABELS } from './clickInWords.js';
 import { SAMPLE_LOADING_HINTS } from './soundInWords.js';
-import { LEFT_HAND_STAFF, RIGHT_HAND_STAFF, handsAfterToggling, handsPlaying, nextHand } from './handsPlaying.js';
+import { handsAfterToggling } from './handsPlaying.js';
 
 /** The viewer's Back button as a rewind, and as a stop. */
 const REWIND_ICON = 'M6 6h2v12H6zM9.5 12l8.5 6V6z';
@@ -277,14 +252,6 @@ const RULER_LABELS: Readonly<Record<RulerDivision, string>> = {
   sixteenth: 'Sixteenths',
   'thirty-second': 'Thirty-seconds',
 };
-
-/**
- * What has to be typed before a whole shelf is emptied.
- *
- * English, like the rest of the interface, and read without regard to case
- * so that a tablet capitalising it is not an argument.
- */
-const PURGE_WORD = 'DELETE';
 
 /** When a count-in happens, said for a run and for a playback. */
 const CLICK_SILENCE_LABELS: Readonly<Record<ClickSilence, string>> = {
@@ -491,14 +458,6 @@ function readPlayedNotes(value: string): PlayedNoteDisplay {
     : 'live';
 }
 
-/** Note size, in the same steps the slider offers. */
-const ZOOM_STEP_PERCENT = 5;
-const MIN_ZOOM_PERCENT = 40;
-const MAX_ZOOM_PERCENT = 220;
-
-/** How far the handle must travel before a drag is a drag and not a tap. */
-const DRAWER_DRAG_PX = 24;
-
 const TIME_SIGNATURES = ['4/4', '3/4', '2/4', '3/8', '6/8'] as const;
 
 /**
@@ -551,24 +510,6 @@ function readClickWhen(value: string): ChosenClickWhen {
 const MIN_BARS = 1;
 const MAX_BARS = 32;
 
-const MIDI_STATUS_LABELS: Readonly<Record<MidiConnectionStatus, string>> = {
-  idle: 'MIDI: not connected',
-  connecting: 'MIDI: connecting…',
-  connected: 'MIDI: connected',
-  unsupported: 'MIDI: unsupported browser',
-  denied: 'MIDI: permission denied',
-  error: 'MIDI: error',
-};
-
-/** Shown under the connection controls when there is something to explain. */
-const MIDI_HINTS: Partial<Readonly<Record<MidiConnectionStatus, string>>> = {
-  unsupported:
-    'This browser has no Web MIDI. On iPad or iPhone, open this page in the free “Web MIDI Browser” app; on a computer use Chrome, Edge or Opera.',
-  denied:
-    'Permission was refused. Allow MIDI access for this site in the browser settings, then reload.',
-  error: 'The browser could not reach your MIDI devices. Reconnect the cable and try again.',
-};
-
 function keyValue(key: KeySignature): string {
   return `${key.fifths}:${key.mode}`;
 }
@@ -590,10 +531,7 @@ export class AppView {
   readonly doc: Document;
   readonly subscriptions: Unsubscribe[] = [];
   private sessionSubscriptions: Unsubscribe[] = [];
-  private audioFeedbackEnabled = true;
   private previewTimer: ReturnType<typeof setInterval> | null = null;
-  /** Pending re-engraving after the tempo buttons stop being pressed. */
-  private tempoRedraw: ReturnType<typeof setTimeout> | null = null;
 
   private survivalTick: ReturnType<typeof setInterval> | null = null;
   private rollTick: ReturnType<typeof setInterval> | null = null;
@@ -624,7 +562,7 @@ export class AppView {
   /** How tall a row is, and the ruler and the pedal lane, as last measured. */
   rollLook = { rowPx: 13, rulerTallPx: 0, chordsTallPx: 0, pedalTallPx: 0 };
   /** The colours it is painted in, read off the stylesheet once and again when those change. */
-  private rollInks: RollInks | null = null;
+  rollInks: RollInks | null = null;
   /** What that map last drew, so a scroll that changes nothing on it redraws nothing. */
   private pitchMarksDrawn = '';
   /** Clicks of the run already handed to the metronome by this playback. */
@@ -635,8 +573,6 @@ export class AppView {
   private rollClicksOfTheNextLap = 0;
   /** Where the marker stood as the drawing was shown, so shutting it carries the marker only where it was put: see `closeTheRoll`. */
   private headWhereShown: number | null = null;
-  /** Puts the speed in the row or the drawer, as fits now. See `bindNarrowLayout`. */
-  placeTheSpeed: () => void = () => {};
   /**
    * How tall a row of pitch is drawn, in pixels.
    *
@@ -664,7 +600,7 @@ export class AppView {
    * rows of letters is down until both come up. Lit on their rows as keys
    * held are, and nothing else's - not a chord's, which they would be as keys.
    */
-  private readonly drumsDown: number[] = [];
+  readonly drumsDown: number[] = [];
   /** The stretch of the run the map down the side last marked, to mark again when a key sounds. */
   private pitchWindow: { readonly fromShare: number; readonly widthShare: number } | null = null;
   /**
@@ -1264,7 +1200,7 @@ export class AppView {
   /** What a pointer and the keys do to the notes of a sketch being edited: see `SketchEditing`. */
   readonly sketchEditing = new SketchEditing(this);
   readonly rollNavigation = new RollNavigation(this);
-  private readonly sketchRecording = new SketchRecording(this);
+  readonly sketchRecording = new SketchRecording(this);
   readonly chordsBeside = new ChordsBeside(this);
   readonly chordFinder = new ChordFinder(this);
   readonly changesAtABeat = new ChangesAtABeat(this);
@@ -1276,6 +1212,12 @@ export class AppView {
   readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
   readonly sliceOnTheRuler = new SliceOnTheRuler(this);
   readonly keysOnTheStrip = new KeysOnTheStrip(this);
+  readonly colours = new ColoursOfThePage(this);
+  readonly drawer = new DrawerOfThePage(this);
+  readonly files = new FilesOpened(this);
+  readonly keyboard = new KeyboardConnected(this);
+  readonly paceAndSize = new PaceAndSize(this);
+  readonly sheets = new SheetsOverThePage(this);
   readonly musicDrawn = new MusicOfTheDrawing(this);
   readonly sketchesList = new SketchesList(this);
   readonly writtenDown = new PageWrittenDown(this);
@@ -1819,7 +1761,16 @@ export class AppView {
     this.bindControls();
     this.bindTransport();
     this.bindControllerEvents();
-    this.bindMidi();
+    this.keyboard.bindMidi();
+    this.places.listenToThePage();
+    this.subscriptions.push(
+      // However the page was turned - the music, the arrows, the arrow keys,
+      // a bar chosen by hand - the numbers under the score have to agree
+      // with it, and so does which arrow is left to press.
+      this.runtime.renderer.onPagesChanged(() => {
+        this.showThePages();
+      }),
+    );
     // Before the music, because the music is the slow half. Opening what the
     // reader asked to find on the stand waits on a database and then on an
     // engraving, and asking for the keyboard waits on neither - so a request
@@ -1837,7 +1788,7 @@ export class AppView {
     this.takesSheet.renderTakes();
     this.soundSettings.bindTheKnobs();
     this.todaysPractice.countTheTime();
-    await this.openWhatWasAskedFor();
+    await this.files.openWhatWasAskedFor();
     this.driveSyncing.syncOnComingBack();
     const onVisibility = (): void => {
       this.driveSyncing.syncOnComingBack();
@@ -1855,77 +1806,6 @@ export class AppView {
     this.syncControlsFromSettings();
   }
 
-  /**
-   * Puts on the stand whatever the reader asked to find there.
-   *
-   * Generating is the quick way in and stays the default: the library lives
-   * in a database that answers later than the page draws, so anything read
-   * out of it has to be waited for. Where a reader has asked for one of their
-   * own pieces they would rather wait than watch an exercise appear and be
-   * taken away again - two engravings for a piece nobody asked for.
-   *
-   * Nothing here is a *reading*, so nothing here stamps a score: a random
-   * piece the program chose would otherwise push itself to the top of the
-   * library and lose the one actually being worked on.
-   */
-  private async openWhatWasAskedFor(): Promise<void> {
-    const wanted = this.runtime.controller.settings.whatOpens;
-    if (wanted === 'generated') {
-      // The database answers later than the page draws, so the list arrives
-      // when it arrives rather than holding the trainer up for it.
-      void this.runtime.scores.load().then(() => this.scoreShelf.renderScores());
-      await this.runtime.controller.loadNewExercise();
-      return;
-    }
-
-    await this.runtime.scores.load();
-    this.scoreShelf.renderScores();
-    // The sketch opened last, where it is what was asked for - or, asked for
-    // whatever was open last, where it was opened after the score read last.
-    const sketch = this.runtime.sketches.openedLast;
-    const lastRead = this.runtime.scores.lastRead;
-    const solfege = this.solfege.theSolfegeOpenedLast;
-    // An exercise of the Solfege list, asked for whatever was open last and
-    // opened after both: asked as the list was left, with other notes - it
-    // is on no shelf, so there is no keeping the one that was open.
-    if (
-      wanted === 'lastOfAll' &&
-      solfege !== null &&
-      solfege.atMs > (lastRead?.openedAtMs ?? Number.NEGATIVE_INFINITY) &&
-      solfege.atMs > (sketch?.atMs ?? Number.NEGATIVE_INFINITY)
-    ) {
-      this.solfege.setTheSolfegeListAsItWasLeft();
-      if (await solfege.open()) {
-        // And the scores sheet opens on the list it came from, as it would
-        // have had it been opened from there in this sitting.
-        this.scoresListShown = 'solfege';
-        return;
-      }
-    }
-    if (
-      sketch !== null &&
-      (wanted === 'lastSketch' || (wanted === 'lastOfAll' && (lastRead === null || sketch.atMs > lastRead.openedAtMs)))
-    ) {
-      await this.sketchesList.openTheSketchToEdit(sketch.sketch.id);
-      this.scoresListShown = 'sketches';
-      return;
-    }
-    const chosen =
-      wanted === 'last' || wanted === 'lastOfAll'
-        ? lastRead
-        : wanted === 'random'
-          ? this.runtime.scores.oneAtRandom(Math.random())
-          : null;
-    const exercise = chosen === null ? null : await this.runtime.scores.open(chosen.id);
-    if (exercise === null) {
-      // An empty library, or a score the database no longer has. Either way
-      // there is something to read a moment from now, which is the point.
-      await this.runtime.controller.loadNewExercise();
-      return;
-    }
-    await this.runtime.controller.openScore(exercise);
-  }
-
   dispose(): void {
     this.solfege.dispose();
     this.sliceOnTheRuler.dispose();
@@ -1933,10 +1813,7 @@ export class AppView {
     this.result.letGo();
     this.metronomeOnThePage.letGo();
     this.cancelPreview();
-    if (this.tempoRedraw !== null) {
-      clearTimeout(this.tempoRedraw);
-      this.tempoRedraw = null;
-    }
+    this.paceAndSize.letGo();
     this.todaysPractice.letGo();
     this.takesSheet.letGo();
     if (this.rollTick !== null) {
@@ -1963,125 +1840,6 @@ export class AppView {
     }
     this.subscriptions.length = 0;
     this.sessionSubscriptions = [];
-  }
-
-  /**
-   * Reads whatever was chosen, and practises it if it was one thing.
-   *
-   * Several at once are added and none of them opened. Adding a shelf of
-   * arrangements is a different act from picking up a piece: opening each in
-   * turn engraves every one of them, which on thirty files is minutes of
-   * waiting for pages nobody asked to see, and leaves the stand holding
-   * whichever happened to be last.
-   *
-   * One file is still picked up, because choosing one file is choosing that
-   * piece.
-   *
-   * Whatever the importer had to drop is shown rather than swallowed: the
-   * model is narrower than MusicXML, and a reader who is not told what was
-   * lost will blame the trainer for the difference.
-   */
-  private async openChosenScore(): Promise<void> {
-    const chosen = [...(this.el.scoreFile.files ?? [])];
-    // Cleared so that choosing the same file twice still fires a change.
-    this.el.scoreFile.value = '';
-    if (chosen.length === 0) {
-      return;
-    }
-    const alone = chosen.length === 1;
-    const kept: string[] = [];
-    const refused: { readonly name: string; readonly why: string }[] = [];
-
-    for (const file of chosen) {
-      try {
-        if (alone) {
-          timeTheStart('score asked for', () => file.name);
-        }
-        const { exercise, warnings } = await this.runtime.importer.readFile(
-          await file.arrayBuffer(),
-          file.name,
-        );
-        timeTheStart('score: read from the file');
-        // Kept on the way in, so the file is chosen from the disk once and
-        // afterwards the piece is simply there.
-        await this.runtime.scores.keep(exercise, Date.now());
-        timeTheStart('score: kept in the library');
-        kept.push(exercise.title);
-        if (alone) {
-          await this.pickUpTheFile(exercise);
-        }
-        this.sayWhatTheFileLeftOut(exercise, warnings);
-      } catch (error) {
-        reportToTheConsole(`Could not open ${file.name}.`, error);
-        refused.push({ name: file.name, why: whyAScoreWasRefused(error) });
-      }
-    }
-
-    this.scoreShelf.renderScores();
-    this.sayWhatTheFilesDid(kept, refused, alone);
-  }
-
-  /** Puts a piece just read from a file on the stand. */
-  async pickUpTheFile(exercise: Exercise): Promise<void> {
-    await this.runtime.controller.openScore(exercise);
-    timeTheStart('score opened');
-    // Opening a piece can put the passage back to the two ends, and the
-    // boxes in the sheet are the same setting seen from another chair.
-    this.syncControlsFromSettings();
-  }
-
-  /**
-   * What a file did not bring with it goes to the console and no further. It
-   * is worth keeping - several faults here were found through one of these -
-   * and it is not worth a line across the music: the page says which piece
-   * opened by printing its name in the corner.
-   */
-  sayWhatTheFileLeftOut(exercise: Exercise, warnings: readonly ImportWarning[]): void {
-    for (const warning of warnings) {
-      reportToTheConsole(`Opening ${exercise.title}:`, warning.detail);
-    }
-  }
-
-  /**
-   * What became of an armful of files.
-   *
-   * One that would not open is said in the middle of the page, where every
-   * other failure is said - and the library sheet it was chosen from stands
-   * over exactly that, so the sheet gets out of the way first. Reported that
-   * way: no error popup when an import fails.
-   *
-   * An armful that all went in says so under the list instead, and leaves the
-   * sheet up: the reader is adding a shelf and the list they are watching is
-   * the answer. One file that went in says nothing at all - the piece is on
-   * the stand, which they can see.
-   */
-  private sayWhatTheFilesDid(
-    kept: readonly string[],
-    refused: readonly { readonly name: string; readonly why: string }[],
-    alone: boolean,
-  ): void {
-    this.el.scoresAdded.hidden = true;
-    if (refused.length === 0) {
-      if (!alone) {
-        this.el.scoresAdded.hidden = false;
-        this.el.scoresAdded.textContent = `Added ${String(kept.length)} score${kept.length === 1 ? '' : 's'}.`;
-      }
-      return;
-    }
-    if (alone) {
-      const only = refused[0];
-      this.el.sheetScores.hidden = true;
-      this.sayInTheMiddle(`Could not open ${only?.name ?? 'that file'}. ${only?.why ?? ''}`.trim());
-      return;
-    }
-    // Named *and* explained. Somebody adding thirty files has no other way to
-    // tell which of them was refused, and no way at all to tell why - this
-    // line used to stop at the names, so a shelf that had run out of room
-    // looked exactly like a file that was not music.
-    this.el.scoresAdded.hidden = false;
-    this.el.scoresAdded.textContent = `Added ${String(kept.length)}. ${refused
-      .map((one) => `Could not open ${one.name}. ${one.why}`)
-      .join(' ')}`.trim();
   }
 
   /**
@@ -2253,9 +2011,7 @@ export class AppView {
   private bindControls(): void {
     const { controller } = this.runtime;
 
-    this.listen(this.el.scoreFile, 'change', () => {
-      void this.openChosenScore();
-    });
+    this.files.listen();
 
     this.listen(this.el.preset, 'change', () => {
       if (this.el.preset.value === DRAWN) {
@@ -2322,15 +2078,7 @@ export class AppView {
       this.applyMeasures(Number.parseInt(this.el.measuresValue.value, 10));
     });
 
-    this.listen(this.el.tempo, 'input', () => {
-      this.el.tempoValue.value = this.el.tempo.value;
-    });
-
-    this.listen(this.el.tempo, 'change', () => {
-      controller.setTempoBpm(Number.parseInt(this.el.tempo.value, 10));
-      // Same seed: identical notes, only the printed tempo mark changes.
-      void this.reload(false);
-    });
+    this.paceAndSize.listen();
 
     this.places.listen();
 
@@ -2367,9 +2115,7 @@ export class AppView {
      */
     this.result.listen();
 
-    this.listen(this.el.focusBare, 'click', () => {
-      this.showOnlyThePage(this.doc.body.dataset['bare'] !== 'true');
-    });
+    this.drawer.listen();
 
     this.listen(this.el.countIn, 'input', () => {
       this.el.countInValue.value = this.el.countIn.value;
@@ -2387,32 +2133,9 @@ export class AppView {
       });
     });
 
-    this.listen(this.el.zoom, 'input', () => {
-      this.el.zoomValue.value = this.el.zoom.value;
-    });
-
-    this.listen(this.el.zoom, 'change', () => {
-      // On change, not on input: every step of the slider re-engraves the page.
-      controller.updateSettings({ zoom: Number.parseInt(this.el.zoom.value, 10) / 100 });
-    });
-
     this.ladder.listen();
 
-    this.listen(this.el.theme, 'change', () => {
-      const theme = this.el.theme.value as Theme;
-      controller.updateSettings({ theme: THEMES.includes(theme) ? theme : 'system' });
-      this.syncControlsFromSettings();
-      this.paintInTheColoursNow();
-    });
-
-    this.listen(this.el.darkSystemTheme, 'change', () => {
-      const theme = this.el.darkSystemTheme.value as DarkSystemTheme;
-      controller.updateSettings({
-        darkSystemTheme: DARK_SYSTEM_THEMES.includes(theme) ? theme : 'dark',
-      });
-      this.syncControlsFromSettings();
-      this.paintInTheColoursNow();
-    });
+    this.colours.listen();
 
     this.listen(this.el.showPlayed, 'change', () => {
       controller.updateSettings({ playedNotes: readPlayedNotes(this.el.showPlayed.value) });
@@ -2584,19 +2307,13 @@ export class AppView {
       controller.updateSettings({ pitchClassOnly: this.el.pitchClass.checked });
     });
 
-    this.listen(this.el.audioFeedback, 'change', () => {
-      this.applyInputSettings(true);
-    });
-
-    this.listen(this.el.computerKeyboard, 'change', () => {
-      this.applyInputSettings(true);
-    });
+    this.keyboard.listen();
 
     this.takesSheet.listen();
 
     this.listen(this.el.scoresClear, 'click', () => {
       const kept = this.runtime.scores.list().length;
-      void this.askToTypeIt(`Delete ${countOf(kept, 'kept score')}?`).then((yes) => {
+      void this.sheets.askToTypeIt(`Delete ${countOf(kept, 'kept score')}?`).then((yes) => {
         if (yes) {
           void this.runtime.scores.forget().then(() => this.scoreShelf.renderScores());
         }
@@ -2632,18 +2349,6 @@ export class AppView {
 
     this.bindSpaceBar();
 
-    this.listen(this.el.connectMidi, 'click', () => {
-      void this.runtime.webMidi.connect();
-    });
-
-    this.listen(this.el.midiInput, 'change', () => {
-      const value = this.el.midiInput.value;
-      this.runtime.webMidi.selectInput(value === '' ? null : value);
-    });
-
-    if (this.el.computerKeyboard.checked) {
-      this.runtime.computerKeyboard.enable();
-    }
   }
 
   /**
@@ -2730,41 +2435,8 @@ export class AppView {
     this.places.showPassageMarkers();
   }
 
-  /**
-   * Gives the speed control its second home.
-   *
-   * The transport row holds five buttons on a phone and no more, and the two
-   * that go are the ones reached for least often. Moved rather than copied:
-   * a second pair of buttons in the drawer would be a second control
-   * answering the same question, and they would disagree the moment one of
-   * them was wired up wrong.
-   */
-  private bindNarrowLayout(): void {
-    const view = this.doc.defaultView;
-    if (view === null || typeof view.matchMedia !== 'function') {
-      return;
-    }
-    const narrow = view.matchMedia('(max-width: 560px)');
-    // In the row over a replay, however narrow: the drawer goes with the rest
-    // of the bar then, and how fast to watch is the replay's own question.
-    this.placeTheSpeed = (): void => {
-      if (narrow.matches && this.replay.replayRoll === null) {
-        this.el.focusDrawer.prepend(this.el.focusSpeed);
-      } else {
-        this.el.focusRow.insertBefore(this.el.focusSpeed, this.el.focusMetronome);
-      }
-    };
-    const place = (): void => {
-      this.placeTheSpeed();
-    };
-    place();
-    narrow.addEventListener('change', place);
-    this.subscriptions.push(() => narrow.removeEventListener('change', place));
-  }
-
   private bindTransport(): void {
     const { controller } = this.runtime;
-    this.bindNarrowLayout();
     this.bindTheNetwork();
     this.settingsSheet.listen();
     this.modesSheet.bindTheModes();
@@ -2826,19 +2498,6 @@ export class AppView {
       this.syncControlsFromSettings();
     });
 
-    this.listen(this.el.focusSmaller, 'click', () => {
-      this.nudgeZoom(-ZOOM_STEP_PERCENT);
-    });
-
-    this.listen(this.el.focusBigger, 'click', () => {
-      this.nudgeZoom(ZOOM_STEP_PERCENT);
-    });
-
-    this.listen(this.el.focusHands, 'click', () => {
-      controller.updateSettings({ handStaff: nextHand(controller.settings.handStaff) });
-      this.syncControlsFromSettings();
-    });
-
     this.subscriptions.push(
       // A switch beside a staff, pressed. The same setting the drawer's
       // button cycles, said as the two halves it is made of.
@@ -2849,18 +2508,6 @@ export class AppView {
         this.syncControlsFromSettings();
       }),
     );
-
-    this.listen(this.el.focusHandle, 'click', () => {
-      this.setDrawerOpen(!this.isDrawerOpen);
-    });
-
-    this.bindDrawerDrag();
-
-    // Held in free play, they step the click's tempo again and again: a bpm
-    // at a time reaches any tempo, and a long way only by holding.
-    const repeats = (): boolean => this.runtime.controller.playsFreely;
-    this.holdToRepeat(this.el.focusSlower, () => this.nudgeTempo(-TEMPO_STEP_PERCENT), repeats);
-    this.holdToRepeat(this.el.focusFaster, () => this.nudgeTempo(TEMPO_STEP_PERCENT), repeats);
 
     this.listen(this.el.scoresFresh, 'click', () => {
       // The sheet asks what to put on the stand, and this is the answer that
@@ -3011,29 +2658,6 @@ export class AppView {
   }
 
   /**
-   * Takes the interface away, leaving the music and the way back.
-   *
-   * The drawer and every sheet go with it: a panel left standing would be
-   * the one thing on screen, which is the opposite of what was asked for.
-   */
-  private showOnlyThePage(bare: boolean): void {
-    // On the page rather than on the bar. What goes is not the bar's own
-    // business: the day's clock stands over the music from the other side of
-    // the layout, and one flag the whole page can see is what lets the
-    // stylesheet say so without the view listing everything twice.
-    this.doc.body.dataset['bare'] = String(bare);
-    this.el.focusBare.setAttribute('aria-pressed', String(bare));
-    if (bare) {
-      this.setDrawerOpen(false);
-      for (const sheet of this.doc.querySelectorAll('.sheet')) {
-        if (sheet instanceof HTMLElement) {
-          sheet.hidden = true;
-        }
-      }
-    }
-  }
-
-  /**
    * The card is only there when it has something in it.
    *
    * Empty it would still be a transparent sheet over the whole score, and
@@ -3112,7 +2736,7 @@ export class AppView {
    * numbers are there because a reader who turns pages by hand is the one
    * person who needs to know which page they are on.
    */
-  private showThePages(): void {
+  showThePages(): void {
     const pages = this.runtime.renderer.pages;
     const wanted = this.runtime.controller.settings.pageTurns === 'manual' && pages.count > 1;
     this.el.scorePages.hidden = !wanted;
@@ -3176,89 +2800,6 @@ export class AppView {
     return this.previewTimer !== null;
   }
 
-  /**
-   * Shuts the innermost thing open, and says whether there was one.
-   *
-   * Asked of the page, and shut by the sheet's *own* closing control, for two
-   * reasons that are really one. A list of sheets kept here is a list to forget
-   * the next sheet from - this was such a list, and it had five of the eleven
-   * on it, so Escape did nothing over the picture of a run, over a rename, over
-   * the places, the modes or the readings. And hiding a sheet is not the same
-   * as shutting it: several have something to put away first - a drawing to
-   * stop playing, a question whose answer somebody is still waiting on - and a
-   * list that hides them would leave exactly that behind. Pressing the control
-   * the reader would have pressed does whatever that sheet already does.
-   *
-   * A sheet laid over another goes first, which is the whole of what "innermost"
-   * means here. His: "чи можеш діалогам додати shortcut esc щоб зачиняти їх?".
-   */
-  private shutTheInnermostSheet(): boolean {
-    const shuts = this.theDeepestSheet()?.querySelector<HTMLElement>('[data-shuts]') ?? null;
-    if (shuts === null) {
-      return false;
-    }
-    shuts.click();
-    return true;
-  }
-
-  /**
-   * Whether anything is standing over the page.
-   *
-   * Asked of the page rather than of a list kept here, because a list of them
-   * is a thing to forget to add the next sheet to - and the one that got
-   * forgotten would be the one whose keys went through to the music.
-   */
-  private aSheetIsOpen(): boolean {
-    return this.doc.querySelector('.sheet:not([hidden])') !== null;
-  }
-
-  /**
-   * Whether the picture of a run is the thing the reader is looking at.
-   *
-   * Open, and with nothing standing over it: its own options sheet, a
-   * confirmation and a rename all lay themselves over the top, and while one of
-   * those is up the keys are its own. Asked of the page for the same reason the
-   * question above it is - a list kept here is a list to forget a sheet from.
-   */
-  private thePictureIsInFront(): boolean {
-    return this.theDeepestSheet() === this.el.sheetRoll;
-  }
-
-  /**
-   * Puts a sheet up, over whatever is up already.
-   *
-   * How deep it stands is written on the sheet as it opens, because the page
-   * is what gets asked afterwards: which sheet a press of Escape belongs to
-   * is "whichever is deepest", and the stylesheet raises it by the same
-   * number. A list kept in here instead would be a list to forget the next
-   * sheet from, which is the fault `shutTheInnermostSheet` was written to
-   * stop - and a sheet is deep because of what the reader opened it from,
-   * which is not something the markup can know.
-   */
-  showTheSheet(sheet: HTMLElement): void {
-    if (sheet.hidden) {
-      sheet.dataset['over'] = String(
-        this.doc.querySelectorAll('.sheet:not([hidden])').length + 1,
-      );
-    }
-    sheet.hidden = false;
-  }
-
-  /** The sheet nearest the reader: the last one opened over the rest. */
-  private theDeepestSheet(): HTMLElement | null {
-    let deepest: HTMLElement | null = null;
-    let over = 0;
-    for (const sheet of this.doc.querySelectorAll<HTMLElement>('.sheet:not([hidden])')) {
-      // Equal depth goes to the later one, which is the one drawn on top.
-      const its = Number(sheet.dataset['over'] ?? '1');
-      if (its >= over) {
-        over = its;
-        deepest = sheet;
-      }
-    }
-    return deepest;
-  }
-
   /** Starts the drawing playing, or holds it where it has got to. */
   private togglePlayingTheRoll(): void {
     if (this.sketchRecording.isRecording) {
@@ -3315,13 +2856,13 @@ export class AppView {
       // music that had begun without him. His: "прибрати пробіл shortcut щоб
       // почати гру коли відчинені діалоги". The arrows go with it, for the same
       // reason: turning a page behind a dialog is the same fault.
-      if (this.aSheetIsOpen()) {
+      if (this.sheets.aSheetIsOpen()) {
         // Except over the picture of a run, which has something of its own to
         // start and stop. The rule is the same one either way - the key belongs
         // to whatever is in front of the reader - and in front of them here is a
         // drawing with a transport on it. His: "я думав запустити playback по
         // space".
-        if (event.code === 'Space' && this.thePictureIsInFront()) {
+        if (event.code === 'Space' && this.sheets.thePictureIsInFront()) {
           event.preventDefault();
           if (held) {
             // The sheet's square button: back to the marker first, where
@@ -3391,235 +2932,6 @@ export class AppView {
       this.doc.removeEventListener('keydown', keyed, true);
       this.doc.removeEventListener('focusin', focusCame, true);
     });
-  }
-
-  /**
-   * Changes the pace without leaving the stand.
-   *
-   * The reading moves at once and the run follows when the pressing stops.
-   *
-   * The page itself no longer moves at all: it is engraved from the score as
-   * written, and a printed page states the tempo its writer chose rather than
-   * how fast anyone is playing it today. What the run is actually taken at is
-   * the transport's to say, and it says it in beats and in per cent.
-   *
-   * The wait is still worth having. Settling a new tempo rebuilds what the
-   * run is judged against and puts the marks and the veil away, and doing
-   * that on every press of a held button is churn nobody asked to watch.
-   *
-   * Generation is seeded, so the notes are the same ones either way.
-   */
-  private nudgeTempo(deltaPercent: number): void {
-    if (this.runtime.controller.replaying) {
-      this.replay.changeTheReplaySpeed(deltaPercent > 0 ? 1 : -1);
-      return;
-    }
-    // In free play the buttons are the click's tempo: there is no piece being
-    // read there to play faster, and nothing to engrave again.
-    if (this.runtime.controller.playsFreely) {
-      this.runtime.controller.nudgeFreePlayBpm(deltaPercent > 0 ? FREE_CLICK_STEP_BPM : -FREE_CLICK_STEP_BPM);
-      this.syncControlsFromSettings();
-      return;
-    }
-    this.runtime.controller.nudgeTempoPercent(deltaPercent);
-    this.describeTempo();
-    this.syncControlsFromSettings();
-
-    if (this.tempoRedraw !== null) {
-      clearTimeout(this.tempoRedraw);
-    }
-    this.tempoRedraw = setTimeout(() => {
-      this.tempoRedraw = null;
-      void this.reload(false);
-    }, TEMPO_REDRAW_DELAY_MS);
-  }
-
-  /**
-   * A step button that steps once on a tap and, where `repeats` says so,
-   * again and again while it is held - faster the longer it is held, as a
-   * clock's buttons go.
-   *
-   * The click a held finger makes on letting go is the hold's, not one more
-   * step.
-   */
-  private holdToRepeat(button: HTMLButtonElement, step: () => void, repeats: () => boolean): void {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let stepped = false;
-    const letGo = (): void => {
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    };
-    const again = (count: number): void => {
-      timer = setTimeout(
-        () => {
-          stepped = true;
-          step();
-          again(count + 1);
-        },
-        count === 0 ? HOLD_MS : repeatGapMs(count),
-      );
-    };
-    this.listen(button, 'pointerdown', () => {
-      stepped = false;
-      letGo();
-      if (repeats()) {
-        again(0);
-      }
-    });
-    this.listen(button, 'pointerup', letGo);
-    this.listen(button, 'pointercancel', letGo);
-    this.listen(button, 'pointerleave', letGo);
-    this.listen(button, 'click', () => {
-      if (stepped) {
-        stepped = false;
-        return;
-      }
-      step();
-    });
-  }
-
-  /**
-   * Note size from the stand, in the same steps the slider uses.
-   *
-   * Re-engraved rather than scaled: the engraver decides how many bars fit a
-   * system from the size it is drawing at, so a page merely stretched would
-   * be the old layout at the wrong size.
-   */
-  private nudgeZoom(deltaPercent: number): void {
-    const from = Math.round((this.runtime.controller.settings.zoom * 100) / ZOOM_STEP_PERCENT) *
-      ZOOM_STEP_PERCENT;
-    const wanted = Math.min(MAX_ZOOM_PERCENT, Math.max(MIN_ZOOM_PERCENT, from + deltaPercent));
-    this.runtime.controller.updateSettings({ zoom: wanted / 100 });
-    this.syncControlsFromSettings();
-  }
-
-  private describeZoom(): void {
-    this.el.focusZoom.value = `${Math.round(this.runtime.controller.settings.zoom * 100)}%`;
-  }
-
-  describeTempo(): void {
-    if (this.runtime.controller.replaying) {
-      // There is no run to set a tempo for while one is shown again, so the
-      // buttons say how fast it is played back.
-      this.el.focusTempo.value = `${String(Math.round(this.theRollsSpeed() * 100))}%`;
-      this.el.focusTempo.title = 'How fast the run is played back';
-      return;
-    }
-    if (this.runtime.controller.playsFreely) {
-      // The beat a minute as a score marks it, a crotchet and its number,
-      // which fits where the percentage does: the row may not change size.
-      const bpm = this.runtime.controller.settings.freePlayBpm;
-      // The crotchet drawn rather than typed: the font's own was a speck at
-      // the digits' size, and larger it lost its stem. The bpm is said in
-      // words in the title.
-      const svg = 'http://www.w3.org/2000/svg';
-      const note = this.doc.createElementNS(svg, 'svg');
-      note.setAttribute('class', 'focus-bar__note');
-      note.setAttribute('viewBox', '0 0 10 24');
-      note.setAttribute('aria-hidden', 'true');
-      const head = this.doc.createElementNS(svg, 'ellipse');
-      head.setAttribute('cx', '4.6');
-      head.setAttribute('cy', '19.5');
-      head.setAttribute('rx', '4.2');
-      head.setAttribute('ry', '3.1');
-      head.setAttribute('transform', 'rotate(-22 4.6 19.5)');
-      const stem = this.doc.createElementNS(svg, 'rect');
-      stem.setAttribute('x', '7.4');
-      stem.setAttribute('y', '1');
-      stem.setAttribute('width', '1.5');
-      stem.setAttribute('height', '18');
-      note.append(head, stem);
-      this.el.focusTempo.replaceChildren(note, String(bpm));
-      this.el.focusTempo.title = `The metronome: ${String(bpm)} bpm`;
-      return;
-    }
-    const percent = this.runtime.controller.tempoPercent;
-    this.el.focusTempo.value = `${percent}%`;
-    this.el.focusTempo.title = `${this.runtime.controller.tempoBpm} bpm`;
-  }
-
-  get isDrawerOpen(): boolean {
-    return this.el.focusBar.dataset['open'] === 'true';
-  }
-
-  /**
-   * Opens or closes the drawer under the transport row.
-   *
-   * The bar holds one line of what is used *during* a run - play, where you
-   * are, how fast - and everything reached for between runs waits underneath.
-   * That is what keeps it to a single row on a tablet held upright, where it
-   * used to wrap onto two.
-   */
-  setDrawerOpen(open: boolean): void {
-    this.el.focusBar.dataset['open'] = String(open);
-    this.el.focusHandle.setAttribute('aria-expanded', String(open));
-  }
-
-  /**
-   * A drag on the handle, in pixels, negative being upwards.
-   *
-   * Taken as a number rather than as events so the rule - far enough up opens
-   * it, far enough down closes it, a small movement is a tap - can be read
-   * and tested without a pointer.
-   */
-  handleDragged(deltaY: number): void {
-    if (Math.abs(deltaY) < DRAWER_DRAG_PX) {
-      return;
-    }
-    this.setDrawerOpen(deltaY < 0);
-  }
-
-  private bindDrawerDrag(): void {
-    let from: number | null = null;
-    const start = (event: PointerEvent): void => {
-      from = event.clientY;
-    };
-    const end = (event: PointerEvent): void => {
-      if (from !== null) {
-        this.handleDragged(event.clientY - from);
-      }
-      from = null;
-    };
-    this.listen(this.el.focusHandle, 'pointerdown', start as (event: Event) => void);
-    this.listen(this.el.focusHandle, 'pointerup', end as (event: Event) => void);
-    this.listen(this.el.focusHandle, 'pointercancel', () => {
-      from = null;
-    });
-  }
-
-  /**
-   * Shows which hands are being read, by dimming the one that is not.
-   *
-   * The control is its own state rather than a label about it, which is what
-   * lets one button carry all three answers.
-   */
-  private describeHands(handStaff: number | null): void {
-    const readsRight = handStaff === null || handStaff === RIGHT_HAND_STAFF;
-    const readsLeft = handStaff === null || handStaff === LEFT_HAND_STAFF;
-    this.el.focusHandRight.dataset['reading'] = String(readsRight);
-    this.el.focusHandLeft.dataset['reading'] = String(readsLeft);
-    this.el.focusHands.setAttribute(
-      'aria-label',
-      handStaff === null ? 'Both hands' : readsLeft ? 'Left hand only' : 'Right hand only',
-    );
-    this.showHandSwitches();
-  }
-
-  /**
-   * The switches beside the staves, which are furniture like the markers.
-   *
-   * A touch on the music puts the furniture away and brings it back, and
-   * these go with the rest of it: they stand in the margin of every system on
-   * the page, and a reader who has cleared the page has cleared it.
-   */
-  showHandSwitches(): void {
-    this.runtime.renderer.showHands(
-      this.places.passageMarkersWanted && !this.runtime.controller.isAnsweredByName
-        ? handsPlaying(this.runtime.controller.settings.handStaff)
-        : [],
-    );
   }
 
   private bindControllerEvents(): void {
@@ -3999,214 +3311,6 @@ export class AppView {
     );
   }
 
-  private bindMidi(): void {
-    this.subscriptions.push(
-      this.runtime.webMidi.onStatusChange((status) => {
-        this.el.midiStatus.textContent = MIDI_STATUS_LABELS[status];
-        this.el.midiStatus.className =
-          status === 'connected'
-            ? 'pill pill--connected'
-            : status === 'denied' || status === 'error' || status === 'unsupported'
-              ? 'pill pill--error'
-              : 'pill pill--idle';
-        this.renderMidiHint(status);
-        this.refreshInputs();
-      }),
-    );
-
-    this.subscriptions.push(this.runtime.webMidi.onInputsChanged(() => this.refreshInputs()));
-
-    this.subscriptions.push(this.subscribeAudioFeedback());
-    // While a sketch's drums are written, the letters of the computer
-    // keyboard strike them, heard as its notes are: see `PAD_KEYS`.
-    this.runtime.computerKeyboard.strikeThePadsWith({
-      inUse: () => !this.el.sheetRoll.hidden && this.musicDrawn.theDrumsAreWritten(),
-      strike: (pad, velocity, atMs) => {
-        const drum = DRUM_KIT[pad];
-        if (drum === undefined) {
-          return;
-        }
-        if (this.audioFeedbackEnabled) {
-          this.runtime.drumKit.play(drum.midi, velocity);
-        }
-        this.drumsDown.push(drum.midi);
-        this.lightTheSoundingRows();
-        // Written as the drawing shows the drums: as keys, each drum its row.
-        this.sketchRecording.hearTheDrums({ kind: 'noteOn', atMs, midi: drum.midi, velocity });
-      },
-      letGo: (pad, atMs) => {
-        const drum = DRUM_KIT[pad];
-        if (drum === undefined) {
-          return;
-        }
-        // Each letting go is of a drum struck, which put it here.
-        this.drumsDown.splice(this.drumsDown.indexOf(drum.midi), 1);
-        this.lightTheSoundingRows();
-        this.sketchRecording.hearTheDrums({ kind: 'noteOff', atMs, midi: drum.midi });
-      },
-    });
-    // Given back as the view goes: the keyboard outlives it, and holding
-    // the pads would hold the view and every page it drew.
-    this.subscriptions.push(() => {
-      this.runtime.computerKeyboard.strikeThePadsWith(null);
-    });
-    this.subscriptions.push(
-      // Dragging a marker is how a passage is chosen at the stand, where the
-      // bar boxes are out of reach and reading their numbers off the page is
-      // work in itself.
-      this.runtime.renderer.onPassageDragged((passage) => {
-        void this.places.choosePassageFrom(passage);
-      }),
-    );
-
-    this.subscriptions.push(
-      // A touch on the music puts the markers away, and brings them back.
-      // They are two lines across the staves and they are wanted only while
-      // a passage is being chosen; the rest of the time they are furniture
-      // standing in front of the notes.
-      // Held on a bar: the reader is filling in the next mark that is
-      // missing - where to start, then the two ends of the passage.
-      // While a run is shown again it is the reader asking to see it from
-      // there, not setting up the next one; and while the music is played,
-      // or held, to hear it from there - at once, the playback going on.
-      this.runtime.renderer.onBarHeld((measureIndex) => {
-        if (this.replay.replayRoll !== null) {
-          this.replay.replayFromBar(measureIndex);
-          return;
-        }
-        if (this.runtime.controller.movePerformanceToBar(measureIndex)) {
-          return;
-        }
-        this.places.placeNextMark(measureIndex);
-      }),
-    );
-
-    this.subscriptions.push(
-      this.runtime.renderer.onMarkerHeld((end) => {
-        this.places.closeOnto(end);
-      }),
-    );
-
-    this.subscriptions.push(
-      // However the page was turned - the music, the arrows, the arrow keys,
-      // a bar chosen by hand - the numbers under the score have to agree
-      // with it, and so does which arrow is left to press.
-      this.runtime.renderer.onPagesChanged(() => {
-        this.showThePages();
-      }),
-    );
-
-    this.subscriptions.push(
-      this.runtime.renderer.onScoreTapped(() => {
-        this.places.passageMarkersWanted = !this.places.passageMarkersWanted;
-        this.places.showPassageMarkers();
-      }),
-    );
-
-  }
-
-  /**
-   * Explains a missing MIDI connection instead of just reporting it.
-   *
-   * iPadOS matters here: every browser on it is WebKit, and WebKit ships no
-   * Web MIDI API, so "unsupported" is the normal state on the device this is
-   * most likely to be practised on.
-   */
-  private renderMidiHint(status: MidiConnectionStatus): void {
-    const hint = MIDI_HINTS[status];
-    this.el.midiHint.textContent = hint ?? '';
-    this.el.midiHint.hidden = hint === undefined;
-  }
-
-  /** Sounds the player's own keys for controllers without built-in audio. */
-  private subscribeAudioFeedback(): Unsubscribe {
-    const handler = (event: MidiEvent): void => {
-      // Before the mute check: the recorder hears everything the keyboard
-      // does, and silencing the monitor is not a decision to stop capturing.
-      this.takesSheet.describeTake();
-      // Before the mute check, and not inside it: that the pedal was *heard*
-      // is not part of hearing the notes. A reader whose keyboard makes its
-      // own sound turns the monitor off - which is the whole point of the
-      // setting - and their pedal light then went out for good.
-      if (event.type === 'pedal') {
-        this.renderPedal(event.down);
-      }
-      if (!this.audioFeedbackEnabled) {
-        return;
-      }
-      switch (event.type) {
-        case 'noteon':
-          // Which key it was is nobody's question in rhythm only, and sounded
-          // as itself it plays a tune nobody wrote: the press is a hit.
-          if (this.runtime.controller.keysAreTaps) {
-            this.runtime.hitSound.play(event.midi, event.velocity);
-            return;
-          }
-          this.runtime.pitchPlayer.play(event.midi, event.velocity);
-          return;
-        case 'noteoff':
-          this.runtime.pitchPlayer.stop(event.midi);
-          return;
-        case 'pedal':
-          // The dampers of the instrument *we* are sounding, which is a
-          // different thing from the light and rightly follows the monitor.
-          this.runtime.sustain?.setSustain(event.down);
-          return;
-        default:
-          return;
-      }
-    };
-    const fromHardware = this.runtime.webMidi.subscribe(handler);
-    const fromKeyboard = this.runtime.computerKeyboard.subscribe(handler);
-    const fromTheScreen = this.runtime.screenKeys.subscribe(handler);
-    return () => {
-      fromHardware();
-      fromKeyboard();
-      fromTheScreen();
-    };
-  }
-
-  /**
-   * Shows that the pedal was seen, which is half of trusting that it works.
-   *
-   * Nothing about it may change the layout, because it changes many times a
-   * minute and the header it sits in wraps. Two goes at this were not enough:
-   * the label used to gain a word when the pedal went down, and then the pill
-   * itself was revealed on the first press - each widened the header and
-   * dropped the row beneath it, mid-practice.
-   *
-   * So it is always present and always the same size, from the first paint.
-   * The wrap is decided once, when the page loads, and never again; the state
-   * is a dot's colour, and the word for it goes to the accessible name where
-   * it costs no width. A reader with no pedal sees a dim one, which is true -
-   * the app is listening for one and has not heard it.
-   */
-  private renderPedal(down: boolean): void {
-    this.el.pedalStatus.dataset['down'] = String(down);
-    this.el.pedalStatus.setAttribute(
-      'aria-label',
-      down ? 'Sustain pedal down' : 'Sustain pedal up',
-    );
-  }
-
-  private refreshInputs(): void {
-    const inputs = this.runtime.webMidi.inputs();
-    const selected = this.runtime.webMidi.selectedInputId ?? '';
-    this.el.midiInput.replaceChildren();
-    const all = this.doc.createElement('option');
-    all.value = '';
-    all.textContent = inputs.length === 0 ? 'No devices' : 'All inputs';
-    all.selected = selected === '';
-    this.el.midiInput.append(all);
-    for (const input of inputs) {
-      const element = this.doc.createElement('option');
-      element.value = input.id;
-      element.textContent = input.name;
-      element.selected = input.id === selected;
-      this.el.midiInput.append(element);
-    }
-  }
-
   async reload(fresh: boolean): Promise<void> {
     try {
       await (fresh
@@ -4276,32 +3380,6 @@ export class AppView {
   }
 
   /**
-   * Applies the two input switches, and remembers them.
-   *
-   * Both were view state and nothing else, so every reload silently turned
-   * the computer keyboard back on and the monitor with it. They describe the
-   * desk rather than the exercise, which is why they live beside the volumes.
-   */
-  private applyInputSettings(persist: boolean): void {
-    this.audioFeedbackEnabled = this.el.audioFeedback.checked;
-    if (!this.audioFeedbackEnabled) {
-      this.runtime.pitchPlayer.stopAll();
-    }
-    if (this.el.computerKeyboard.checked) {
-      this.runtime.computerKeyboard.enable();
-    } else {
-      this.runtime.computerKeyboard.disable();
-    }
-    if (persist) {
-      this.runtime.settings.saveAudio({
-        ...this.runtime.settings.currentAudio,
-        audioFeedback: this.el.audioFeedback.checked,
-        computerKeyboard: this.el.computerKeyboard.checked,
-      });
-    }
-  }
-
-  /**
    * Draws a sketch again as it is kept now, where it is the one in the
    * editor and something other than the editor changed it: the notes chosen
    * let go of, since they were chosen among notes that are not there now.
@@ -4342,7 +3420,7 @@ export class AppView {
     this.drawTheRollInto();
     // Raised over the sheet it was asked from, where it was open beneath it.
     this.el.sheetRoll.hidden = true;
-    this.showTheSheet(this.el.sheetRoll);
+    this.sheets.showTheSheet(this.el.sheetRoll);
     this.showTheView();
     this.sayWhatWouldBePractised();
     this.sayWhatThePictureIsOf();
@@ -4395,9 +3473,9 @@ export class AppView {
     this.el.measures.value = String(settings.measures);
     this.el.measuresValue.value = String(settings.measures);
     this.el.tempo.value = String(this.runtime.controller.tempoBpm);
-    this.describeTempo();
+    this.paceAndSize.describeTempo();
     this.el.tempoValue.value = String(this.runtime.controller.tempoBpm);
-    this.describeHands(settings.handStaff);
+    this.paceAndSize.describeHands(settings.handStaff);
     this.el.click.value = settings.clickPattern;
     this.el.clickDescription.textContent = CLICK_DESCRIPTIONS[settings.clickPattern];
     // Shown, not dimmed: it is a question about the notes and nothing else.
@@ -4420,7 +3498,7 @@ export class AppView {
     this.el.latency.value = String(settings.inputLatencyMs);
     this.pressDelay.describeLatency();
     this.el.zoom.value = String(Math.round(settings.zoom * 100));
-    this.describeZoom();
+    this.paceAndSize.describeZoom();
     this.el.zoomValue.value = this.el.zoom.value;
     this.el.showPlayed.value = settings.playedNotes;
     this.el.theme.value = settings.theme;
@@ -4430,7 +3508,7 @@ export class AppView {
     // stylesheet's to ask the system, so a change of it needs nobody here.
     this.doc.documentElement.dataset['theme'] = settings.theme;
     this.doc.documentElement.dataset['darkSystem'] = settings.darkSystemTheme;
-    this.colourTheSystemBar();
+    this.colours.colourTheSystemBar();
     this.el.showPlayedDescription.textContent = PLAYED_NOTE_DESCRIPTIONS[settings.playedNotes];
     this.el.readAhead.value = readAheadValue(settings.readAheadSteps);
     this.el.readAheadDescription.textContent =
@@ -4520,7 +3598,7 @@ export class AppView {
     const audio = this.runtime.settings.currentAudio;
     this.el.audioFeedback.checked = audio.audioFeedback;
     this.el.computerKeyboard.checked = audio.computerKeyboard;
-    this.applyInputSettings(false);
+    this.keyboard.applyInputSettings(false);
     this.el.metronomeVolume.value = String(Math.round(audio.metronomeVolume * 100));
     this.el.metronomeVolumeValue.value = this.el.metronomeVolume.value;
     this.el.instrumentVolume.value = String(Math.round(audio.instrumentVolume * 100));
@@ -4622,43 +3700,13 @@ export class AppView {
       for (const opener of openers) {
         this.listen(opener, 'click', () => {
           render();
-          this.showTheSheet(sheet);
+          this.sheets.showTheSheet(sheet);
         });
       }
     }
     this.metronomeOnThePage.listen();
 
-    // The dimmed area outside a panel is a way out that a thumb finds without
-    // aiming; the × is for anyone who does aim. Asked of the page and shut by
-    // the sheet's own control, as Escape is - see `shutTheInnermostSheet`.
-    // Wired sheet by sheet it was a list, and the modes, the picture of a run
-    // and a single reading were each in turn the one it had missed. His last:
-    // "Reading діалог неможливо зачинити якщо натиснути мишкою поза діалог".
-    //
-    // Pressed there as well as let go there: a drag begun in the panel -
-    // selecting a name being typed - that ends outside it lands its click on
-    // the sheet as well, and is no way out.
-    //
-    // Each sheet the page has listens for itself, rather than the page
-    // listening on their behalf: Safari on the iPad may make no click at all
-    // of a tap on something that nothing listens to.
-    let pressedOn: EventTarget | null = null;
-    this.listen(this.doc, 'pointerdown', (event) => {
-      pressedOn = event.target;
-    });
-    for (const sheet of this.doc.querySelectorAll<HTMLElement>('.sheet')) {
-      this.listen(sheet, 'click', (event) => {
-        if (event.target === sheet && pressedOn === sheet) {
-          sheet.querySelector<HTMLElement>('[data-shuts]')?.click();
-        }
-      });
-    }
-
-    this.listen(this.el.scoresAdd, 'click', () => {
-      // One picker, so a score opened from here is a score opened, with the
-      // same reading and the same warnings.
-      this.el.scoreFile.click();
-    });
+    this.sheets.listen();
 
     this.listen(this.el.scoresClose, 'click', () => {
       this.el.sheetScores.hidden = true;
@@ -4670,7 +3718,6 @@ export class AppView {
       this.closeTheRoll();
     });
     this.sketchesList.listen();
-    this.repaintTheRollWhenTheScreenChanges();
     this.listen(this.el.rollOptionsClose, 'click', () => {
       this.el.sheetRollOptions.hidden = true;
     });
@@ -4889,7 +3936,7 @@ export class AppView {
       }
       // Before focus mode sees it: a sheet is the innermost thing open, and
       // Escape should shut that rather than the layout underneath it.
-      if (this.shutTheInnermostSheet()) {
+      if (this.sheets.shutTheInnermostSheet()) {
         event.stopPropagation();
       }
     });
@@ -4904,101 +3951,6 @@ export class AppView {
    * every page, and one that still said the old name would read as a rename
    * that had not worked.
    */
-
-  /**
-   * Asks before something cannot be undone.
-   *
-   * Every one of these lists is on a tablet, where the delete sits a few
-   * millimetres from the thing it deletes and there is no undo behind it.
-   * Answered in the page rather than by `window.confirm`, which is
-   * unimplemented in the environment the UI tests run in - and a deletion no
-   * test can take is the wrong one to leave untested.
-   */
-  askToDelete(question: string): Promise<boolean> {
-    return this.ask(question, null);
-  }
-
-  /**
-   * Asks for everything to go, or a sketch, and makes the reader say so in
-   * words.
-   *
-   * A row is one score and a mis-tap on it costs a file that is still on the
-   * disk. The shelf is the whole library, and on a tablet it is a thumb's
-   * width from the row above it - so this one is not a button that can be
-   * pressed by accident at all. Typed rather than held down or pressed
-   * twice: it is the only sort of confirmation that cannot be given without
-   * having read the question. A sketch is asked for the same way: it is
-   * music written by hand that is kept nowhere else, and gone it cannot be
-   * put back.
-   */
-  askToTypeIt(question: string): Promise<boolean> {
-    return this.ask(`${question} Type ${PURGE_WORD} to confirm.`, PURGE_WORD);
-  }
-
-  /**
-   * One question, asked the same way everywhere.
-   *
-   * `window.confirm` is the alternative and it is not usable here: it is
-   * unimplemented in the environment the UI tests run in, so every deletion
-   * would be a path no test could take.
-   */
-  ask(question: string, typed: string | null, yes = 'Delete'): Promise<boolean> {
-    this.el.confirmText.textContent = question;
-    // Said each time, since the same sheet asks about more than deleting.
-    this.el.confirmYes.textContent = yes;
-    this.el.confirmTyped.value = '';
-    this.el.confirmTyped.hidden = typed === null;
-    // Refused until the word is there, rather than refusing afterwards: the
-    // button says what the state of the question is, and there is nothing to
-    // report about an answer nobody has given yet.
-    this.el.confirmYes.disabled = typed !== null;
-    this.showTheSheet(this.el.sheetConfirm);
-    if (typed !== null) {
-      this.el.confirmTyped.focus();
-    }
-
-    return new Promise<boolean>((resolve) => {
-      const answer = (yes: boolean): void => {
-        this.el.sheetConfirm.hidden = true;
-        this.el.confirmYes.disabled = false;
-        this.el.confirmTyped.hidden = true;
-        this.el.confirmYes.removeEventListener('click', onYes);
-        this.el.confirmNo.removeEventListener('click', onNo);
-        this.el.confirmTyped.removeEventListener('input', onTyped);
-        this.el.confirmTyped.removeEventListener('keydown', onKey);
-        this.el.sheetConfirm.removeEventListener('click', onOutside);
-        resolve(yes);
-      };
-      const said = (): boolean =>
-        typed === null || this.el.confirmTyped.value.trim().toLowerCase() === typed.toLowerCase();
-      const onYes = (): void => {
-        if (said()) {
-          answer(true);
-        }
-      };
-      const onNo = (): void => answer(false);
-      const onTyped = (): void => {
-        this.el.confirmYes.disabled = !said();
-      };
-      // Enter only; Escape is the page's. See the rename above.
-      const onKey = (event: KeyboardEvent): void => {
-        if (event.key === 'Enter') {
-          onYes();
-        }
-      };
-      const onOutside = (event: Event): void => {
-        if (event.target === this.el.sheetConfirm) {
-          answer(false);
-        }
-      };
-
-      this.el.confirmYes.addEventListener('click', onYes);
-      this.el.confirmNo.addEventListener('click', onNo);
-      this.el.confirmTyped.addEventListener('input', onTyped);
-      this.el.confirmTyped.addEventListener('keydown', onKey);
-      this.el.sheetConfirm.addEventListener('click', onOutside);
-    });
-  }
 
   /**
    * Shows one of the three lists of the scores sheet: the scores kept, with
@@ -5158,7 +4110,7 @@ export class AppView {
     if (playing) {
       // Shut rather than merely hidden, so what comes back when the music
       // stops is the bar the reader left, not a drawer they never opened.
-      this.setDrawerOpen(false);
+      this.drawer.setDrawerOpen(false);
       this.todaysPractice.putTheRestAwayForTheMusic();
     }
   }
@@ -5180,7 +4132,7 @@ export class AppView {
     this.rollAtMs = 0;
     this.rollScroller.to(0, 0);
     this.drawTheRollInto();
-    this.showTheSheet(this.el.sheetRoll);
+    this.sheets.showTheSheet(this.el.sheetRoll);
     this.putTheHeadWhereThePageBegins();
     // Measured after it is on the screen and not before. A hidden sheet has no
     // width, so the box saying which part of the run is in view was worked out
@@ -5685,7 +4637,7 @@ export class AppView {
     this.rollAtMs = 0;
     this.rollScroller.to(0, 0);
     this.drawTheRollInto();
-    this.showTheSheet(this.el.sheetRoll);
+    this.sheets.showTheSheet(this.el.sheetRoll);
     this.showTheView();
     this.sayWhatWouldBePractised();
     this.sayWhatThePictureIsOf();
@@ -5718,7 +4670,7 @@ export class AppView {
     this.rollAtMs = 0;
     this.rollScroller.to(0, 0);
     this.drawTheRollInto();
-    this.showTheSheet(this.el.sheetRoll);
+    this.sheets.showTheSheet(this.el.sheetRoll);
     this.putTheHeadWhereThePageBegins();
     this.showTheView();
     this.sayWhatWouldBePractised();
@@ -6042,7 +4994,7 @@ export class AppView {
     this.rollAtMs = 0;
     this.rollScroller.to(0, 0);
     this.drawTheRollInto();
-    this.showTheSheet(this.el.sheetRoll);
+    this.sheets.showTheSheet(this.el.sheetRoll);
     this.putTheHeadWhereThePageBegins();
     this.showTheView();
     this.sayWhatWouldBePractised();
@@ -6525,72 +5477,6 @@ export class AppView {
     paintTheRuler(sized(canvases.ruler, scrolled.viewWidePx, look.rulerTallPx), scene, view, this.rollInks, density);
     paintTheChords(sized(canvases.chords, scrolled.viewWidePx, look.chordsTallPx), scene, view, this.rollInks, density);
     paintThePedal(sized(canvases.pedal, scrolled.viewWidePx, look.pedalTallPx), scene, view, this.rollInks, density);
-  }
-
-  /**
-   * Paints the drawing again when the room it has changes, or its colours do.
-   *
-   * A canvas is as many pixels as it was made, and stretches rather than grows
-   * when the sheet around it does; and it is painted in the colours of the
-   * moment it was painted, which a tablet turning dark at dusk changes under
-   * it.
-   */
-  private repaintTheRollWhenTheScreenChanges(): void {
-    const view = this.doc.defaultView;
-    if (view === null) {
-      return;
-    }
-    if (typeof view.ResizeObserver === 'function') {
-      const watch = new view.ResizeObserver(() => {
-        this.askWhereTheViewIs();
-      });
-      watch.observe(this.el.rollBody);
-      this.subscriptions.push(() => {
-        watch.disconnect();
-      });
-    }
-    if (typeof view.matchMedia === 'function') {
-      const dark = view.matchMedia('(prefers-color-scheme: dark)');
-      const repaint = (): void => {
-        this.paintInTheColoursNow();
-        this.colourTheSystemBar();
-      };
-      dark.addEventListener('change', repaint);
-      this.subscriptions.push(() => {
-        dark.removeEventListener('change', repaint);
-      });
-    }
-  }
-
-  /**
-   * Colours the bar the system draws above the app once it is installed.
-   *
-   * The one colour the stylesheet cannot reach: the system reads it from the
-   * page's `theme-color`, never from anything painted. Light only where the
-   * interface is - chosen outright, or System while the system is light -
-   * and dark wherever the dialogs are, a white page under them included:
-   * the bar stands with the bars and dialogs, not over the music.
-   */
-  private colourTheSystemBar(): void {
-    const bar = this.doc.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (bar === null) {
-      return;
-    }
-    const view = this.doc.defaultView;
-    const systemIsDark = typeof view?.matchMedia === 'function' && view.matchMedia('(prefers-color-scheme: dark)').matches;
-    const { theme } = this.runtime.controller.settings;
-    bar.content = theme === 'light' || (theme === 'system' && !systemIsDark) ? SYSTEM_BAR_LIGHT : SYSTEM_BAR_DARK;
-  }
-
-  /**
-   * Paints what is painted on a canvas again, in the colours the page is in
-   * now: a canvas keeps the colours of the moment it was painted, and the
-   * theme has changed under it.
-   */
-  private paintInTheColoursNow(): void {
-    this.rollInks = null;
-    this.fallingLane.forgetTheInks();
-    this.askWhereTheViewIs();
   }
 
   /**

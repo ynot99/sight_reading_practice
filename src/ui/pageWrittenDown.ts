@@ -22,11 +22,10 @@ function takeTitle(savedAtMs: number): string {
 export type TheViewOfThePageWrittenDown = Pick<
   AppView,
   | 'el'
+  | 'files'
   | 'listen'
-  | 'pickUpTheFile'
   | 'runtime'
   | 'sayInTheMiddle'
-  | 'sayWhatTheFileLeftOut'
   | 'showTheSketch'
   | 'sketchesList'
 >;
@@ -108,8 +107,8 @@ export class PageWrittenDown {
     timeTheStart('score asked for', () => title);
     try {
       const { exercise, warnings } = await this.theScoreOfThePlaying(playing, title);
-      await this.host.pickUpTheFile(exercise);
-      this.host.sayWhatTheFileLeftOut(exercise, warnings);
+      await this.host.files.pickUpTheFile(exercise);
+      this.host.files.sayWhatTheFileLeftOut(exercise, warnings);
       this.host.runtime.controller.playOnlyTheScoreOpen();
       return this.host.runtime.controller.openedExercise;
     } catch (error) {

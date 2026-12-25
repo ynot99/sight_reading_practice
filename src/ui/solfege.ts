@@ -91,9 +91,9 @@ export type TheViewOfTheSolfege = Pick<
   AppView,
   | 'doc'
   | 'el'
+  | 'files'
   | 'listen'
   | 'modesSheet'
-  | 'pickUpTheFile'
   | 'places'
   | 'runtime'
 >;
@@ -275,7 +275,7 @@ export class Solfege {
   /** Opens an exercise of the solfege list as a score is opened: on no shelf, so a playback of it goes on to no other piece. */
   async openTheExercise(exercise: Exercise): Promise<void> {
     this.host.el.sheetScores.hidden = true;
-    await this.host.pickUpTheFile(exercise);
+    await this.host.files.pickUpTheFile(exercise);
     this.host.runtime.controller.playOnlyTheScoreOpen();
   }
 

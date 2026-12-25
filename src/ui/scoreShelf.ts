@@ -13,7 +13,6 @@ import { describeWhen, whyAScoreWasRefused } from './inWords.js';
  */
 export type TheViewOfTheShelf = Pick<
   AppView,
-  | 'askToDelete'
   | 'doc'
   | 'driveSyncing'
   | 'el'
@@ -21,7 +20,7 @@ export type TheViewOfTheShelf = Pick<
   | 'readings'
   | 'runtime'
   | 'sayInTheMiddle'
-  | 'showTheSheet'
+  | 'sheets'
   | 'syncControlsFromSettings'
 >;
 
@@ -116,7 +115,7 @@ export class ScoreShelf {
       remove.title = 'Forget this score';
       remove.setAttribute('aria-label', `Forget ${score.title}`);
       this.host.listen(remove, 'click', () => {
-        void this.host.askToDelete(`Forget ${score.title}?`).then((yes) => {
+        void this.host.sheets.askToDelete(`Forget ${score.title}?`).then((yes) => {
           if (yes) {
             void this.host.runtime.scores.remove(score.id).then(() => this.renderScores());
           }
@@ -210,7 +209,7 @@ export class ScoreShelf {
     this.host.el.starsText.textContent = `How hard is “${title}”, from one to ten?`;
     this.host.el.starsValue.value = current === null ? '' : current.toFixed(1);
     this.host.el.starsNone.textContent = looks === null ? 'Auto' : `Auto · ${looks.toFixed(1)}`;
-    this.host.showTheSheet(this.host.el.sheetStars);
+    this.host.sheets.showTheSheet(this.host.el.sheetStars);
     this.host.el.starsValue.focus();
     this.host.el.starsValue.select();
 
@@ -285,7 +284,7 @@ export class ScoreShelf {
     this.host.el.renameText.textContent = `What should “${current}” be called?`;
     this.host.el.renameName.value = current;
     this.host.el.renameProblem.hidden = true;
-    this.host.showTheSheet(this.host.el.sheetRename);
+    this.host.sheets.showTheSheet(this.host.el.sheetRename);
     this.host.el.renameName.focus();
     this.host.el.renameName.select();
 

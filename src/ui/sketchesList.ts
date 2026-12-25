@@ -15,7 +15,6 @@ import type { AppView } from './AppView.js';
 export type TheViewOfTheSketches = Pick<
   AppView,
   | 'anIconButton'
-  | 'askToTypeIt'
   | 'doc'
   | 'driveSyncing'
   | 'el'
@@ -23,6 +22,7 @@ export type TheViewOfTheSketches = Pick<
   | 'runtime'
   | 'sayInTheMiddle'
   | 'scoresListShown'
+  | 'sheets'
   | 'showTheSketch'
   | 'sketchVersionsSheet'
   | 'theOtherRollShowing'
@@ -109,7 +109,7 @@ export class SketchesList {
       remove.title = 'Delete this sketch';
       remove.setAttribute('aria-label', `Delete ${sketch.title}`);
       this.host.listen(remove, 'click', () => {
-        void this.host.askToTypeIt(`Delete ${sketch.title}?`).then((yes) => {
+        void this.host.sheets.askToTypeIt(`Delete ${sketch.title}?`).then((yes) => {
           if (yes) {
             this.host.runtime.sketches.remove(sketch.id);
             this.renderSketches();

@@ -30,7 +30,7 @@ export type TheViewOfTheMetronome = Pick<
   | 'el'
   | 'listen'
   | 'runtime'
-  | 'showTheSheet'
+  | 'sheets'
   | 'syncControlsFromSettings'
 >;
 
@@ -123,7 +123,7 @@ export class MetronomeOnThePage {
     const button = this.host.el.focusMetronome;
     const openTheSheet = (): void => {
       this.host.syncControlsFromSettings();
-      this.host.showTheSheet(this.host.el.sheetMetronome);
+      this.host.sheets.showTheSheet(this.host.el.sheetMetronome);
     };
     // In free play there is no run for the click to follow, so turning it
     // off and on is starting and stopping it - from the button and from the

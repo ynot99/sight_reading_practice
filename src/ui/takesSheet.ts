@@ -52,8 +52,6 @@ function takeFileName(savedAtMs: number): string {
  */
 export type TheViewOfTheTakes = Pick<
   AppView,
-  | 'askToDelete'
-  | 'askToTypeIt'
   | 'doc'
   | 'el'
   | 'fallingLane'
@@ -62,6 +60,7 @@ export type TheViewOfTheTakes = Pick<
   | 'listening'
   | 'replay'
   | 'runtime'
+  | 'sheets'
   | 'showTheTake'
   | 'subscriptions'
   | 'writtenDown'
@@ -494,7 +493,7 @@ export class TakesSheet {
       remove.title = 'Delete this take';
       remove.setAttribute('aria-label', `Delete the take from ${takeName(take.savedAtMs)}`);
       this.host.listen(remove, 'click', () => {
-        void this.host.askToDelete(`Delete the take from ${takeName(take.savedAtMs)}?`).then((yes) => {
+        void this.host.sheets.askToDelete(`Delete the take from ${takeName(take.savedAtMs)}?`).then((yes) => {
           if (yes) {
             this.host.runtime.takes.remove(take.id);
             this.renderTakes();
@@ -567,7 +566,7 @@ export class TakesSheet {
 
     this.host.listen(this.host.el.takesClear, 'click', () => {
       const kept = this.host.runtime.takes.list().length;
-      void this.host.askToTypeIt(`Delete ${countOf(kept, 'kept take')}?`).then((yes) => {
+      void this.host.sheets.askToTypeIt(`Delete ${countOf(kept, 'kept take')}?`).then((yes) => {
         if (yes) {
           this.host.runtime.takes.forget();
           this.renderTakes();

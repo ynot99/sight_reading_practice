@@ -70,7 +70,6 @@ function describeReading(reading: {
  */
 export type TheViewOfTheReadings = Pick<
   AppView,
-  | 'askToDelete'
   | 'doc'
   | 'drawTheRollInto'
   | 'el'
@@ -81,7 +80,7 @@ export type TheViewOfTheReadings = Pick<
   | 'runtime'
   | 'sayWhatThePictureIsOf'
   | 'sayWhatWouldBePractised'
-  | 'showTheSheet'
+  | 'sheets'
   | 'showTheView'
   | 'stopTheRoll'
   | 'theOtherRollShowing'
@@ -366,7 +365,7 @@ export class ReadingsSheet {
     this.host.el.readingWhat.replaceChildren(...this.drawTheReading(reading));
     this.host.el.readingRoll.hidden = reading.roll === undefined;
     this.host.el.readingReplay.hidden = !this.host.replay.canReplayTheReading(reading);
-    this.host.showTheSheet(this.host.el.sheetReading);
+    this.host.sheets.showTheSheet(this.host.el.sheetReading);
   }
 
   /** The parts of the picture a reading kept, in the order the report shows them. */
@@ -515,7 +514,7 @@ export class ReadingsSheet {
     this.host.rollAtMs = 0;
     this.host.rollScroller.to(0, 0);
     this.host.drawTheRollInto();
-    this.host.showTheSheet(this.host.el.sheetRoll);
+    this.host.sheets.showTheSheet(this.host.el.sheetRoll);
     this.host.showTheView();
     this.host.sayWhatWouldBePractised();
     this.host.sayWhatThePictureIsOf();
@@ -556,7 +555,7 @@ export class ReadingsSheet {
       if (reading === null) {
         return;
       }
-      void this.host.askToDelete(`Forget this reading of ${describeReading(reading)}?`).then((yes) => {
+      void this.host.sheets.askToDelete(`Forget this reading of ${describeReading(reading)}?`).then((yes) => {
         if (!yes) {
           return;
         }

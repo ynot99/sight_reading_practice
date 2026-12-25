@@ -106,7 +106,8 @@ This file is how the work is done here, and the rules that are easy to break.
   in the table of `docs/architecture.md`, which a test holds to the files. A
   change that would add a screenful of methods to `AppView` moves its area out
   first. Moving code out changes no behaviour: the view tests pass unchanged,
-  which is the proof. The same holds for test files: one per area.
+  which is the proof. The same holds for test files: one per area, on the rig
+  that `tests/support/theView.ts` makes.
 - **What is handed to something that outlives you is taken back.** A
   callback, a listener or a subscription given to a long-lived object - the
   keyboard, the clock, the document, a runtime adapter - is released when the

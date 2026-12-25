@@ -209,7 +209,9 @@ What the suite covers:
   real Verovio, whose WASM runs in Node: that it lays out what our serializer
   emits, and that its drawing and our steps agree.
 - **UI** — `AppView` is mounted against the real `index.html` markup in jsdom,
-  so a renamed element id fails a test instead of the app.
+  so a renamed element id fails a test instead of the app. Each area of the page
+  has a file of its own in `tests/ui/`, on the rig `tests/support/theView.ts`
+  makes.
 
 Not covered: what a browser adds. Every place on a page is read off the SVG
 Verovio writes rather than asked of a layout engine, so jsdom is enough for

@@ -3,6 +3,52 @@
 The main paths through the program, one picture each, and the files to begin
 reading at.
 
+## The layers
+
+The code is four layers and the place that joins them. An arrow means "knows
+about": the part it leaves uses the part it points at, and never the other way
+round.
+
+```mermaid
+flowchart TD
+    main["main.ts<br/>starts the program"]
+    composition["composition<br/>makes the parts and joins them"]
+    ui["ui<br/>the screen, its buttons and gestures"]
+    application["application<br/>runs, scores, takes, sketches, settings, sync"]
+    infrastructure["infrastructure<br/>MIDI, sound, engraving, storage, Google Drive"]
+    domain["domain<br/>music alone: notes, bars, chords, judging"]
+
+    main --> ui
+    main --> composition
+    composition --> infrastructure
+    ui --> application
+    infrastructure -- fits its ports --> application
+    application --> domain
+```
+
+- **No arrow leaves the domain.** It knows no screen, no clock and no keyboard,
+  only music. So its rules can be tested in milliseconds, and read without
+  knowing anything about the rest.
+- **A port is a socket.** The application says what it needs, "something that
+  tells the time" (`IClock`), and not who does it. The infrastructure brings a
+  part that fits (`SystemClock`), and a test brings a clock it winds by hand
+  (`ManualClock`). Verovio took the place of another engraver this way.
+- **The screen never touches a device.** The `ui` asks the application, and
+  nothing in it imports from `infrastructure`.
+- **Parts are made in one place**, `createApp`, which is the list of everything
+  under the screen. `src/main.ts` calls it and hands what it made to the screen.
+
+The arrows drawn are the ones to remember. Whatever is higher up may also use
+the domain directly, and everybody uses `src/shared/`, a few small tools.
+[How the code is laid out](architecture.md) says what is in which folder.
+
+Where to begin reading:
+
+1. `src/main.ts` - the start of the program, a page long.
+2. `src/application/ports/IClock.ts` and `src/infrastructure/time/SystemClock.ts` -
+   the smallest socket there is, and what fits it.
+3. `src/composition/createApp.ts` - every part being made and joined.
+
 ## A sketch, from a gesture to the drive
 
 A sketch is a list of events - this key down at this millisecond, that key up

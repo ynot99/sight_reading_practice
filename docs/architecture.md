@@ -6,128 +6,50 @@ picture each, and is the place to begin.
 
 ## The layers
 
-Four layers, dependencies pointing strictly inwards. The domain knows nothing
-about the application, the application knows nothing about the browser.
+Four layers, dependencies pointing strictly inwards: the domain knows nothing
+about the application, the application knows nothing about the browser. They are
+drawn in [How it works](how-it-works.md#the-layers).
 
-```
-                    ┌──────────────────────────────────────────┐
-   index.html ──►   │  ui/            AppView, dom helpers      │
-                    │  composition/   createApp (object graph)  │
-                    └──────────────────┬───────────────────────┘
-                                       │ depends on
-                    ┌──────────────────▼───────────────────────┐
-                    │  application/                             │
-                    │    PracticeController                     │
-                    │    session/  PracticeSession + FSM        │
-                    │    modes/    WaitMode | FlowMode          │
-                    │              + the listening frame            │
-                    │    ports/    IMidiSource, IMetronome,     │
-                    │              IScoreRenderer, IClock, …    │
-                    └───────┬──────────────────────┬───────────┘
-                            │ depends on           │ implemented by
-                    ┌───────▼──────────┐   ┌───────▼───────────────────┐
-                    │  domain/         │   │  infrastructure/          │
-                    │   model          │   │   midi/    Web MIDI, kbd  │
-                    │   timeline       │   │   audio/   metronome,     │
-                    │   matching       │   │            pitch player   │
-                    │   notation       │   │   rendering/ Verovio      │
-                    │   generation     │   │   time/    SystemClock    │
-                    │   scoring        │   │   testing/ mocks & fakes  │
-                    └──────────────────┘   └───────────────────────────┘
-```
+| Folder                         | What is in it                                                             |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| **Domain**                     | Music alone, with no screen, clock or device                              |
+| `src/domain/model/`            | Notes, bars, keys and metres, and the `Exercise` made of them             |
+| `src/domain/timeline/`         | An `Exercise` as the steps to be played, in order                         |
+| `src/domain/matching/`         | Whether the keys pressed are the chord asked for                          |
+| `src/domain/scoring/`          | What a run was worth: verdicts, reports, the bars that went worst         |
+| `src/domain/generation/`       | Writing exercises, the same ones again from the same seed                 |
+| `src/domain/difficulty/`       | How hard a score looks                                                    |
+| `src/domain/notation/`         | Reading and writing MusicXML, and a MIDI file read as a score             |
+| `src/domain/midi/`             | What was played or drawn, as events: takes, sketches, drums, MIDI files   |
+| `src/domain/harmony/`          | Chords and scales: what they are called, and what goes with what          |
+| `src/domain/solfege/`          | The questions of the solfege exercises                                    |
+| **Application**                | What the program does, asking for what it needs through ports             |
+| `src/application/`             | `PracticeController`, the scores, takes and sketches kept, settings, sync |
+| `src/application/session/`     | One run from start to end, and a run or a sketch as notes on a roll       |
+| `src/application/modes/`       | Who moves the cursor: the click, the reader, or the bar line              |
+| `src/application/ladder/`      | The grades and the rungs through them                                     |
+| `src/application/drill/`       | Learning a piece section by section                                       |
+| `src/application/solfege/`     | A round of a solfege exercise                                             |
+| `src/application/ports/`       | What the application needs, said as interfaces                            |
+| **Infrastructure**             | The only code that touches the browser and its devices                    |
+| `src/infrastructure/midi/`     | Keyboards: over MIDI, over the bridge, the computer's own, on the screen  |
+| `src/infrastructure/audio/`    | The click, the piano, the drums, soundfonts                               |
+| `src/infrastructure/rendering/`| Verovio, in a worker of its own, and what is drawn over its page          |
+| `src/infrastructure/notation/` | Opening a file: MusicXML, `.mxl` or `.mid`                                |
+| `src/infrastructure/storage/`  | What the browser keeps between visits                                     |
+| `src/infrastructure/cloud/`    | Google Drive                                                              |
+| `src/infrastructure/files/`    | Saving a file to the device                                               |
+| `src/infrastructure/media/`    | The play and pause keys of a keyboard or a headset                        |
+| `src/infrastructure/screen/`   | Keeping the screen awake                                                  |
+| `src/infrastructure/time/`     | The clock                                                                 |
+| `src/infrastructure/testing/`  | Stand-ins for all of it, which the tests use                              |
+| **Around them**                |                                                                           |
+| `src/ui/`                      | The page: `AppView`, and a module for each area of it                     |
+| `src/composition/`             | `createApp`, the one place parts are made and joined                      |
+| `src/shared/`                  | Small tools that know nothing of music                                    |
 
-```
-src/
-├── main.ts                         # entry point: build the graph, hand it to the view
-├── styles.css
-├── shared/                         # tiny, dependency-free utilities
-│   ├── EventEmitter.ts             #   TypedEventEmitter, IEventSource
-│   ├── StateMachine.ts             #   declarative transition tables
-│   ├── asserts.ts                  #   elementAt, clamp, floorMod, assertNever
-│   └── errors.ts                   #   one error root for the whole app
-│
-├── domain/                         # pure music logic — no DOM, no I/O, no time
-│   ├── model/
-│   │   ├── Pitch.ts                #   spelled pitch  ⇄ MIDI ⇄ staff position
-│   │   ├── Duration.ts             #   interned rhythmic values incl. tuplets, 3360/quarter
-│   │   ├── TimeSignature.ts        #   beat/measure tick arithmetic
-│   │   ├── KeySignature.ts         #   accidentals + "spell this staff position"
-│   │   ├── Clef.ts
-│   │   └── Exercise.ts             #   Exercise/StaffPart/Measure/NoteEntry + validation
-│   ├── timeline/Timeline.ts        # Exercise ➜ ordered expected events (cursor positions)
-│   ├── matching/ChordMatcher.ts    # note-ons ➜ verdicts, with a tolerance window
-│   ├── notation/
-│   │   ├── MusicXmlSerializer.ts   # Exercise ➜ MusicXML 4.0 (IMusicXmlSerializer)
-│   │   ├── MusicXmlParser.ts       # MusicXML ➜ Exercise, with a dropped-feature report
-│   │   ├── XmlNode.ts              #   DOM-free tree the parser reads
-│   │   └── XmlWriter.ts
-│   ├── generation/
-│   │   ├── IExerciseGenerator.ts   # the generation port
-│   │   ├── GrandStaffExerciseGenerator.ts
-│   │   ├── RhythmFiller.ts         #   fills a bar exactly, without syncopation
-│   │   ├── Rng.ts                  #   seeded, reproducible randomness
-│   │   ├── ExercisePresetRegistry.ts
-│   │   ├── presets.ts              #   the built-in levels (material)
-│   │   ├── RhythmProfile.ts        #   voice roles + the profile registry
-│   │   ├── rhythmProfiles.ts       #   the rhythmic levels (calm ➜ sixteenths)
-│   │   ├── writing.ts              #   marks, chromatic notes, a pause, a slowing
-│   │   └── voices/                 #   IVoiceGenerator strategies
-│   │       ├── MelodyVoiceGenerator.ts
-│   │       ├── PatternVoiceGenerator.ts
-│   │       ├── figures.ts          #     scales, arpeggios, sequences
-│   │       ├── HarmonyVoiceGenerator.ts
-│   │       ├── TakingTurnsVoiceGenerator.ts #  a hand only in its own bars
-│   │       ├── minorKey.ts         #     the seventh sharpened to the tonic
-│   │       └── SilentVoiceGenerator.ts
-│   └── scoring/
-│       ├── PerformanceReport.ts    #   StepResult ➜ aggregated report
-│       ├── IScoringStrategy.ts
-│       ├── ScoringStrategyRegistry.ts
-│       ├── troubleSpots.ts           #   report ➜ the bars worth drilling
-│       └── strategies.ts           #   Accuracy | TimingWeighted
-│
-├── application/                    # orchestration; depends only on interfaces
-│   ├── PracticeController.ts       # settings ➜ exercise ➜ render ➜ session ➜ cursor
-│   ├── ExercisePlayer.ts           # plays a score back, cursor and all
-│   ├── PracticeHistory.ts          # how earlier readings of a passage went
-│   ├── SettingsRepository.ts       # what you chose last time, validated on the way in
-│   ├── ladder/                     # the route: grades and the rungs through them
-│   ├── ports/                      # IMidiSource, IMetronome, IClock,
-│   │                               # IScoreRenderer, IScoreCursor,
-│   │                               # IExerciseProvider, IPitchPlayer
-│   ├── session/
-│   │   ├── PracticeSession.ts      #   the run: FSM, cursor, matcher, results
-│   │   ├── SessionState.ts         #   the transition table
-│   │   ├── SessionEvents.ts
-│   │   └── PracticeContext.ts      #   the narrow view modes are given
-│   └── modes/
-│       ├── IPracticeMode.ts        #   + BasePracticeMode no-op defaults
-│       ├── WaitMode.ts
-│       ├── FlowMode.ts
-│       ├── BarMode.ts              #   FlowMode with a gate at each bar line:
-│       │                           #   the reader's press is the downbeat
-│       ├── ListenFrame.ts          #   the fourth frame, and *not* a mode:
-│       │                           #   no run, nothing judged, so no class
-│       │                           #   with six empty hooks in the registry
-│       └── PracticeModeRegistry.ts
-│
-├── infrastructure/                 # the only code that touches the platform
-│   ├── midi/                       #   WebMidiAdapter, WebSocketMidiSource,
-│   │                               #   ComputerKeyboardMidiSource, Composite…
-│   ├── audio/                      #   WebAudioMetronome (look-ahead scheduler),
-│   │                               #   SampledPitchPlayer, WebAudioPitchPlayer
-│   ├── rendering/                  #   VerovioScoreRenderer; Verovio itself
-│   │                               #   in a worker, under verovio/
-│   ├── storage/                    #   LocalStorageSettingsStore
-│   ├── time/SystemClock.ts
-│   └── testing/                    #   MockMidiAdapter, ManualClock,
-│                                   #   ManualMetronome, FakeScoreRenderer
-├── composition/createApp.ts        # the composition root
-└── ui/                             # AppView, dom helpers
-
-tools/midi-bridge/                  # desktop relay: MIDI ➜ WebSocket ➜ tablet
-tests/                              # mirrors src/, plus integration/
-```
+Beside `src/` stand `tools/midi-bridge/`, which passes a keyboard's notes from a
+computer to a tablet, and `tests/`, laid out as `src/` is.
 
 ## The one idea that holds it together
 

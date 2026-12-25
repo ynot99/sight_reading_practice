@@ -34,12 +34,14 @@ const wordsOfTheDiagrams = (text: string): string[] =>
 const linksOf = (text: string): string[] =>
   [...text.replace(BLOCKS_OF_CODE, '').matchAll(/\]\(([^)\s]+)\)/g)]
     .map(([, to]) => to ?? '')
-    .filter((to) => !/^(https?:|#)/.test(to));
+    .filter((to) => !/^(https?:|#)/.test(to))
+    .map((to) => to.replace(/#.*$/, ''));
 
 /** A name of the code's: two words or more run together, as `SketchLibrary` and `buildTimeline` are. */
 const isANameOfTheCode = (said: string): boolean => /^[A-Za-z]+[a-z][A-Z][A-Za-z]*$/.test(said);
 
-const isAPath = (said: string): boolean => /^(src|tests|docs|tools|public)\/[\w./-]+\.\w+$/.test(said);
+/** A file or, with a slash after it, a folder. */
+const isAPath = (said: string): boolean => /^(src|tests|docs|tools|public)\/([\w./-]+(\.\w+|\/))?$/.test(said);
 
 /** What every document says of one kind, each said with the document it is in. */
 const saidOf = (what: (text: string) => string[]): { path: string; said: string }[] =>
@@ -52,10 +54,22 @@ describe('the README and the documents', () => {
     expect(names.filter(({ said }) => !WORDS_OF_THE_CODE.has(said))).toEqual([]);
   });
 
-  it('point only at files that are there', () => {
+  it('point only at files and folders that are there', () => {
     const paths = saidOf((text) => saidInBackticks(text).filter(isAPath));
     expect(paths.length).toBeGreaterThan(3);
     expect(paths.filter(({ said }) => !existsSync(said))).toEqual([]);
+  });
+
+  it('say what is in every folder of the code, a folder of one of those aside', () => {
+    const folders = new Set(
+      filesUnder('src')
+        .map((path) => dirname(path).replaceAll('\\', '/'))
+        .filter((folder) => folder !== 'src' && folder.split('/').length <= 3)
+        .map((folder) => `${folder}/`),
+    );
+    const said = saidOf(saidInBackticks).filter(({ path }) => path.endsWith('architecture.md')).map((each) => each.said);
+    expect(folders.size).toBeGreaterThan(20);
+    expect([...folders].filter((folder) => !said.includes(folder))).toEqual([]);
   });
 
   it('link and show only files that are there', () => {

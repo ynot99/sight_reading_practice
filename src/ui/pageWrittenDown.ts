@@ -25,7 +25,7 @@ export type TheViewOfThePageWrittenDown = Pick<
   | 'files'
   | 'listen'
   | 'runtime'
-  | 'sayInTheMiddle'
+  | 'scorePage'
   | 'sketchShown'
   | 'sketchesList'
 >;
@@ -113,7 +113,7 @@ export class PageWrittenDown {
       return this.host.runtime.controller.openedExercise;
     } catch (error) {
       reportToTheConsole(`Could not write ${title} down.`, error);
-      this.host.sayInTheMiddle(`Could not write ${title} down. ${whyAScoreWasRefused(error)}`);
+      this.host.scorePage.sayInTheMiddle(`Could not write ${title} down. ${whyAScoreWasRefused(error)}`);
       return null;
     }
   }

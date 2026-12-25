@@ -74,3 +74,22 @@ export function sayWhetherIdle(button: HTMLElement, says: string, idle: boolean)
     delete button.dataset['idle'];
   }
 }
+
+/** A button drawn as an icon alone, saying what it does in its title and to a screen reader. */
+export function anIconButton(doc: Document, icon: string, title: string, label: string): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'button button--ghost drive-only__way';
+  button.title = title;
+  button.setAttribute('aria-label', label);
+  const drawn = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  drawn.setAttribute('viewBox', '0 0 24 24');
+  drawn.setAttribute('aria-hidden', 'true');
+  drawn.setAttribute('focusable', 'false');
+  drawn.setAttribute('class', 'take-transport__icon');
+  const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', icon);
+  drawn.append(path);
+  button.append(drawn);
+  return button;
+}

@@ -15,9 +15,8 @@ export type TheViewOfTheFiles = Pick<
   | 'el'
   | 'listen'
   | 'runtime'
-  | 'sayInTheMiddle'
+  | 'scorePage'
   | 'scoreShelf'
-  | 'scoresListShown'
   | 'sketchesList'
   | 'solfege'
   | 'syncControlsFromSettings'
@@ -79,7 +78,7 @@ export class FilesOpened {
       if (await solfege.open()) {
         // And the scores sheet opens on the list it came from, as it would
         // have had it been opened from there in this sitting.
-        this.host.scoresListShown = 'solfege';
+        this.host.scoreShelf.scoresListShown = 'solfege';
         return;
       }
     }
@@ -88,7 +87,7 @@ export class FilesOpened {
       (wanted === 'lastSketch' || (wanted === 'lastOfAll' && (lastRead === null || sketch.atMs > lastRead.openedAtMs)))
     ) {
       await this.host.sketchesList.openTheSketchToEdit(sketch.sketch.id);
-      this.host.scoresListShown = 'sketches';
+      this.host.scoreShelf.scoresListShown = 'sketches';
       return;
     }
     const chosen =
@@ -213,7 +212,7 @@ export class FilesOpened {
     if (alone) {
       const only = refused[0];
       this.host.el.sheetScores.hidden = true;
-      this.host.sayInTheMiddle(`Could not open ${only?.name ?? 'that file'}. ${only?.why ?? ''}`.trim());
+      this.host.scorePage.sayInTheMiddle(`Could not open ${only?.name ?? 'that file'}. ${only?.why ?? ''}`.trim());
       return;
     }
     // Named *and* explained. Somebody adding thirty files has no other way to

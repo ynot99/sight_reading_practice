@@ -72,6 +72,14 @@ describe('the README and the documents', () => {
     expect([...folders].filter((folder) => !said.includes(folder))).toEqual([]);
   });
 
+  it('say where every area of the page is, and name no file that is gone', () => {
+    const files = readdirSync('src/ui').filter((name) => name !== 'AppView.ts');
+    const [, section = ''] = readFileSync('docs/architecture.md', 'utf8').split('## The page, area by area');
+    const said = saidInBackticks(section.split(/\r?\n## /)[0] ?? '').filter((name) => /^\w+\.ts$/.test(name));
+    expect(files.length).toBeGreaterThan(50);
+    expect([...said].sort()).toEqual([...files].sort());
+  });
+
   it('link and show only files that are there', () => {
     const links = saidOf(linksOf);
     expect(links.length).toBeGreaterThan(5);

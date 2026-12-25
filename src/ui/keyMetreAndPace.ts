@@ -14,6 +14,7 @@ import { asItWas } from './sketchEditing.js';
 import { MILLISECONDS_A_MINUTE } from './rollTiming.js';
 import { FASTEST_SKETCH_BPM, SLOWEST_SKETCH_BPM } from './sketchChoices.js';
 import { fillSelect } from './dom.js';
+import { sayTheKeyIn } from './keyInTheLists.js';
 import type { AppView } from './AppView.js';
 
 /** How long each note of a scale asked to be heard sounds before the next: brisk, as a scale is run up. */
@@ -40,7 +41,6 @@ export type TheViewOfTheKeyMetreAndPace = Pick<
   | 'el'
   | 'listen'
   | 'runtime'
-  | 'sayTheKeyIn'
   | 'sketchShown'
 >;
 
@@ -91,7 +91,7 @@ export class KeyMetreAndPace {
    * may have spelt otherwise.
    */
   sayTheKeyOfTheSketch(key: SketchKey): void {
-    this.host.sayTheKeyIn(this.host.el.rollKey, this.host.el.rollScale, { fifths: key.fifths, scale: theScaleOfTheKey(key) });
+    sayTheKeyIn(this.host.el.rollKey, this.host.el.rollScale, { fifths: key.fifths, scale: theScaleOfTheKey(key) });
   }
 
   /**

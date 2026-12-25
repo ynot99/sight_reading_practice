@@ -1,5 +1,6 @@
 import type { StoredSketch } from '../application/SketchLibrary.js';
 import type { SketchVersion, WhyAVersionWasKept } from '../application/SketchVersions.js';
+import { anIconButton } from './dom.js';
 import type { AppView } from './AppView.js';
 import { LOOK_ICON } from './icons.js';
 import { howMuchIsWritten } from './inWords.js';
@@ -8,7 +9,14 @@ import { whenItWas } from './moments.js';
 /** What the sheet of a sketch's versions asks of the view: its elements, the sketches, and where a version is shown. */
 export type TheViewOfTheVersions = Pick<
   AppView,
-  'anIconButton' | 'el' | 'drawingShown' | 'sketchesList' | 'runtime' | 'sheets' | 'sketchShown'
+  | 'doc'
+  | 'drawingShown'
+  | 'el'
+  | 'listen'
+  | 'runtime'
+  | 'sheets'
+  | 'sketchShown'
+  | 'sketchesList'
 >;
 
 /** What each version was kept before, as a row says it. */
@@ -68,7 +76,7 @@ export class SketchVersionsSheet {
     said.className = 'takes__name';
     const when = whenItWas(version.keptAtMs);
     said.textContent = `${when} · ${KEPT_BEFORE[version.why]} · ${howMuchIsWritten(version.sketch.events)}`;
-    const look = this.host.anIconButton(LOOK_ICON, 'Look at it as it was', `Look at ${sketch.title} as it was at ${when}`);
+    const look = anIconButton(this.host.doc, LOOK_ICON, 'Look at it as it was', `Look at ${sketch.title} as it was at ${when}`);
     look.addEventListener('click', () => {
       this.host.drawingShown.lookAtASketchAsItWas(
         { ...version.sketch, title: sketch.title },
@@ -91,5 +99,12 @@ export class SketchVersionsSheet {
     });
     row.append(said, look, restore);
     return row;
+  }
+
+  /** Listens to its sheet being shut. */
+  listen(): void {
+    this.host.listen(this.host.el.versionsClose, 'click', () => {
+      this.shut();
+    });
   }
 }

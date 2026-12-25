@@ -6,7 +6,13 @@ import type { AppView } from './AppView.js';
 /** What offering the drive's copy of a sketch asks of the view: its elements, the sketches, the drive, and the sketch open. */
 export type TheViewOfTheOffer = Pick<
   AppView,
-  'el' | 'sketchesList' | 'runtime' | 'sheets' | 'sketchShown' | 'drawingShown'
+  | 'drawingShown'
+  | 'el'
+  | 'listen'
+  | 'runtime'
+  | 'sheets'
+  | 'sketchShown'
+  | 'sketchesList'
 >;
 
 /**
@@ -86,5 +92,18 @@ export class DrivesNewerCopy {
     this.offered = null;
     this.host.el.sheetOffer.hidden = true;
     return theirs;
+  }
+
+  /** Listens to the three answers to the copy on offer. */
+  listen(): void {
+    this.host.listen(this.host.el.offerTake, 'click', () => {
+      this.take();
+    });
+    this.host.listen(this.host.el.offerKeep, 'click', () => {
+      this.keepThisOne();
+    });
+    this.host.listen(this.host.el.offerLater, 'click', () => {
+      this.notNow();
+    });
   }
 }

@@ -1,6 +1,8 @@
+import type { ScoreOrder } from '../application/ScoreLibrary.js';
 import { howHardItIs, scoresInOrder, theStarsIn } from '../application/ScoreLibrary.js';
 import { reportToTheConsole } from './reportToTheConsole.js';
 import { timeTheStart } from '../shared/timeTheStart.js';
+import { countOf } from './inWords.js';
 import type { AppView } from './AppView.js';
 import { describeWhen, whyAScoreWasRefused } from './inWords.js';
 
@@ -18,9 +20,12 @@ export type TheViewOfTheShelf = Pick<
   | 'el'
   | 'listen'
   | 'readings'
+  | 'reload'
   | 'runtime'
-  | 'sayInTheMiddle'
+  | 'scorePage'
   | 'sheets'
+  | 'sketchesList'
+  | 'solfege'
   | 'syncControlsFromSettings'
 >;
 
@@ -29,11 +34,14 @@ export type TheViewOfTheShelf = Pick<
  * and each opened, judged for how hard it is, renamed or forgotten, with
  * the two sheets that ask for a difficulty and for a name.
  *
- * It keeps nothing of its own: the scores are the runtime's, and the view
- * is asked through `TheViewOfTheShelf`.
+ * And the sheet they are in, which holds the sketches and the Solfege as
+ * well: which of the three it shows is all it keeps. The scores are the
+ * runtime's, and the view is asked through `TheViewOfTheShelf`.
  */
 export class ScoreShelf {
   private readonly host: TheViewOfTheShelf;
+  /** Which of the scores sheet's three lists it shows; see `showTheList`. */
+  scoresListShown: 'scores' | 'sketches' | 'solfege' = 'scores';
 
   constructor(host: TheViewOfTheShelf) {
     this.host = host;
@@ -150,7 +158,7 @@ export class ScoreShelf {
     try {
       const exercise = await this.host.runtime.scores.open(id);
       if (exercise === null) {
-        this.host.sayInTheMiddle(`${title} is no longer stored on this device.`);
+        this.host.scorePage.sayInTheMiddle(`${title} is no longer stored on this device.`);
         this.renderScores();
         return;
       }
@@ -171,7 +179,7 @@ export class ScoreShelf {
       this.host.syncControlsFromSettings();
     } catch (error) {
       reportToTheConsole(`Could not open ${title}.`, error);
-      this.host.sayInTheMiddle(`Could not open ${title}. ${whyAScoreWasRefused(error)}`);
+      this.host.scorePage.sayInTheMiddle(`Could not open ${title}. ${whyAScoreWasRefused(error)}`);
     }
   }
 
@@ -248,6 +256,15 @@ export class ScoreShelf {
     });
   }
 
+  /**
+   * Gives a score the name the reader calls it by.
+   *
+   * The whole point of it is the library and the page agreeing, so the name
+   * goes into the document too and the piece on the stand is opened again
+   * where it is the one being renamed - the title is printed in the corner of
+   * every page, and one that still said the old name would read as a rename
+   * that had not worked.
+   */
   private async renameScore(id: string, title: string): Promise<void> {
     const wanted = await this.askForAName(title);
     if (wanted === null) {
@@ -255,7 +272,7 @@ export class ScoreShelf {
     }
     const outcome = await this.host.runtime.scores.rename(id, wanted);
     if (outcome !== 'renamed') {
-      this.host.sayInTheMiddle(
+      this.host.scorePage.sayInTheMiddle(
         outcome === 'taken'
           ? `There is already a score called “${wanted.trim()}”.`
           : `${title} is no longer stored on this device.`,
@@ -324,6 +341,91 @@ export class ScoreShelf {
       this.host.el.renameNo.addEventListener('click', onNo);
       this.host.el.renameName.addEventListener('keydown', onKey);
       this.host.el.sheetRename.addEventListener('click', onOutside);
+    });
+  }
+
+  /**
+   * Shows one of the three lists of the scores sheet: the scores kept, with
+   * the means of finding and adding them, the sketches being written, or the
+   * exercises a music school sets.
+   */
+  showTheList(which: 'scores' | 'sketches' | 'solfege'): void {
+    this.scoresListShown = which;
+    const scores = which === 'scores';
+    const sketches = which === 'sketches';
+    const solfege = which === 'solfege';
+    this.host.el.scoresShowScores.setAttribute('aria-pressed', String(scores));
+    this.host.el.scoresShowSketches.setAttribute('aria-pressed', String(sketches));
+    this.host.el.scoresShowSolfege.setAttribute('aria-pressed', String(solfege));
+    for (const part of [this.host.el.scoresTools, this.host.el.scoresFreshRow, this.host.el.scoresList]) {
+      part.hidden = !scores;
+    }
+    this.host.el.sketchesList.hidden = !sketches;
+    this.host.el.sketchesNew.hidden = !sketches;
+    this.host.el.solfege.hidden = !solfege;
+    if (!scores) {
+      this.host.el.scoresEmpty.hidden = true;
+      this.host.el.scoresAdded.hidden = true;
+    }
+    if (!sketches) {
+      this.host.el.sketchesEmpty.hidden = true;
+    }
+    if (scores) {
+      this.renderScores();
+    } else if (sketches) {
+      this.host.sketchesList.renderSketches();
+    } else {
+      this.host.solfege.setTheSolfegeListAsItWasLeft();
+    }
+  }
+
+  /** Listens to the three lists asked for, to how the scores are found and ordered, and to one made or all forgotten. */
+  listen(): void {
+    this.host.listen(this.host.el.scoresFresh, 'click', () => {
+      // The sheet asks what to put on the stand, and this is the answer that
+      // needs nothing kept - so it closes behind itself the way choosing a
+      // score does.
+      this.host.el.sheetScores.hidden = true;
+      void this.host.reload(true);
+    });
+
+    this.host.listen(this.host.el.scoresSearch, 'input', () => {
+      this.renderScores();
+    });
+
+    this.host.listen(this.host.el.scoresOrder, 'change', () => {
+      // Kept with the rest of what the reader has chosen. A shelf that went
+      // back to "recent" every evening is a control nobody uses twice. His:
+      // "цей фільтр має запамятовуватись".
+      this.host.runtime.controller.updateSettings({
+        scoreOrder: this.host.el.scoresOrder.value as ScoreOrder,
+      });
+      this.renderScores();
+    });
+
+    this.host.listen(this.host.el.scoresClear, 'click', () => {
+      const kept = this.host.runtime.scores.list().length;
+      void this.host.sheets.askToTypeIt(`Delete ${countOf(kept, 'kept score')}?`).then((yes) => {
+        if (yes) {
+          void this.host.runtime.scores.forget().then(() => this.renderScores());
+        }
+      });
+    });
+
+    this.host.listen(this.host.el.scoresClose, 'click', () => {
+      this.host.el.sheetScores.hidden = true;
+    });
+
+    this.host.listen(this.host.el.scoresShowScores, 'click', () => {
+      this.showTheList('scores');
+    });
+
+    this.host.listen(this.host.el.scoresShowSketches, 'click', () => {
+      this.showTheList('sketches');
+    });
+
+    this.host.listen(this.host.el.scoresShowSolfege, 'click', () => {
+      this.showTheList('solfege');
     });
   }
 }

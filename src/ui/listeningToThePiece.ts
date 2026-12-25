@@ -26,19 +26,15 @@ const GOES_ON_DRAWN: Readonly<Record<PlaybackGoesOn, string>> = {
  */
 export type TheViewOfTheListening = Pick<
   AppView,
-  | 'applyPlayingChrome'
-  | 'applyScoreCover'
   | 'el'
-  | 'hasLooked'
-  | 'isPreviewing'
   | 'keysOnThePage'
   | 'listen'
   | 'metronomeOnThePage'
   | 'result'
   | 'runtime'
+  | 'scorePage'
   | 'scoreShelf'
-  | 'stopEverything'
-  | 'updateButtons'
+  | 'transport'
 >;
 
 /**
@@ -123,8 +119,8 @@ export class ListeningToThePiece {
     // Hearing it played is studying it, and the cursor would otherwise walk
     // across a blank page. Asking to hear it is the reader spending their
     // look, not a way around it.
-    this.host.hasLooked = true;
-    this.host.applyScoreCover();
+    this.host.scorePage.hasLooked = true;
+    this.host.scorePage.applyScoreCover();
     // The last run's verdict is over the music the performance is about to
     // walk through, which the reader asked to watch.
     this.host.result.showVerdict(false);
@@ -173,7 +169,7 @@ export class ListeningToThePiece {
       return;
     }
     if (controller.isListening || controller.isListeningPaused) {
-      this.host.stopEverything();
+      this.host.transport.stopEverything();
     }
     this.goingOn += 1;
     const asked = this.goingOn;
@@ -256,10 +252,10 @@ export class ListeningToThePiece {
    */
   showThePerformance(): void {
     const controller = this.host.runtime.controller;
-    this.host.applyPlayingChrome();
+    this.host.transport.applyPlayingChrome();
     this.describeTheRepeat();
     this.describeWhatPlaysNext();
-    this.host.updateButtons(controller.session?.status ?? 'idle');
+    this.host.transport.updateButtons(controller.session?.status ?? 'idle');
     this.describeStopping();
     this.sayWhatIsSounding();
     this.followThePerformance();
@@ -306,7 +302,7 @@ export class ListeningToThePiece {
         }
       },
       stop: () => {
-        this.host.stopEverything();
+        this.host.transport.stopEverything();
       },
       placeNow: () => this.host.runtime.controller.performancePlace,
       seekTo: (positionMs) => {
@@ -349,7 +345,7 @@ export class ListeningToThePiece {
       status === 'running' ||
       status === 'counting-in' ||
       status === 'paused' ||
-      this.host.isPreviewing ||
+      this.host.transport.isPreviewing ||
       this.host.runtime.controller.isListening ||
       this.host.runtime.controller.isListeningPaused ||
       this.host.runtime.controller.replaying ||

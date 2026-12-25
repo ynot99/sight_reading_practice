@@ -18,13 +18,13 @@ export type TheViewOfThePlaces = Pick<
   AppView,
   | 'doc'
   | 'el'
-  | 'isPlaying'
   | 'listen'
   | 'paceAndSize'
   | 'replay'
   | 'runtime'
   | 'subscriptions'
   | 'syncControlsFromSettings'
+  | 'transport'
 >;
 
 /**
@@ -280,7 +280,7 @@ export class PlacesInThePiece {
    */
   closeOnto(end: PassageEnd): void {
     const controller = this.host.runtime.controller;
-    if (this.host.isPlaying) {
+    if (this.host.transport.isPlaying) {
       return;
     }
     const exercise = controller.currentExercise;
@@ -335,7 +335,7 @@ export class PlacesInThePiece {
       fromMeasureIndex: rangeFromBar === null ? 0 : Math.min(Math.max(rangeFromBar - 1, 0), last),
       toMeasureIndex: rangeToBar === null ? last : Math.min(Math.max(rangeToBar - 1, 0), last),
       repeating: controller.settings.repeatRange,
-      movable: !this.host.isPlaying,
+      movable: !this.host.transport.isPlaying,
     });
     // Only where the reader has actually moved it. A place at the beginning
     // of the passage is where a run starts anyway, and a mark saying so
@@ -384,7 +384,7 @@ export class PlacesInThePiece {
     this.host.el.focusHandle.dataset['passage'] = String(narrowed);
     // Narrowed to something, and not in the middle of reading it: giving the
     // whole piece back mid-run would move what is being graded.
-    this.host.el.focusWhole.disabled = !narrowed || this.host.isPlaying;
+    this.host.el.focusWhole.disabled = !narrowed || this.host.transport.isPlaying;
   }
 
   /** Listens to the two bars typed, the whole piece, the repeat, and the sheet of places. */

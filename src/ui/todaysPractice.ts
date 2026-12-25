@@ -77,12 +77,12 @@ export type TheViewOfToday = Pick<
   | 'doc'
   | 'driveSyncing'
   | 'el'
-  | 'isPlaying'
   | 'listen'
   | 'runtime'
+  | 'scorePage'
   | 'subscriptions'
-  | 'syncCard'
   | 'syncControlsFromSettings'
+  | 'transport'
 >;
 
 /**
@@ -128,7 +128,7 @@ export class TodaysPractice {
     this.host.el.restLater.hidden = false;
     this.host.el.restSnooze.hidden = false;
     this.host.el.scoreRest.hidden = false;
-    this.host.syncCard();
+    this.host.scorePage.syncCard();
   }
 
   /**
@@ -212,7 +212,7 @@ export class TodaysPractice {
     this.host.el.scoreRest.hidden = true;
     this.host.el.restRing.setAttribute('hidden', '');
     this.host.el.restLeft.hidden = true;
-    this.host.syncCard();
+    this.host.scorePage.syncCard();
   }
 
   /**
@@ -267,7 +267,7 @@ export class TodaysPractice {
     const now = Date.now();
     const time = this.host.runtime.timeToday;
     const ms = time.msOn(now);
-    const idle = !this.host.isPlaying && !this.host.runtime.controller.isListening;
+    const idle = !this.host.transport.isPlaying && !this.host.runtime.controller.isListening;
     this.host.el.scoreToday.hidden = ms <= 0 || !idle;
     this.host.driveSyncing.offerToSync();
     // A run of one day is not a run: everybody who has ever opened this has

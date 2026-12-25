@@ -51,6 +51,44 @@ drawn in [How it works](how-it-works.md#the-layers).
 Beside `src/` stand `tools/samples/`, which fetches the piano's recordings, and
 `tests/`, laid out as `src/` is.
 
+## The page, area by area
+
+`src/ui/AppView.ts` makes the areas and joins them: it passes on what the
+controller says, and asks each area to say its part again when a setting has
+changed. What an area does is in its own file, all of them in `src/ui/`. Each
+begins by naming, in a type of its own, everything it asks of the view, and
+that list is the place to start reading one.
+
+| What you see | Where it is |
+| ------------ | ----------- |
+| **The run and its page** |  |
+| The row of buttons, and what a run does from it | `transportRow.ts`, `paceAndSize.ts`, `drawerOfThePage.ts`, `shortcutsOfThePage.ts` |
+| The page of the score, and what stands over it | `pageOfTheScore.ts`, `placesInThePiece.ts`, `otherHandsMarker.ts`, `handsPlaying.ts` |
+| The keys under the page, and the notes falling onto them | `keysOnThePage.ts`, `fallingLane.ts`, `keyboardConnected.ts`, `replayKeys.ts`, `fallingNotes.ts` |
+| What a run came to, and the ones before it | `resultOfTheRun.ts`, `readingsSheet.ts`, `replayOfTheRun.ts`, `hitErrorBar.ts`, `profileChart.ts` |
+| The piece played to the reader | `listeningToThePiece.ts`, `scrubBar.ts` |
+| **How it is practised** |  |
+| The modes, the ladder, the plan, the day | `modesSheet.ts`, `ladderControls.ts`, `ladderTrack.ts`, `planOfThePiece.ts`, `todaysPractice.ts`, `framesInWords.ts` |
+| The Solfege rounds | `solfege.ts` |
+| **Lists** |  |
+| The scores, and what is put on the stand | `scoreShelf.ts`, `filesOpened.ts` |
+| The recordings, and the sketches | `takesSheet.ts`, `sketchesList.ts`, `sketchVersionsSheet.ts`, `pageWrittenDown.ts`, `playingAsAFile.ts` |
+| Syncing with the drive | `driveSyncing.ts`, `drivesNewerCopy.ts` |
+| **The MIDI editor and viewer** |  |
+| What is shown, drawn and played | `drawingShown.ts`, `drawingOnTheScreen.ts`, `playingTheDrawing.ts`, `musicOfTheDrawing.ts` |
+| Moving over the drawing | `pointerOnTheDrawing.ts`, `rollNavigation.ts`, `rollScroller.ts` |
+| What is drawn, worked out and painted | `rollView.ts`, `rollPainter.ts`, `rollTiming.ts`, `theChangeInView.ts` |
+| The sketch, and editing it | `sketchShown.ts`, `sketchEditing.ts`, `sketchRecording.ts`, `chosenNotes.ts`, `sketchChoices.ts` |
+| The ruler and the strip | `sliceOnTheRuler.ts`, `changesAtABeat.ts`, `drumLoopEditing.ts`, `keysOnTheStrip.ts` |
+| The chords and the key | `chordsBeside.ts`, `chordFinder.ts`, `chordChart.ts`, `circleView.ts`, `keyMetreAndPace.ts`, `keyInTheLists.ts` |
+| **The settings** |  |
+| The sheet, its search, and the plain controls | `settingsSheet.ts`, `settingsSearch.ts`, `controlsOfTheSettings.ts`, `coloursOfThePage.ts` |
+| The sound, the click, and the delay of a press | `soundSettings.ts`, `soundInWords.ts`, `loudnessHeard.ts`, `metronomeOnThePage.ts`, `clickInWords.ts`, `pressDelay.ts` |
+| What is kept on the device, and carried off it | `backupAndLogs.ts`, `storageReport.ts`, `shareBar.ts` |
+| **What they all use** |  |
+| The elements of the page, and the sheets over it | `elementsOfThePage.ts`, `sheetsOverThePage.ts`, `dom.ts`, `icons.ts` |
+| Words, and what goes to the console | `inWords.ts`, `moments.ts`, `reportToTheConsole.ts` |
+
 ## The one idea that holds it together
 
 An `Exercise` is the single source of truth, and **two** things are derived

@@ -110,14 +110,15 @@ export type TheViewOfTheResult = Pick<
   | 'doc'
   | 'drawingShown'
   | 'el'
-  | 'isPlaying'
   | 'ladder'
   | 'listen'
+  | 'reload'
   | 'replay'
   | 'runtime'
+  | 'scorePage'
   | 'solfege'
-  | 'somethingIsPlaying'
-  | 'syncCard'
+  | 'syncControlsFromSettings'
+  | 'transport'
 >;
 
 /**
@@ -174,7 +175,7 @@ export class ResultOfTheRun {
   showVerdict(shown: boolean): void {
     this.host.el.scoreVerdict.hidden = !shown;
     this.offerTheLastReading();
-    this.host.syncCard();
+    this.host.scorePage.syncCard();
   }
 
   /**
@@ -187,7 +188,7 @@ export class ResultOfTheRun {
    */
   offerTheLastReading(): void {
     this.host.el.scoreReading.hidden =
-      this.lastReading === null || !this.host.el.scoreVerdict.hidden || this.host.somethingIsPlaying();
+      this.lastReading === null || !this.host.el.scoreVerdict.hidden || this.host.transport.somethingIsPlaying();
   }
 
   /**
@@ -220,7 +221,7 @@ export class ResultOfTheRun {
     // decision about the next run; the falling bar is that run happening,
     // and a full bar standing over a page nobody is reading yet is the
     // program showing its working.
-    const running = this.host.runtime.controller.survivalRuns && this.host.isPlaying;
+    const running = this.host.runtime.controller.survivalRuns && this.host.transport.isPlaying;
     this.host.el.focusHealth.hidden = !running;
     if (!running) {
       return;
@@ -451,6 +452,14 @@ export class ResultOfTheRun {
 
   /** Listens to the verdict being put away and put back up. */
   listen(): void {
+    /*
+     * A tap anywhere on the verdict puts it away.
+     *
+     * The whole panel and not a close button in its corner: it is over the
+     * music, the reader has read it, and the gesture for "yes, I have seen
+     * that" is to touch it. The one thing inside it that means something
+     * else is the drill button, so that stops the tap before it arrives.
+     */
     this.host.listen(this.host.el.scoreVerdict, 'click', (event) => {
       if (event.target instanceof Element && event.target.closest('button') !== null) {
         return;
@@ -460,6 +469,15 @@ export class ResultOfTheRun {
 
     this.host.listen(this.host.el.scoreReading, 'click', () => {
       this.showTheLastReading();
+    });
+    this.host.listen(this.host.el.drill, 'click', () => {
+      const passage = this.host.runtime.controller.drillWorstPassage();
+      if (passage === null) {
+        this.host.el.drill.hidden = true;
+        return;
+      }
+      this.host.syncControlsFromSettings();
+      void this.host.reload(false);
     });
   }
 }

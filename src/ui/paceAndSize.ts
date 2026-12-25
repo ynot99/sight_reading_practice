@@ -1,6 +1,6 @@
 import { FREE_CLICK_STEP_BPM, TEMPO_STEP_PERCENT } from '../application/PracticeController.js';
 import { HOLD_MS } from '../shared/holding.js';
-import { LEFT_HAND_STAFF, RIGHT_HAND_STAFF, handsPlaying, nextHand } from './handsPlaying.js';
+import { handsAfterToggling, LEFT_HAND_STAFF, RIGHT_HAND_STAFF, handsPlaying, nextHand } from './handsPlaying.js';
 import type { AppView } from './AppView.js';
 
 /**
@@ -331,5 +331,15 @@ export class PaceAndSize {
       // On change, not on input: every step of the slider re-engraves the page.
       controller.updateSettings({ zoom: Number.parseInt(this.host.el.zoom.value, 10) / 100 });
     });
+    this.host.subscriptions.push(
+      // A switch beside a staff, pressed. The same setting the drawer's
+      // button cycles, said as the two halves it is made of.
+      this.host.runtime.renderer.onHandToggled((staffNumber) => {
+        controller.updateSettings({
+          handStaff: handsAfterToggling(controller.settings.handStaff, staffNumber),
+        });
+        this.host.syncControlsFromSettings();
+      }),
+    );
   }
 }

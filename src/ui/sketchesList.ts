@@ -5,6 +5,7 @@ import { VERSIONS_ICON } from './icons.js';
 import { theDayItWas } from './moments.js';
 import { reportToTheConsole } from './reportToTheConsole.js';
 import { thePlayingAsAFile } from './playingAsAFile.js';
+import { anIconButton } from './dom.js';
 import type { AppView } from './AppView.js';
 
 /**
@@ -14,15 +15,14 @@ import type { AppView } from './AppView.js';
  */
 export type TheViewOfTheSketches = Pick<
   AppView,
-  | 'anIconButton'
   | 'doc'
   | 'drawingShown'
   | 'driveSyncing'
   | 'el'
   | 'listen'
   | 'runtime'
-  | 'sayInTheMiddle'
-  | 'scoresListShown'
+  | 'scorePage'
+  | 'scoreShelf'
   | 'sheets'
   | 'sketchShown'
   | 'sketchVersionsSheet'
@@ -48,7 +48,7 @@ export class SketchesList {
 
   renderSketches(): void {
     const sketches = this.host.runtime.sketches.list();
-    this.host.el.sketchesEmpty.hidden = this.host.scoresListShown !== 'sketches' || sketches.length > 0;
+    this.host.el.sketchesEmpty.hidden = this.host.scoreShelf.scoresListShown !== 'sketches' || sketches.length > 0;
     this.host.el.sketchesList.replaceChildren();
     for (const sketch of sketches) {
       const row = this.host.doc.createElement('li');
@@ -89,7 +89,7 @@ export class SketchesList {
       // when one is kept, while there are none.
       // An icon, not a word: on a phone the row's words leave its name no room.
       const kept = this.host.runtime.sketchVersions.of(sketch.id).length;
-      const versions = this.host.anIconButton(
+      const versions = anIconButton(this.host.doc, 
         VERSIONS_ICON,
         kept === 0
           ? "Earlier versions of this sketch. None yet: one is kept before it is edited, before the drive's copy is taken over it, and before a version is put back."
@@ -144,7 +144,7 @@ export class SketchesList {
       );
     } catch (error) {
       reportToTheConsole(`Could not save ${sketch.title} as MusicXML.`, error);
-      this.host.sayInTheMiddle(`Could not save ${sketch.title} as MusicXML. ${whyAScoreWasRefused(error)}`);
+      this.host.scorePage.sayInTheMiddle(`Could not save ${sketch.title} as MusicXML. ${whyAScoreWasRefused(error)}`);
     }
   }
 

@@ -19446,12 +19446,12 @@ describe('AppView', () => {
         runtime.controller.updateSettings({ previewSeconds: 10 });
 
         element<HTMLButtonElement>('focus-play').click();
-        expect(view.isPreviewing).toBe(true);
+        expect(view.transport.isPreviewing).toBe(true);
         expect(element<HTMLButtonElement>('focus-stop').disabled).toBe(false);
 
         element<HTMLButtonElement>('focus-stop').click();
 
-        expect(view.isPreviewing).toBe(false);
+        expect(view.transport.isPreviewing).toBe(false);
         expect(runtime.controller.session).toBeNull();
         expect(element('focus-bar').dataset['playing']).toBe('false');
         // And the look does not go on to start a run behind the reader's back.

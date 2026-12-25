@@ -316,7 +316,6 @@ function parseKeyValue(value: string): KeySignature {
  */
 export type TheViewOfTheControls = Pick<
   AppView,
-  | 'applyScoreCover'
   | 'doc'
   | 'driveSyncing'
   | 'el'
@@ -324,6 +323,7 @@ export type TheViewOfTheControls = Pick<
   | 'metronomeOnThePage'
   | 'reload'
   | 'runtime'
+  | 'scorePage'
   | 'syncControlsFromSettings'
 >;
 
@@ -720,7 +720,7 @@ export class ControlsOfTheSettings {
       controller.updateSettings({ previewSeconds: Number.parseInt(this.host.el.preview.value, 10) });
       // Asking for a look while staring at the page would be asking for
       // nothing, so the page goes back under until the look is taken.
-      this.host.applyScoreCover();
+      this.host.scorePage.applyScoreCover();
     });
   }
 

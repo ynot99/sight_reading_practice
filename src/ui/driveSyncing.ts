@@ -6,6 +6,7 @@ import type { DriveScore } from '../application/LibrarySync.js';
 import type { SyncProgressShown } from '../application/SyncProgress.js';
 import { LOOK_ICON } from './icons.js';
 import { howMuchIsWritten } from './inWords.js';
+import { anIconButton } from './dom.js';
 import type { AppView } from './AppView.js';
 
 /** What happened to the settings, as the status line says it. */
@@ -62,17 +63,17 @@ const TRASH_ICON = 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-
  */
 export type TheViewOfTheSync = Pick<
   AppView,
-  | 'anIconButton'
   | 'chordsBeside'
   | 'doc'
   | 'drawingShown'
   | 'el'
-  | 'isPlaying'
+  | 'listen'
   | 'runtime'
   | 'scoreShelf'
   | 'sheets'
   | 'sketchShown'
   | 'sketchesList'
+  | 'transport'
   | 'writtenDown'
 >;
 
@@ -280,7 +281,7 @@ export class DriveSyncing {
       !this.host.runtime.controller.settings.offerToSync ||
       !this.host.runtime.cloudDrive.signedIn ||
       this.syncing ||
-      this.host.isPlaying ||
+      this.host.transport.isPlaying ||
       this.host.runtime.controller.isListening ||
       (this.syncedOnComingBackAtMs !== null && now - this.syncedOnComingBackAtMs < SYNCED_ON_COMING_BACK_AT_MOST_EVERY_MS)
     ) {
@@ -306,7 +307,7 @@ export class DriveSyncing {
    * its label says it failed, and pressing it again is the retry.
    */
   private standTheSyncButton(): void {
-    const idle = !this.host.isPlaying && !this.host.runtime.controller.isListening;
+    const idle = !this.host.transport.isPlaying && !this.host.runtime.controller.isListening;
     this.host.el.scoreSync.hidden =
       !this.host.runtime.controller.settings.offerToSync ||
       !idle ||
@@ -422,10 +423,10 @@ export class DriveSyncing {
     title.textContent = `${entry.title} · ${howMuchIsWritten(entry.sketch.events)}`;
     const here = this.host.runtime.sketches.find(entry.id) !== null;
     const keep = here
-      ? this.host.anIconButton(TAKE_OFF_THIS_DEVICE_ICON, 'Take off this device', `Take ${entry.title} off this device`)
-      : this.host.anIconButton(BRING_HERE_ICON, 'Bring here', `Bring ${entry.title} here`);
-    const look = this.host.anIconButton(LOOK_ICON, 'Look at it as the drive has it', `Look at ${entry.title} as the drive has it`);
-    const remove = this.host.anIconButton(TRASH_ICON, 'Delete from the drive', `Delete ${entry.title} from the drive`);
+      ? anIconButton(this.host.doc, TAKE_OFF_THIS_DEVICE_ICON, 'Take off this device', `Take ${entry.title} off this device`)
+      : anIconButton(this.host.doc, BRING_HERE_ICON, 'Bring here', `Bring ${entry.title} here`);
+    const look = anIconButton(this.host.doc, LOOK_ICON, 'Look at it as the drive has it', `Look at ${entry.title} as the drive has it`);
+    const remove = anIconButton(this.host.doc, TRASH_ICON, 'Delete from the drive', `Delete ${entry.title} from the drive`);
     const refuse = (button: HTMLButtonElement, why: string | null): void => {
       if (why !== null) {
         button.dataset['idle'] = 'true';
@@ -565,8 +566,8 @@ export class DriveSyncing {
     const row = this.host.doc.createElement('li');
     const title = this.host.doc.createElement('span');
     title.textContent = offer.said;
-    const bring = this.host.anIconButton(BRING_HERE_ICON, 'Bring here', `Bring ${offer.name} here`);
-    const remove = this.host.anIconButton(TRASH_ICON, 'Delete from the drive', `Delete ${offer.name} from the drive`);
+    const bring = anIconButton(this.host.doc, BRING_HERE_ICON, 'Bring here', `Bring ${offer.name} here`);
+    const remove = anIconButton(this.host.doc, TRASH_ICON, 'Delete from the drive', `Delete ${offer.name} from the drive`);
     const ways = this.host.doc.createElement('span');
     ways.className = 'drive-only__ways';
     ways.append(bring, remove);
@@ -598,5 +599,21 @@ export class DriveSyncing {
     });
     row.append(title, ways);
     return row;
+  }
+
+  /** Listens to the buttons that sync and that sign in by a code, where there is a code to sign in by. */
+  listen(): void {
+    this.host.listen(this.host.el.driveSync, 'click', () => {
+      void this.syncWithTheDrive();
+    });
+
+    this.host.el.driveCode.hidden = !this.host.runtime.codeSignIn.available;
+    this.host.listen(this.host.el.driveCode, 'click', () => {
+      void this.signInWithACode();
+    });
+
+    this.host.listen(this.host.el.scoreSync, 'click', () => {
+      void this.syncWithTheDrive();
+    });
   }
 }

@@ -27,6 +27,7 @@ import {
   theClipboardTextOfTheChange,
   type ChangeCopied,
 } from '../application/session/RunRoll.js';
+import { sayTheKeyIn } from './keyInTheLists.js';
 import type { AppView } from './AppView.js';
 import { DYNAMICS_OFFERED, FASTEST_SKETCH_BPM, SKETCH_METRES, SLOWEST_SKETCH_BPM } from './sketchChoices.js';
 
@@ -69,7 +70,6 @@ export type TheViewOfTheChanges = Pick<
   | 'musicDrawn'
   | 'rollPlayback'
   | 'runtime'
-  | 'sayTheKeyIn'
   | 'sheets'
   | 'sketchEditing'
   | 'sketchShown'
@@ -154,7 +154,7 @@ export class ChangesAtABeat {
     // Just before the beat: what the beat before it is in.
     const keyBefore = bar.before === null ? null : theKeyOfTheMusicAt(stored.events, begunIn, bar.atMs - 1);
     this.keyAskedAbout = { here: keyHere, before: keyBefore };
-    this.host.sayTheKeyIn(this.host.el.rollMarkKey, this.host.el.rollMarkScale, keyHere);
+    sayTheKeyIn(this.host.el.rollMarkKey, this.host.el.rollMarkScale, keyHere);
     const dynamicHere = theDynamicAt(stored.events, bar.atMs);
     const dynamicBefore = theDynamicAt(stored.events, bar.atMs - 1);
     const graduallyHere = theDynamicReachedGraduallyAt(stored.events, bar.atMs);
@@ -655,7 +655,7 @@ export class ChangesAtABeat {
     // Another scale names the tonics again, as that scale on each is spelt.
     this.host.listen(this.host.el.rollMarkScale, 'change', () => {
       const scale = SCALE_NAMES.find((each) => each === this.host.el.rollMarkScale.value) ?? 'major';
-      this.host.sayTheKeyIn(this.host.el.rollMarkKey, this.host.el.rollMarkScale, {
+      sayTheKeyIn(this.host.el.rollMarkKey, this.host.el.rollMarkScale, {
         fifths: theSignatureOfTheScale(Number(this.host.el.rollMarkKey.value), scale),
         scale,
       });

@@ -57,11 +57,12 @@ interface KnobPlace {
  */
 export type TheViewOfTheSound = Pick<
   AppView,
+  | 'doc'
   | 'el'
   | 'listen'
   | 'runtime'
-  | 'somethingIsPlaying'
   | 'subscriptions'
+  | 'transport'
 >;
 
 /**
@@ -177,7 +178,7 @@ export class SoundSettings {
    * without the slider being moved.
    */
   private soundTheLoudness(heard: LoudnessHeard, slider: HTMLInputElement, how: 'moved' | 'letGo'): void {
-    if (this.host.somethingIsPlaying()) {
+    if (this.host.transport.somethingIsPlaying()) {
       return;
     }
     heard[how](slider.value, this.host.runtime.clock.now());
@@ -300,6 +301,7 @@ export class SoundSettings {
 
   /** Listens to the instrument, the soundfont, the loudnesses and the knobs being taught. */
   listen(): void {
+    this.bindTheNetwork();
     this.host.listen(this.host.el.sampleLoading, 'change', () => {
       this.applySampleLoading(readSampleLoading(this.host.el.sampleLoading.value));
     });
@@ -359,5 +361,46 @@ export class SoundSettings {
         this.describeKnob(place);
       });
     }
+  }
+
+  /**
+   * Watches for the network coming and going.
+   *
+   * On the window, because that is where the browser says it. Read once at
+   * the start as well: a page opened with no network has had no event to
+   * hear, and would sit there claiming to be online.
+   */
+  private bindTheNetwork(): void {
+    const view = this.host.doc.defaultView;
+    this.showTheNetwork();
+    if (view === null) {
+      return;
+    }
+    const changed = (): void => {
+      this.showTheNetwork();
+    };
+    view.addEventListener('online', changed);
+    view.addEventListener('offline', changed);
+    this.host.subscriptions.push(() => {
+      view.removeEventListener('online', changed);
+      view.removeEventListener('offline', changed);
+    });
+  }
+
+  /**
+   * Whether there is a network, said where it decides anything.
+   *
+   * The application itself is on the device - it is kept there by a worker,
+   * which is the whole of his "open it without the internet" - so the only
+   * thing a lost network costs is a recording not yet fetched. Said here, by
+   * the control that asks for them, and said plainly rather than as an alarm:
+   * offline is a fact about the room, not a fault.
+   */
+  private showTheNetwork(): void {
+    const online = this.host.doc.defaultView?.navigator.onLine ?? true;
+    this.host.el.networkState.textContent = online
+      ? 'Online: recordings not yet fetched can still be downloaded.'
+      : 'Offline: the recordings already fetched still play; the rest will wait.';
+    this.host.el.networkState.dataset['online'] = String(online);
   }
 }

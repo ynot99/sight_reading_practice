@@ -100,11 +100,13 @@ This file is how the work is done here, and the rules that are easy to break.
 - **No god files.** An area of the interface - a sheet, a family of gestures,
   a lane, a recording - is a module of its own under `ui/`, reaching the view
   through a narrow host type (`Pick<AppView, ...>`), as `sketchEditing.ts`
-  and `drumLoopEditing.ts` do. `AppView` finds the elements and wires the
-  areas together; it does not grow their logic. A change that would add a
-  screenful of methods to `AppView` moves its area out first. Moving code
-  out changes no behaviour: the view tests pass unchanged, which is the
-  proof. The same holds for test files: one per area.
+  and `drumLoopEditing.ts` do. Each listens to its own controls in a `listen`
+  and lets go of its own timers and frames in a `letGo`; `AppView` makes the
+  areas and joins them, and does not grow their logic. A new one has its place
+  in the table of `docs/architecture.md`, which a test holds to the files. A
+  change that would add a screenful of methods to `AppView` moves its area out
+  first. Moving code out changes no behaviour: the view tests pass unchanged,
+  which is the proof. The same holds for test files: one per area.
 - **What is handed to something that outlives you is taken back.** A
   callback, a listener or a subscription given to a long-lived object - the
   keyboard, the clock, the document, a runtime adapter - is released when the

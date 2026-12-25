@@ -28,7 +28,7 @@ export type TheViewOfTheReplay = Pick<
   | 'result'
   | 'rollPlayback'
   | 'runtime'
-  | 'sayInTheMiddle'
+  | 'scorePage'
   | 'scoreShelf'
   | 'takesSheet'
 >;
@@ -202,7 +202,7 @@ export class ReplayOfTheRun {
     // The player is the run's now.
     this.host.takesSheet.letGoOfTheTakeOnTheKeys();
     if (!this.host.runtime.controller.beginReplay(roll, playedWith)) {
-      this.host.sayInTheMiddle(
+      this.host.scorePage.sayInTheMiddle(
         'This run was played on the piece as it was then, and does not fit it as it is now.',
       );
       return;
@@ -320,7 +320,7 @@ export class ReplayOfTheRun {
     const at = controller.replayMomentOfBar(measureIndex);
     if (at === null) {
       // By its place in the playing, which is the number printed over it.
-      this.host.sayInTheMiddle(`The run did not get to bar ${String(measureIndex + 1)}.`);
+      this.host.scorePage.sayInTheMiddle(`The run did not get to bar ${String(measureIndex + 1)}.`);
       return;
     }
     this.putTheReplayAt(at);

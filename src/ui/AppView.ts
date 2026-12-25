@@ -1,12 +1,6 @@
 import type { AppRuntime } from '../composition/createApp.js';
 import { FLOW_MODE_ID } from '../application/modes/FlowMode.js';
-import {
-  modeIsOn,
-  modesOn,
-  settingsForFrame,
-  settingsForMode,
-  type PlayedWith,
-} from '../application/modes/challengeModes.js';
+import { type PlayedWith } from '../application/modes/challengeModes.js';
 import { barCells } from '../domain/scoring/barCells.js';
 import { DYNAMIC_LEVELS, type DynamicLevel } from '../domain/model/Exercise.js';
 import type { KeyFrom } from '../domain/harmony/chordsAlong.js';
@@ -19,8 +13,6 @@ import {
   type ScaleName,
 } from '../domain/harmony/scales.js';
 import { barsOfThePicture, tiersOfThePicture } from '../domain/scoring/ReadingPicture.js';
-import { LISTEN_MODE_ID } from '../application/modes/ListenFrame.js';
-import { FREE_PLAY_MODE_ID } from '../application/modes/FreePlayFrame.js';
 import { clockTime, describeTheScrubBar, momentOfTheScrubBar, type ScrubBar } from './scrubBar.js';
 import {
   theTakeOnTheKeys,
@@ -32,7 +24,6 @@ import {
 } from '../application/takeOnTheKeys.js';
 import { BAR_MODE_ID } from '../application/modes/BarMode.js';
 import { NOTE_MODE_ID } from '../application/modes/NoteMode.js';
-import { WAIT_MODE_ID } from '../application/modes/WaitMode.js';
 import type { PracticeSession } from '../application/session/PracticeSession.js';
 import type { SessionStatus } from '../application/session/SessionState.js';
 import type { PositionEvent } from '../application/session/SessionEvents.js';
@@ -67,9 +58,8 @@ import {
   type MidiFileEvent,
 } from '../domain/midi/MidiFile.js';
 import { worstPassage } from '../domain/scoring/troubleSpots.js';
-import { FREE_CLICK_STEP_BPM, LADDER_RUNS_TO_MOVE, TEMPO_STEP_PERCENT } from '../application/PracticeController.js';
-import { drawTheLadderTrack, marksOfThePlace, type PlaceOnTheLadder } from './ladderTrack.js';
-import type { PracticeSettings } from '../application/PracticeController.js';
+import { FREE_CLICK_STEP_BPM, TEMPO_STEP_PERCENT } from '../application/PracticeController.js';
+import { drawTheLadderTrack } from './ladderTrack.js';
 import type { StoredTake } from '../application/TakeLibrary.js';
 import {
   aKeyInTheScale,
@@ -80,7 +70,6 @@ import {
   type StoredSketch,
 } from '../application/SketchLibrary.js';
 import { theKeysOfTheScore } from '../application/keysOfTheScore.js';
-import type { DrillTask } from '../application/drill/SectionDrill.js';
 import { RULER_DIVISIONS, type RulerDivision } from '../application/rhythmRuler.js';
 import { PLAYBACK_GOES_ON, PiecesInTurn, type PlaybackGoesOn } from '../application/PiecesInTurn.js';
 import {
@@ -93,7 +82,6 @@ import {
 } from '../application/ScoreLibrary.js';
 import { PAGE_TURNS, type PageTurns } from '../application/ports/IScoreRenderer.js';
 import { CLICK_SILENCES, COUNT_IN_WHEN, type ClickSilence, type CountInWhen } from '../application/ports/IMetronome.js';
-import { TimeToday } from '../application/TimeToday.js';
 import {
   KEYS_SHOWN,
   METRONOME_TAPS,
@@ -176,6 +164,10 @@ import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { SliceOnTheRuler } from './sliceOnTheRuler.js';
 import { KeysOnTheStrip } from './keysOnTheStrip.js';
+import { TodaysPractice } from './todaysPractice.js';
+import { PlanOfThePiece } from './planOfThePiece.js';
+import { LadderControls } from './ladderControls.js';
+import { ModesSheet } from './modesSheet.js';
 import { SoundSettings } from './soundSettings.js';
 import { MetronomeOnThePage } from './metronomeOnThePage.js';
 import { PlacesInThePiece } from './placesInThePiece.js';
@@ -275,36 +267,6 @@ const SYSTEM_BAR_DARK = '#14181f';
  */
 const SURVIVAL_TICK_MS = 100;
 
-/**
- * How often the time on the page is added up.
- *
- * Often enough that closing the tab loses only a few seconds, rarely enough
- * that it is nothing on a tablet's battery. Nothing is measured *by* this:
- * the gap between two readings of the clock is what is counted, so a slow
- * tick or a throttled one is still the right number of milliseconds.
- */
-const TIME_TICK_MS = 5_000;
-
-/** How many days the row of marks shows. */
-const DAYS_IN_THE_ROW = 7;
-
-/**
- * The most one tick may add, however long it has really been.
- *
- * A machine that went to sleep with the page open comes back with hours
- * between two readings of the clock, and none of them were practice. This is
- * the cheap half of noticing that nobody is there; the other half - a page on
- * screen that nobody is looking at - is a judgement worth making on its own.
- */
-const TIME_TICK_CAP_MS = TIME_TICK_MS * 2;
-
-/** How long a rest lasts, once the reader asks for one to be counted. */
-const REST_LENGTH_MS = 3 * 60_000;
-
-/** How long each of the rest's two notes sounds, and the gap between them. */
-const CHIME_NOTE_MS = 900;
-const CHIME_GAP_MS = 260;
-
 /** How often a rest may be asked for, and what to call each answer. */
 const REST_INTERVALS: readonly { readonly value: string; readonly label: string }[] = [
   { value: '20', label: 'Every 20 minutes' },
@@ -312,20 +274,6 @@ const REST_INTERVALS: readonly { readonly value: string; readonly label: string 
   { value: '45', label: 'Every 45 minutes' },
   { value: '60', label: 'Every 60 minutes' },
   { value: '0', label: 'Never' },
-];
-
-/**
- * What to do with a rest, in his own words.
- *
- * Given in turn rather than at random, so the same one is not offered twice
- * running - a reminder that repeats itself is one that stops being read.
- */
-const REST_TIPS: readonly string[] = [
-  'Stand up and walk about for a minute.',
-  'Shake your hands out, and let the wrists hang.',
-  'Look at something far away for twenty seconds, and blink.',
-  'Drink something.',
-  'Rest your eyes instead: put the playback on and play along without reading.',
 ];
 
 /**
@@ -462,6 +410,7 @@ import { keepTheTrail, timeTheStart, traceTheStart } from '../shared/timeTheStar
 import { noteAFrame, noteTheFramesStopped, thePlaybackTimingsText } from '../shared/playbackTimings.js';
 import { CLICK_LABELS, CLICK_WHEN_LABELS } from './clickInWords.js';
 import { SAMPLE_LOADING_HINTS } from './soundInWords.js';
+import { FRAME_ICON, FRAME_NAME, FRAME_SLUG } from './framesInWords.js';
 
 /** The viewer's Back button as a rewind, and as a stop. */
 const REWIND_ICON = 'M6 6h2v12H6zM9.5 12l8.5 6V6z';
@@ -595,85 +544,6 @@ function describeBarRange(controller: AppRuntime['controller']): string {
 const PLAIN_FRAME = FLOW_MODE_ID;
 
 /**
- * The frames that have a button, in the order the buttons stand.
- *
- * His, and it is a ladder: the least help first and the most last. The bar
- * line gives one place a bar to be found again, every note gives one at each
- * note while the beat still runs, waiting gives one at every note with no beat
- * at all. Flowing in time, which gives no help
- * at all, has no button: it is what is left when none is pressed. Free play
- * comes last, off the ladder: there is nothing on the page to be helped with.
- */
-const FRAMES_OFFERED: readonly string[] = [
-  BAR_MODE_ID,
-  NOTE_MODE_ID,
-  WAIT_MODE_ID,
-  LISTEN_MODE_ID,
-  FREE_PLAY_MODE_ID,
-];
-
-/**
- * The short name each frame goes by on the page.
- *
- * Not the id: this ends up in a class and in the corner's mark, where a dot
- * in the middle of `mode.listen` would be two class names rather than one.
- */
-const FRAME_SLUG: Readonly<Record<string, string>> = {
-  [BAR_MODE_ID]: 'bar',
-  [NOTE_MODE_ID]: 'note',
-  [WAIT_MODE_ID]: 'wait',
-  [FLOW_MODE_ID]: 'flow',
-  [LISTEN_MODE_ID]: 'listen',
-  [FREE_PLAY_MODE_ID]: 'free',
-};
-
-/** What the button is called while it stands for each of them. */
-const FRAME_NAME: Readonly<Record<string, string>> = {
-  [BAR_MODE_ID]: 'Wait each bar',
-  [NOTE_MODE_ID]: 'Wait each note',
-  [WAIT_MODE_ID]: 'Wait for me',
-  [FLOW_MODE_ID]: 'Flow in time',
-  [LISTEN_MODE_ID]: 'Listen to it',
-  [FREE_PLAY_MODE_ID]: 'Free play',
-};
-
-/** And what it is drawn as, one path each, the way the transport icons are. */
-const FRAME_ICON: Readonly<Record<string, string>> = {
-  // Movement, and the line it stops at.
-  [BAR_MODE_ID]: 'M3 11h9V7l6 5-6 5v-4H3v-2z M20 4h2v16h-2z',
-  // Movement, and the note it stops at.
-  [NOTE_MODE_ID]: 'M2 11h9V7l6 5-6 5v-4H2v-2z M20.5 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z',
-  [WAIT_MODE_ID]:
-    'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm1 3v5.3l3.6 2.1-1 1.7L11 13.5V7h2z',
-  [FLOW_MODE_ID]: 'M12 3h2l4 16H6L10 3h2zm-1 3-2.6 11h7.2L13 6h-2z M6 15h12v2H6z',
-  [LISTEN_MODE_ID]: 'M4 9v6h4l5 4V5L8 9H4zm12-.5a4.5 4.5 0 0 1 0 7v-2a2.5 2.5 0 0 0 0-3v-2z',
-  // Notes rising off a row of keys.
-  [FREE_PLAY_MODE_ID]: 'M3 16h18v5H3z M5 6h3v8H5z M10.5 3h3v11h-3z M16 8h3v6h-3z',
-};
-
-/** The frame a button stands for, read off the slug it is marked with. */
-function frameOfTheButton(button: HTMLElement): string | null {
-  return FRAMES_OFFERED.find((frame) => FRAME_SLUG[frame] === button.dataset['frame']) ?? null;
-}
-
-/*
- * One line each, the length the squares say theirs in.
- *
- * They stand in one row now, and a card with a sentence on it beside cards
- * with a phrase is a row that does not line up. Said once and read in two
- * places - the card and the line under the settings select - so there is one
- * answer to what each frame does.
- */
-const FRAME_WHAT: Readonly<Record<string, string>> = {
-  [BAR_MODE_ID]: 'The bar line waits for you',
-  [NOTE_MODE_ID]: 'Each note waits for you',
-  [WAIT_MODE_ID]: 'The cursor waits for you',
-  [FLOW_MODE_ID]: 'The beat carries the music',
-  [LISTEN_MODE_ID]: 'The machine plays it to you',
-  [FREE_PLAY_MODE_ID]: 'Play anything, nothing is judged',
-};
-
-/**
  * How often the bar line had to wait, where there is a bar line that waits.
  *
  * Said as a fraction of the bars read, because the number alone means nothing:
@@ -693,76 +563,6 @@ function barsWaitedRow(report: PerformanceReport): readonly (readonly [string, s
   }
   const bars = new Set(report.steps.map((step) => step.measureIndex)).size;
   return [['Bars it waited at', `${report.totals.barsWaitedFor} of ${bars}`]];
-}
-
-/**
- * A control in the drawer that can have nothing to say.
- *
- * Named rather than discovered, because the list is the claim: these are the
- * settings another setting can empty, and a control added to the drawer is
- * not quietly assumed to be one of them.
- */
-type IdleControl =
-  | 'preset'
-  | 'rhythm'
-  | 'key'
-  | 'time-signature'
-  | 'measures'
-  | 'playing-ahead'
-  | 'hear-other-hand'
-  | 'rushing-counts'
-  | 'click-when'
-  | 'dark-system-theme';
-
-/**
- * Why a control has nothing to say just now, or `null` where it has.
- *
- * His: dim the modes another mode has emptied. The squares already say so,
- * and the drawer is where the same answers are written down - a switch
- * standing there at full strength, doing nothing whatever it is set to, is
- * the program letting the reader decide something that has no content.
- *
- * Left usable all the same. Unlike the squares, nothing here contradicts
- * anything: an answer given early is simply waiting for the setting that
- * gives it meaning, and refusing it would mean the reader could not set a
- * mode up before turning it on.
- */
-function whyItIsIdle(
-  control: IdleControl,
-  settings: PracticeSettings,
-  keepsTime: boolean,
-  opened: boolean,
-): string | null {
-  switch (control) {
-    // These describe material the program writes. With a score on the stand
-    // there is nothing for them to describe - and which of the two is being
-    // read is a fact rather than a mode, so nobody has to declare it: open a
-    // score and they empty, ask for a fresh exercise and they fill again.
-    case 'preset':
-    case 'rhythm':
-    case 'key':
-    case 'time-signature':
-    case 'measures':
-      return opened ? 'A score is on the stand; this writes the exercises.' : null;
-    case 'playing-ahead':
-      return keepsTime ? 'Under a pulse the beat says where a press belongs, not the reader.' : null;
-    // Where only the rhythm is read the reader plays none of the notes, so
-    // both hands are the ones they are not playing, and this sounds the music.
-    case 'hear-other-hand':
-      return settings.handStaff === null && !settings.rhythmOnly
-        ? 'Both hands are being read, so there is no other one to hear.'
-        : null;
-    case 'rushing-counts':
-      return settings.hearTheOtherHand && (settings.handStaff !== null || settings.rhythmOnly)
-        ? null
-        : 'Nothing of the other hand is sounding to be ahead of.';
-    case 'click-when':
-      return settings.clickOn ? null : 'The metronome is off. The switch at the top turns it on.';
-    case 'dark-system-theme':
-      return settings.theme === 'system' ? null : 'Used only when the theme is System.';
-    default:
-      return null;
-  }
 }
 
 const CLICK_NOTES_LABELS: Readonly<Record<ClickNotesOf, string>> = {
@@ -807,27 +607,6 @@ const RULER_LABELS: Readonly<Record<RulerDivision, string>> = {
  * so that a tablet capitalising it is not an argument.
  */
 const PURGE_WORD = 'DELETE';
-
-/**
- * A stretch of practice, in the words somebody would use for it.
- *
- * Minutes up to an hour and then hours and minutes: nobody says "94 minutes",
- * and the point of the number is to be taken in at a glance rather than read.
- */
-function describeSitting(ms: number): string {
-  const minutes = Math.floor(ms / 60_000);
-  // Seconds under the first minute, so that a page just opened says what it
-  // is counting instead of appearing out of nowhere a minute later.
-  if (minutes < 1) {
-    return `${Math.floor(ms / 1_000)} s`;
-  }
-  if (minutes < 60) {
-    return `${minutes} min`;
-  }
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
-}
 
 /** When a count-in happens, said for a run and for a playback. */
 const CLICK_SILENCE_LABELS: Readonly<Record<ClickSilence, string>> = {
@@ -1319,13 +1098,6 @@ const MIDI_HINTS: Partial<Readonly<Record<MidiConnectionStatus, string>>> = {
   error: 'The browser could not reach your MIDI devices. Reconnect the cable and try again.',
 };
 
-/** "a, b and c". */
-function listedInWords(items: readonly string[]): string {
-  return items.length <= 1
-    ? (items[0] ?? '')
-    : `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`;
-}
-
 function keyValue(key: KeySignature): string {
   return `${key.fifths}:${key.mode}`;
 }
@@ -1345,13 +1117,6 @@ const KEYS_SHOWN_SAID: Readonly<Record<KeysShown, string>> = {
   keys: 'Keyboard only',
   none: 'The score only',
 };
-
-/** A step of the section plan in a few words: the bars, the hand, the speed. */
-function describeTheDrillTask(task: DrillTask): string {
-  const bars = task.fromBar === task.toBar ? `Bar ${String(task.fromBar)}` : `Bars ${String(task.fromBar)}-${String(task.toBar)}`;
-  const hand = task.hand === null ? 'both hands' : task.hand === 1 ? 'right hand' : 'left hand';
-  return `${bars} · ${hand} · ${String(task.tempoPercent)}%`;
-}
 
 /**
  * Vanilla DOM presentation layer.
@@ -1374,18 +1139,8 @@ export class AppView {
   private previewTimer: ReturnType<typeof setInterval> | null = null;
   /** Pending re-engraving after the tempo buttons stop being pressed. */
   private tempoRedraw: ReturnType<typeof setTimeout> | null = null;
-  private restTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The week as it was last drawn, so seven marks are not redrawn for nothing. */
-  private weekShown: string | null = null;
 
-  /** The modes last drawn in the corner, so an unchanged set is left alone. */
-  private modesShown: string | null = null;
-  private timeTick: ReturnType<typeof setInterval> | null = null;
   private survivalTick: ReturnType<typeof setInterval> | null = null;
-  /** When the stretch being counted began, or `null` while the page is away. */
-  private timeCountedAtMs: number | null = null;
-  /** Which tip to give next, so the same one is not given twice running. */
-  private restTipAt = 0;
   /** Which take the transport is showing, playing or not. */
   private selectedTakeId: string | null = null;
   /** The take being watched on the keys, and its presses; see `watchTheTakeOnTheKeys`. */
@@ -2167,6 +1922,10 @@ export class AppView {
   readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
   readonly sliceOnTheRuler = new SliceOnTheRuler(this);
   readonly keysOnTheStrip = new KeysOnTheStrip(this);
+  readonly todaysPractice = new TodaysPractice(this);
+  readonly plan = new PlanOfThePiece(this);
+  readonly ladder = new LadderControls(this);
+  readonly modesSheet = new ModesSheet(this);
   readonly soundSettings = new SoundSettings(this);
   readonly metronomeOnThePage = new MetronomeOnThePage(this);
   readonly places = new PlacesInThePiece(this);
@@ -2710,7 +2469,7 @@ export class AppView {
     this.describeTake();
     this.renderTakes();
     this.soundSettings.bindTheKnobs();
-    this.countTheTime();
+    this.todaysPractice.countTheTime();
     await this.openWhatWasAskedFor();
     this.driveSyncing.syncOnComingBack();
     const onVisibility = (): void => {
@@ -2811,10 +2570,7 @@ export class AppView {
       clearTimeout(this.tempoRedraw);
       this.tempoRedraw = null;
     }
-    if (this.restTimer !== null) {
-      clearTimeout(this.restTimer);
-      this.restTimer = null;
-    }
+    this.todaysPractice.letGo();
     if (this.takeTick !== null) {
       clearInterval(this.takeTick);
       this.takeTick = null;
@@ -2842,10 +2598,6 @@ export class AppView {
       this.closingFrame = null;
     }
     this.rollNavigation.stopTheFling();
-    if (this.timeTick !== null) {
-      clearInterval(this.timeTick);
-      this.timeTick = null;
-    }
     this.driveSyncing.dispose();
     if (this.survivalTick !== null) {
       clearInterval(this.survivalTick);
@@ -3618,8 +3370,8 @@ export class AppView {
    * them up, and the music will go on from where it is.
    */
   private applyPreview(): void {
-    this.showToday();
-    this.showTheDrill();
+    this.todaysPractice.showToday();
+    this.plan.showTheDrill();
     const controller = this.runtime.controller;
     const moving =
       this.isPlaying || this.isPreviewing || controller.isListening || controller.isListeningPaused;
@@ -4051,15 +3803,7 @@ export class AppView {
       controller.updateSettings({ zoom: Number.parseInt(this.el.zoom.value, 10) / 100 });
     });
 
-    this.listen(this.el.ladderDown, 'click', () => {
-      this.moveLadder(-1);
-    });
-
-    this.listen(this.el.ladderUp, 'click', () => {
-      this.moveLadder(1);
-    });
-
-    this.layTheGrades();
+    this.ladder.listen();
 
     this.listen(this.el.theme, 'change', () => {
       const theme = this.el.theme.value as Theme;
@@ -4223,67 +3967,9 @@ export class AppView {
       this.scoreShelf.renderScores();
     });
 
-    this.listen(this.el.drillStart, 'click', () => {
-      void this.startThePlan();
-    });
+    this.plan.listen();
 
-    this.listen(this.el.drillPill, 'click', () => {
-      this.showTheSheet(this.el.sheetDrill);
-    });
-
-    // On the list rather than on each step: the list is drawn again whenever
-    // the plan moves, and a listener on each step drawn would be one more
-    // every time.
-    this.listen(this.el.drillSteps, 'click', (event) => {
-      const back = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-step]') : null;
-      if (back === null) {
-        return;
-      }
-      controller.goBackInTheDrill(Number(back.dataset['step']));
-      this.syncControlsFromSettings();
-      this.el.sheetDrill.hidden = true;
-    });
-
-    this.listen(this.el.drillClose, 'click', () => {
-      this.el.sheetDrill.hidden = true;
-    });
-
-    this.listen(this.el.drillStop, 'click', () => {
-      void this.stopThePlan();
-    });
-
-    this.listen(this.el.restTake, 'click', () => {
-      this.takeTheRest();
-    });
-
-    this.listen(this.el.restLater, 'click', () => {
-      controller.restSkipped();
-      this.hideTheRest();
-    });
-
-    // One handler for the three, because they are one answer with a number
-    // on it. The number is on the button, where the reader can see what they
-    // are choosing rather than being told afterwards.
-    for (const button of this.el.restSnooze.querySelectorAll('button')) {
-      this.listen(button, 'click', () => {
-        const minutes = Number(button.dataset['minutes'] ?? '0');
-        controller.restPutOff(Math.max(0, minutes) * 60_000);
-        this.hideTheRest();
-      });
-    }
-
-    for (const select of [this.el.restEvery, this.el.restEverySettings]) {
-      this.listen(select, 'change', () => {
-        const minutes = Number(select.value);
-        controller.updateSettings({ restEveryMinutes: minutes });
-        this.syncControlsFromSettings();
-        // Turned off while the card is up, the card has nothing left to say.
-        if (minutes === 0) {
-          controller.restTaken();
-          this.hideTheRest();
-        }
-      });
-    }
+    this.todaysPractice.listen();
 
     this.listen(this.el.rulerStrength, 'input', () => {
       controller.updateSettings({ rulerStrength: Number(this.el.rulerStrength.value) / 100 });
@@ -4502,56 +4188,6 @@ export class AppView {
   }
 
   /**
-   * The modes, as squares in front of the reader.
-   *
-   * His shape and his reasons: four lines apart in a drawer are four things
-   * to remember, and four squares are a state you can see. Each square is the
-   * setting it names and nothing besides - there is one answer to "am I
-   * playing survival", and this is another way of reading and writing it,
-   * not a second copy of it.
-   */
-  private bindTheModes(): void {
-    // Opening it is the list every other sheet is in. It was bound here
-    // alone once, and was then the only sheet a tap outside did not close.
-    const cards = [...this.el.modesGrid.querySelectorAll('button[data-mode]')];
-    this.listen(this.el.modesClose, 'click', () => {
-      this.el.sheetModes.hidden = true;
-    });
-    for (const button of this.el.frameChoices) {
-      const frame = frameOfTheButton(button);
-      if (frame === null) {
-        continue;
-      }
-      // Said once, from the same tables the corner and a reading's row read.
-      button.querySelector('path')?.setAttribute('d', FRAME_ICON[frame] ?? '');
-      const name = button.querySelector('.frame__name');
-      if (name !== null) {
-        name.textContent = FRAME_NAME[frame] ?? '';
-      }
-      const what = button.querySelector('.frame__what');
-      if (what !== null) {
-        what.textContent = FRAME_WHAT[frame] ?? '';
-      }
-      this.listen(button, 'click', () => {
-        const controller = this.runtime.controller;
-        controller.updateSettings(settingsForFrame(frame, controller.settings));
-        this.syncControlsFromSettings();
-      });
-    }
-    for (const card of cards) {
-      if (!(card instanceof HTMLButtonElement)) {
-        continue;
-      }
-      this.listen(card, 'click', () => {
-        const on = card.getAttribute('aria-pressed') !== 'true';
-        const controller = this.runtime.controller;
-        controller.updateSettings(settingsForMode(card.dataset['mode'] ?? '', on, controller.settings));
-        this.syncControlsFromSettings();
-      });
-    }
-  }
-
-  /**
    * Whether the page is listening for the chord that would begin a run.
    *
    * Its own method because two different things change the answer - a run
@@ -4589,166 +4225,6 @@ export class AppView {
       this.runtime.audio.awake() || !this.runtime.controller.needsTheAudioClock;
     this.el.scoreListening.dataset['awake'] = String(awake);
     this.el.scoreListeningText.textContent = awake ? 'Play to start' : 'Tap once, then play';
-  }
-
-  /**
-   * Draws each square as on or off.
-   *
-   * Nothing is out of reach any more. Two of these empty each other - "one
-   * wrong note ends the run" says nothing while "any note counts" - and the
-   * answer used to be that the second square refused and explained itself.
-   * His, and better: both answer, and turning one on turns the other off,
-   * which the reader watches happen.
-   */
-  showTheModes(): void {
-    const settings = this.runtime.controller.settings;
-    // One of them lit at most: the frame chosen, where it is not the plain
-    // one, which has no button and is what none lit means.
-    const chosen =
-      this.el.frameChoices.find((button) => frameOfTheButton(button) === settings.modeId) ?? null;
-    for (const button of this.el.frameChoices) {
-      button.setAttribute('aria-pressed', String(button === chosen));
-    }
-    // The frame first, where it is not the plain one: those are exactly the
-    // cases where Start does something other than what a reader expects,
-    // which is what a corner is for. Left unsaid, a reader could sit down to
-    // practise and have the machine play at them.
-    // And on the button that acts on it. The reader presses Start without
-    // looking; what it will start is the one thing it may need to say, and
-    // only where the answer is not the plain one.
-    // Neither where the music open is not played by them: a frame or a mode
-    // shown there is one chosen for other music, and says this will be
-    // played by it.
-    const apply = this.runtime.controller.theModesApply;
-    this.el.focusPlayFrame.replaceChildren();
-    const badge = apply ? (chosen?.querySelector('svg') ?? null) : null;
-    if (badge !== null) {
-      this.el.focusPlayFrame.append(badge.cloneNode(true));
-    }
-    this.el.focusPlayFrame.hidden = badge === null;
-    for (const card of this.el.modesGrid.querySelectorAll('button[data-mode]')) {
-      if (!(card instanceof HTMLButtonElement)) {
-        continue;
-      }
-      const mode = card.dataset['mode'] ?? '';
-      card.setAttribute('aria-pressed', String(modeIsOn(mode, settings)));
-    }
-    // The corner says what the page is showing. A run shown again was played
-    // with what it was played with, whatever has been chosen since, and the
-    // page is that run's until it is over.
-    this.showWhichModesAreOn(
-      apply
-        ? this.cardsOf(this.runtime.controller.replayPlayedWith ?? { modeId: settings.modeId, modes: modesOn(settings) })
-        : [],
-    );
-  }
-
-  /**
-   * The cards of the Modes sheet a run is played with: its frame, where it is
-   * not the plain one, and then the squares that are on, in the sheet's order.
-   */
-  private cardsOf(playedWith: PlayedWith): HTMLButtonElement[] {
-    const cards: HTMLButtonElement[] = [];
-    const frame = this.el.frameChoices.find((button) => frameOfTheButton(button) === playedWith.modeId);
-    if (frame !== undefined) {
-      cards.push(frame);
-    }
-    for (const card of this.el.modesGrid.querySelectorAll('button[data-mode]')) {
-      if (card instanceof HTMLButtonElement && playedWith.modes.includes(card.dataset['mode'] ?? '')) {
-        cards.push(card);
-      }
-    }
-    return cards;
-  }
-
-  /**
-   * Which modes are on, in the corner where the day's clock stands.
-   *
-   * His, and asked for there: the sheet that sets them is shut by the time
-   * the reader is at the keys, and a mode turned on three pieces ago is
-   * otherwise invisible until it does something. Each mark is the square's
-   * own icon, its own colour and its own name, cloned rather than drawn
-   * again - a second drawing of a mode is a second answer to one question,
-   * and the two disagree the first time either is changed.
-   *
-   * Redrawn only when the set has actually changed: this runs on every
-   * settings sync, which is most of what the view does.
-   */
-  private showWhichModesAreOn(cards: readonly HTMLButtonElement[]): void {
-    const named = (card: HTMLButtonElement): string =>
-      card.dataset['mode'] ?? card.dataset['frame'] ?? '';
-
-    const shape = cards.map(named).join(' ');
-    if (shape === this.modesShown) {
-      return;
-    }
-    this.modesShown = shape;
-    this.el.scoreModes.replaceChildren();
-    const names: string[] = [];
-    for (const card of cards) {
-      const mode = named(card);
-      const name =
-        card.querySelector('.mode-card__name')?.textContent ??
-        card.querySelector('.frame__name')?.textContent ??
-        mode;
-      const mark = this.doc.createElement('span');
-      mark.className = `score__mode score__mode--${mode}`;
-      mark.dataset['mode'] = mode;
-      mark.title = name;
-      const icon = card.querySelector('svg');
-      if (icon !== null) {
-        mark.append(icon.cloneNode(true));
-      }
-      this.el.scoreModes.append(mark);
-      names.push(name);
-    }
-    // Nothing on is nothing to say, rather than an empty strip of furniture.
-    this.el.scoreModes.hidden = names.length === 0;
-    this.el.scoreModes.setAttribute('aria-label', `Modes on: ${names.join(', ')}`);
-  }
-
-  /**
-   * Dims every control another setting has emptied, and says why.
-   *
-   * His, and the same rule the squares follow: a switch that does nothing
-   * whatever it is set to should not be standing at full strength. The
-   * dimming is the stylesheet's; what is said here is only which controls
-   * have nothing to say, and the reason goes on the label so a pointer can
-   * ask for it.
-   *
-   * The *label* and not the input: a checkbox dimmed on its own leaves its
-   * own sentence bright beside it, which is the half a reader actually reads.
-   */
-  private dimWhatHasNothingToSay(): void {
-    const settings = this.runtime.controller.settings;
-    const keepsTime = this.runtime.controller.survivalKeepsTime;
-    const opened = this.runtime.controller.openedExercise !== null;
-    const controls: readonly (readonly [IdleControl, HTMLElement])[] = [
-      ['preset', this.el.preset],
-      ['rhythm', this.el.rhythm],
-      ['key', this.el.key],
-      ['time-signature', this.el.timeSignature],
-      ['measures', this.el.measures],
-      ['playing-ahead', this.el.playingAhead],
-      ['hear-other-hand', this.el.hearOtherHand],
-      ['rushing-counts', this.el.rushingCounts],
-      ['click-when', this.el.dropout],
-      ['dark-system-theme', this.el.darkSystemTheme],
-    ];
-    for (const [name, control] of controls) {
-      const carrier = control.closest('label, .control-group');
-      if (!(carrier instanceof HTMLElement)) {
-        continue;
-      }
-      const why = whyItIsIdle(name, settings, keepsTime, opened);
-      if (why === null) {
-        delete carrier.dataset['idle'];
-        carrier.removeAttribute('title');
-      } else {
-        carrier.dataset['idle'] = 'true';
-        carrier.title = why;
-      }
-    }
   }
 
   /**
@@ -4808,7 +4284,7 @@ export class AppView {
     this.bindNarrowLayout();
     this.bindTheNetwork();
     this.bindTheSections();
-    this.bindTheModes();
+    this.modesSheet.bindTheModes();
 
     this.listen(this.el.focusPlay, 'click', () => {
       this.togglePlayback();
@@ -5143,118 +4619,12 @@ export class AppView {
    * although it lets touches through, `hidden` is the honest way to say a
    * thing is not on the page - and the one every test can read.
    */
-  private syncCard(): void {
+  syncCard(): void {
     this.el.scoreCard.hidden =
       this.el.scoreCount.hidden &&
       this.el.scoreVerdict.hidden &&
       this.el.scoreEngraving.hidden &&
       this.el.scoreRest.hidden;
-  }
-
-  /**
-   * Puts the reminder up, with one thing to do about it.
-   *
-   * The tips are his own: stand up, shake the hands out, look at something
-   * far off, drink something - and one that is still practice, because a
-   * break from *reading* is worth having on its own.
-   */
-  private showTheRest(sittingMs: number): void {
-    const minutes = Math.round(sittingMs / 60_000);
-    this.el.restHeading.textContent =
-      minutes >= 1 ? `You have been playing for ${minutes} minutes` : 'Time for a rest';
-    this.el.restTip.textContent = REST_TIPS[this.restTipAt % REST_TIPS.length] ?? '';
-    this.restTipAt += 1;
-    this.el.restRing.setAttribute('hidden', '');
-    this.el.restLeft.hidden = true;
-    this.el.restTake.hidden = false;
-    this.el.restLater.hidden = false;
-    this.el.restSnooze.hidden = false;
-    this.el.scoreRest.hidden = false;
-    this.syncCard();
-  }
-
-  /**
-   * Counts the rest down, and says so when it is over.
-   *
-   * The ring is the whole of it - a border that thins away by itself, to be
-   * glanced at from across the room with no number to read. The sound at the
-   * end is what lets the reader stop watching it, which is rather the point
-   * of a rest.
-   */
-  private takeTheRest(): void {
-    this.runtime.controller.restTaken();
-    this.el.restTake.hidden = true;
-    this.el.restLater.hidden = true;
-    this.el.restSnooze.hidden = true;
-    this.el.restRing.removeAttribute('hidden');
-    this.el.restLeft.hidden = false;
-    this.el.restLeft.value = `${Math.round(REST_LENGTH_MS / 60_000)} minutes`;
-    // Restarted rather than merely set: an animation whose duration changes
-    // does not begin again on its own.
-    this.el.restRingArc.style.animation = 'none';
-    void this.el.restRingArc.getBoundingClientRect();
-    this.el.restRingArc.style.animation = `rest-ring-empties ${REST_LENGTH_MS}ms linear forwards`;
-    if (this.restTimer !== null) {
-      clearTimeout(this.restTimer);
-    }
-    this.restTimer = setTimeout(() => {
-      this.restTimer = null;
-      this.hideTheRest();
-      this.chime();
-    }, REST_LENGTH_MS);
-  }
-
-  /**
-   * Two notes, so the reader can look away and still be told.
-   *
-   * Both ends of both notes are scheduled here, the way a playback schedules
-   * every note it sounds. `play` is a key going down and `stop` is it coming
-   * up: a note nobody releases is held, and the synthesised tone holds it for
-   * ever. With the recordings decoded the buffer runs out on its own, which is
-   * why the missing release went unnoticed until a reader who had not
-   * downloaded them heard the fallback tone ring on past the rest, with
-   * nothing left that would ever end it. Scheduling both ends also leaves no
-   * timer to outlive the view.
-   */
-  private chime(): void {
-    const at = this.runtime.clock.now();
-    this.soundTheChime(76, 0.5, at);
-    this.soundTheChime(83, 0.45, at + CHIME_GAP_MS);
-  }
-
-  private soundTheChime(midi: number, velocity: number, atMs: number): void {
-    this.runtime.pitchPlayer.play(midi, velocity, atMs);
-    this.runtime.pitchPlayer.stop(midi, atMs + CHIME_NOTE_MS);
-  }
-
-  /**
-   * Ends the rest without a sound when the music starts.
-   *
-   * A reader who starts playing during a rest has come back to the keys
-   * before the ring ran out. A chime in the middle of the music would only
-   * report a rest that is already over. If the rest was offered and not yet
-   * answered, starting to play means "not now", so it is put off and asked
-   * again a few minutes later, as a snooze would. Left up, either card would
-   * stand over the music being read.
-   */
-  private putTheRestAwayForTheMusic(): void {
-    if (this.el.scoreRest.hidden) {
-      return;
-    }
-    if (this.restTimer === null) {
-      this.runtime.controller.restPutOff();
-    } else {
-      clearTimeout(this.restTimer);
-      this.restTimer = null;
-    }
-    this.hideTheRest();
-  }
-
-  private hideTheRest(): void {
-    this.el.scoreRest.hidden = true;
-    this.el.restRing.setAttribute('hidden', '');
-    this.el.restLeft.hidden = true;
-    this.syncCard();
   }
 
   /**
@@ -5335,103 +4705,6 @@ export class AppView {
   }
 
   /**
-   * Counts the time this has been open, while it is actually on screen.
-   *
-   * Wall clock and not `IClock`: that one counts from an arbitrary zero for
-   * measuring music, and "today" is a question about the calendar. The gap
-   * between two readings is what is added, so a tick that came late - a
-   * throttled tab, a busy machine - still contributes what it should.
-   *
-   * Stopped when the page goes away rather than counted and discarded later:
-   * a tablet suspends timers when the reader leaves, so the stretch that
-   * matters is the one ending at the moment they left.
-   */
-  private countTheTime(): void {
-    const tick = (): void => {
-      const now = Date.now();
-      const since = this.timeCountedAtMs;
-      this.timeCountedAtMs = now;
-      if (since === null || this.doc.visibilityState === 'hidden') {
-        return;
-      }
-      this.runtime.timeToday.add(now, Math.min(now - since, TIME_TICK_CAP_MS));
-      this.showToday();
-    };
-
-    this.timeCountedAtMs = this.doc.visibilityState === 'hidden' ? null : Date.now();
-    this.timeTick = setInterval(tick, TIME_TICK_MS);
-
-    const onVisibility = (): void => {
-      // Both ways: the last stretch before leaving is counted, and coming
-      // back starts a new one rather than swallowing the time away.
-      tick();
-      this.timeCountedAtMs = this.doc.visibilityState === 'hidden' ? null : Date.now();
-      this.showToday();
-    };
-    this.doc.addEventListener('visibilitychange', onVisibility);
-    this.subscriptions.push(() => {
-      this.doc.removeEventListener('visibilitychange', onVisibility);
-    });
-    this.showToday();
-  }
-
-  /**
-   * Says how long today has had, where nothing is running.
-   *
-   * Kept off the page during a run: what it is for is the moment between
-   * runs, and a number over the music while it is being read is furniture.
-   * Silent under a minute, since "0 min" is a reproach rather than a fact.
-   */
-  private showToday(): void {
-    const now = Date.now();
-    const time = this.runtime.timeToday;
-    const ms = time.msOn(now);
-    const idle = !this.isPlaying && !this.runtime.controller.isListening;
-    this.el.scoreToday.hidden = ms <= 0 || !idle;
-    this.driveSyncing.offerToSync();
-    // A run of one day is not a run: everybody who has ever opened this has
-    // a day, and a number that cannot say anything but "1" says nothing.
-    const streak = time.streakEndingOn(now);
-    this.el.scoreTodayText.value =
-      streak > 1
-        ? `Today ${describeSitting(ms)} · ${streak} days in a row`
-        : `Today ${describeSitting(ms)}`;
-    this.showTheWeek(time.lastDays(now, DAYS_IN_THE_ROW));
-  }
-
-  /**
-   * The week, as seven marks.
-   *
-   * Redrawn only when it has actually changed: this runs on every tick of the
-   * counter, and replacing seven elements every five seconds for the sake of
-   * a day that turns over at midnight is work for nothing.
-   */
-  private showTheWeek(days: readonly { readonly day: string; readonly ms: number }[]): void {
-    const shape = days.map((each) => (TimeToday.counts(each.ms) ? '1' : '0')).join('');
-    if (shape === this.weekShown) {
-      return;
-    }
-    this.weekShown = shape;
-    this.el.scoreWeek.replaceChildren();
-    for (const [at, each] of days.entries()) {
-      const mark = this.doc.createElement('span');
-      mark.className = 'score__week-day';
-      if (TimeToday.counts(each.ms)) {
-        mark.classList.add('score__week-day--played');
-      }
-      if (at === days.length - 1) {
-        mark.classList.add('score__week-day--today');
-      }
-      this.el.scoreWeek.append(mark);
-    }
-    const played = days.filter((each) => TimeToday.counts(each.ms)).length;
-    this.el.scoreWeek.setAttribute(
-      'aria-label',
-      `${played} of the last ${days.length} days practised`,
-    );
-  }
-
-  /**
    * Keeps the waiting bar falling, or stops it.
    *
    * The page owns the timer because the application layer owns none - the
@@ -5456,122 +4729,6 @@ export class AppView {
     this.survivalTick = setInterval(() => {
       this.runtime.controller.drainWhileWaiting();
     }, SURVIVAL_TICK_MS);
-  }
-
-  /**
-   * Starts the section plan from its first step, asking first where one is
-   * under way - starting it over forgets where that had got to.
-   */
-  private async startThePlan(): Promise<void> {
-    const controller = this.runtime.controller;
-    if (
-      controller.drillTask !== null &&
-      !(await this.ask('Start the plan over? Where it has got to on this piece is forgotten.', null, 'Start over'))
-    ) {
-      return;
-    }
-    const bars = Math.max(1, Math.round(Number(this.el.drillBars.value) || 4));
-    controller.startTheDrill(bars);
-    this.syncControlsFromSettings();
-    // Straight to the music: the plan is set, and what it asks for is said
-    // at the top of the screen.
-    this.el.sheetModes.hidden = true;
-  }
-
-  /**
-   * Puts the plan away - asking first where it is under way, since where it
-   * has got to on this piece goes with it. One played through is only put
-   * away: that it was played through is kept.
-   */
-  private async stopThePlan(): Promise<void> {
-    const controller = this.runtime.controller;
-    if (
-      controller.drillTask !== null &&
-      !(await this.ask('Stop the plan? Where it has got to on this piece is forgotten.', null, 'Stop the plan'))
-    ) {
-      return;
-    }
-    controller.stopTheDrill();
-    this.el.sheetDrill.hidden = true;
-    this.showTheDrill();
-  }
-
-  /**
-   * Says where the plan of learning the piece by sections stands: on the pill
-   * at the top of the screen, and step by step in its sheet.
-   *
-   * At the top and all the time, rather than in a card in the middle of the
-   * page between runs: the card stood over the very bars it asked to be
-   * played. What it says is the step and what it asks - the bars are in the
-   * drawer as well, because the plan sets the ordinary passage rather than a
-   * private one of its own.
-   */
-  private showTheDrill(): void {
-    const controller = this.runtime.controller;
-    const plan = controller.drillPlan;
-    const { at, of } = controller.drillProgress;
-    this.el.drillPill.hidden = of === 0;
-    const done = of > 0 && at >= of;
-    const task = controller.drillTask;
-    const said = done
-      ? 'Plan done: the whole piece holds together'
-      : task === null
-        ? ''
-        : `Plan ${String(at + 1)}/${String(of)} · ${describeTheDrillTask(task)}`;
-    this.el.drillPill.textContent = said;
-    this.el.drillPill.title = `${said}. Press for the whole plan.`;
-    this.el.drillPill.setAttribute('aria-label', this.el.drillPill.title);
-    this.el.drillWhere.textContent = done
-      ? 'Every section, and then all of them together, played through cleanly. Press a step to go back to it.'
-      : `Step ${String(at + 1)} of ${String(of)}. Each moves on once it is played through cleanly; press one played already to go back to it.`;
-    this.el.drillStop.textContent = done ? 'Done' : 'Stop the plan';
-    this.el.drillStart.textContent = task === null ? 'Start the plan' : 'Start over';
-    this.el.drillDescription.textContent = this.whereThePieceIsInThePlan();
-    this.el.drillSteps.replaceChildren(
-      ...plan.map((step, index) => {
-        const item = this.doc.createElement('li');
-        item.dataset['state'] = index < at ? 'done' : index === at ? 'now' : 'later';
-        if (index === at) {
-          item.setAttribute('aria-current', 'step');
-        }
-        if (index >= at) {
-          item.textContent = describeTheDrillTask(step);
-          return item;
-        }
-        // A step behind is one to go back to, if something has gone again.
-        const back = this.doc.createElement('button');
-        back.type = 'button';
-        back.className = 'drill-steps__back';
-        back.textContent = describeTheDrillTask(step);
-        back.title = 'Go back to this step';
-        back.dataset['step'] = String(index);
-        item.append(back);
-        return item;
-      }),
-    );
-  }
-
-  /**
-   * What the plan beside the button that starts it says of the piece that is
-   * open: how to go about it, where it has got to, and when it was last
-   * played through.
-   */
-  private whereThePieceIsInThePlan(): string {
-    const controller = this.runtime.controller;
-    const { at, of } = controller.drillProgress;
-    const finishedAtMs = controller.drillFinishedAtMs;
-    const said = [
-      'Each section slowly with one hand, then the other, then both; then the sections joined up, until the whole piece holds together.',
-    ];
-    if (controller.drillTask !== null) {
-      said.push(`This piece: step ${String(at + 1)} of ${String(of)}.`);
-    }
-    if (finishedAtMs !== null) {
-      said.push(
-        `Played through on ${new Date(finishedAtMs).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.`,
-      );
-    }
-    return said.join(' ');
   }
 
   /**
@@ -6205,7 +5362,7 @@ export class AppView {
         // Asked from the circle of fifths as well: the button in free play says so.
         this.chordsBeside.showWhetherTheChordIsNamed();
         // The rung and the readings in a row at it are both settings.
-        this.showTheRung();
+        this.ladder.showTheRung();
         // A shared setting changed is something the drive has not had.
         this.driveSyncing.offerToSync();
       }),
@@ -6253,7 +5410,7 @@ export class AppView {
         // button that offers to stop one has to stop saying so.
         this.showThePerformance();
         // A score opened or a page generated: the corner is about the second.
-        this.showTheRung();
+        this.ladder.showTheRung();
         // Another score on the page is no sketch's.
         this.showThePencilBesideThePills();
         this.solfege.showWhatIsPlayedBack(exercise);
@@ -6287,7 +5444,7 @@ export class AppView {
         // The plan sets the passage, the hand and the speed - taken up as a
         // piece opens as well as started here - and the drawer shows them.
         this.syncControlsFromSettings();
-        this.showTheDrill();
+        this.plan.showTheDrill();
       }),
     );
 
@@ -6305,7 +5462,7 @@ export class AppView {
 
     this.subscriptions.push(
       controller.events.on('restDue', ({ sittingMs }) => {
-        this.showTheRest(sittingMs);
+        this.todaysPractice.showTheRest(sittingMs);
       }),
     );
 
@@ -6787,7 +5944,7 @@ export class AppView {
     }
   }
 
-  private async reload(fresh: boolean): Promise<void> {
+  async reload(fresh: boolean): Promise<void> {
     try {
       await (fresh
         ? this.runtime.controller.loadNewExercise()
@@ -7197,10 +6354,10 @@ export class AppView {
     this.chordsBeside.showWhetherTheChordIsNamed();
     this.el.rushingCounts.checked = settings.rushingCounts;
     this.el.markListening.checked = settings.markWhileListening;
-    this.showTheModes();
+    this.modesSheet.showTheModes();
     this.showTheListening();
     this.applyKeyboardVisibility();
-    this.dimWhatHasNothingToSay();
+    this.modesSheet.dimWhatHasNothingToSay();
     this.el.showPlaybackNotes.checked = settings.showPlaybackNotes;
     this.el.rollScrollPlayback.checked = settings.rollScrollPlayback;
     this.sayWhetherTheEditingIsHeard();
@@ -7231,8 +6388,8 @@ export class AppView {
         : `Beat as the score on the page does: ${countOf(fromThePiece.beats.length, 'beat')} a bar at ${String(fromThePiece.bpm)}`;
     this.el.freeFromScore.setAttribute('aria-label', this.el.freeFromScore.title);
     this.renderHealth(this.runtime.controller.health);
-    this.describeLadder();
-    this.showTheRung();
+    this.ladder.describeLadder();
+    this.ladder.showTheRung();
     this.applyScoreCover();
     this.el.presetDescription.textContent = this.runtime.presets.get(settings.presetId).description;
     this.el.rhythmDescription.textContent = this.runtime.rhythms.get(
@@ -7267,130 +6424,6 @@ export class AppView {
     this.el.dropoutDescription.textContent = dropoutDescription(
       settings.clickWhen,
       settings.countInBars,
-    );
-  }
-
-  /**
-   * Steps the reader along the route and loads what the new rung asks for.
-   *
-   * The arrows are a decision to read something else *now*, unlike a
-   * promotion, which arrives with a report the reader is still looking at.
-   */
-  private moveLadder(offset: number): void {
-    if (this.runtime.controller.moveLadder(offset) === null) {
-      return;
-    }
-    this.syncControlsFromSettings();
-    void this.reload(true);
-  }
-
-  /**
-   * A button for each grade, from the ladder's own list of them.
-   *
-   * Choosing one puts the reader on its first rung and writes a page there,
-   * as the arrows do: a grade is a decision to read something else now.
-   */
-  private layTheGrades(): void {
-    const { controller, ladder } = this.runtime;
-    this.el.grades.replaceChildren(
-      ...ladder.gradesInOrder().map((grade) => {
-        const button = this.doc.createElement('button');
-        button.type = 'button';
-        button.className = 'grades__grade';
-        button.dataset['grade'] = grade.id;
-        button.textContent = grade.short;
-        button.title = grade.label;
-        button.setAttribute('aria-label', grade.label);
-        this.listen(button, 'click', () => {
-          const first = ladder.firstOf(grade.id);
-          if (first === null || controller.selectLadderStep(first.id) === null) {
-            return;
-          }
-          this.syncControlsFromSettings();
-          void this.reload(true);
-        });
-        return button;
-      }),
-    );
-  }
-
-  /** Names the rung, or says plainly that the reader has left the route. */
-  private describeLadder(): void {
-    const { controller, ladder } = this.runtime;
-    const step = controller.ladderStep;
-    const gradeId = step?.grade ?? null;
-    for (const button of this.el.grades.querySelectorAll<HTMLElement>('.grades__grade')) {
-      button.setAttribute('aria-pressed', String(button.dataset['grade'] === gradeId));
-    }
-    if (step === null) {
-      this.el.ladderStep.textContent = 'Off the ladder';
-      this.el.ladderDescription.textContent =
-        'The settings below were chosen by hand. A grade or the arrows put you back on.';
-      this.el.gradeNew.textContent = '';
-      this.el.gradeNotYet.textContent = '';
-      this.el.scoresRung.textContent = 'Off the ladder — the settings were chosen by hand';
-      this.el.ladderDown.disabled = false;
-      this.el.ladderUp.disabled = false;
-      return;
-    }
-    this.el.ladderStep.textContent = `${step.label}, ${ladder.positionOf(step.id)} of ${ladder.list().length}`;
-    const grade = ladder.gradeOf(step);
-    this.el.ladderDescription.textContent = step.description;
-    // What the grade adds, and what a test at it would have that these pages
-    // cannot write yet: said, so the top of a grade does not claim all of it.
-    this.el.gradeNew.textContent = `New at ${grade.label}: ${listedInWords(grade.newHere)}.`;
-    this.el.gradeNotYet.textContent =
-      grade.notYet.length === 0 ? '' : `Not written here yet: ${listedInWords(grade.notYet)}.`;
-    this.el.scoresRung.textContent = `${step.label} — ${step.description}`;
-    this.el.ladderDown.disabled = !ladder.canStep(step.id, -1);
-    this.el.ladderUp.disabled = !ladder.canStep(step.id, 1);
-  }
-
-  /**
-   * Where the reader stands on the ladder, or `null` off it.
-   *
-   * The two neighbours are the rungs the arrows would go to, and none where
-   * there is nowhere further that way.
-   */
-  private placeOnTheLadder(): PlaceOnTheLadder | null {
-    const { controller, ladder } = this.runtime;
-    const step = controller.ladderStep;
-    if (step === null) {
-      return null;
-    }
-    const neighbour = (offset: number): string | null =>
-      ladder.canStep(step.id, offset) ? ladder.step(step.id, offset).label : null;
-    return {
-      here: step.label,
-      below: neighbour(-1),
-      above: neighbour(1),
-      streak: controller.settings.ladderStreak,
-      toMove: LADDER_RUNS_TO_MOVE,
-    };
-  }
-
-  /** Whether the music on the stand is a generated page rather than a score. */
-  private aGeneratedPageIsOpen(): boolean {
-    return !this.runtime.controller.pieceKey.startsWith('score:');
-  }
-
-  /**
-   * The rung after the page's title, and the track in the sheet of what an
-   * exercise is made of.
-   *
-   * On the page only over a generated one: a score is not on the ladder. The
-   * sheet whatever is open, since what it sets is the next generated page,
-   * and with the rungs either side named - without them the marks look the
-   * same on every rung, since arriving at one starts its readings afresh.
-   * The verdict draws its own, from the same place, as it is put up.
-   */
-  private showTheRung(): void {
-    const place = this.placeOnTheLadder();
-    this.el.ladderTrack.replaceChildren(
-      ...(place === null ? [] : [drawTheLadderTrack(this.doc, place, { ends: true })]),
-    );
-    this.runtime.renderer.showTheRung(
-      place !== null && this.aGeneratedPageIsOpen() ? { label: place.here, marks: marksOfThePlace(place) } : null,
     );
   }
 
@@ -7726,7 +6759,7 @@ export class AppView {
       [
         this.el.sheetModes,
         [this.el.focusModes],
-        () => this.showTheModes(),
+        () => this.modesSheet.showTheModes(),
       ],
       [
         // Over the scores it was opened from, so shutting it goes back to
@@ -8117,7 +7150,7 @@ export class AppView {
    * unimplemented in the environment the UI tests run in, so every deletion
    * would be a path no test could take.
    */
-  private ask(question: string, typed: string | null, yes = 'Delete'): Promise<boolean> {
+  ask(question: string, typed: string | null, yes = 'Delete'): Promise<boolean> {
     this.el.confirmText.textContent = question;
     // Said each time, since the same sheet asks about more than deleting.
     this.el.confirmYes.textContent = yes;
@@ -9000,7 +8033,7 @@ export class AppView {
       // Shut rather than merely hidden, so what comes back when the music
       // stops is the bar the reader left, not a drawer they never opened.
       this.setDrawerOpen(false);
-      this.putTheRestAwayForTheMusic();
+      this.todaysPractice.putTheRestAwayForTheMusic();
     }
   }
 
@@ -9013,7 +8046,7 @@ export class AppView {
     // page has another one behind it - and a round of the solfege list another
     // round, which is what the button offers there.
     const again = this.solfege.anotherRound !== null;
-    this.el.verdictFresh.hidden = !again && !this.aGeneratedPageIsOpen();
+    this.el.verdictFresh.hidden = !again && !this.ladder.aGeneratedPageIsOpen();
     this.el.verdictFresh.textContent = again ? 'Another round' : 'A fresh exercise';
     this.el.result.replaceChildren();
 
@@ -9025,7 +8058,7 @@ export class AppView {
     gradeElement.textContent = score.grade;
     this.el.result.append(gradeElement);
     // Under the letter, where the reading that just moved it is being read.
-    const place = this.aGeneratedPageIsOpen() ? this.placeOnTheLadder() : null;
+    const place = this.ladder.aGeneratedPageIsOpen() ? this.ladder.placeOnTheLadder() : null;
     if (place !== null) {
       this.el.result.append(drawTheLadderTrack(this.doc, place, { ends: true }));
     }
@@ -9223,7 +8256,7 @@ export class AppView {
     this.replayClicksSent = 0;
     this.placeTheSpeed();
     this.doc.body.dataset['replaying'] = 'true';
-    this.showTheModes();
+    this.modesSheet.showTheModes();
     this.applyKeyboardVisibility();
     this.showTheReplaysKeys(0);
     const scrolled = scrollToShow(this.replayKeyboard, roll.presses[0]?.midi ?? MIDDLE_C);
@@ -9413,7 +8446,7 @@ export class AppView {
     this.placeTheSpeed();
     lightTheKeys(this.replayKeyboard, new Map(), false);
     delete this.doc.body.dataset['replaying'];
-    this.showTheModes();
+    this.modesSheet.showTheModes();
     this.applyKeyboardVisibility();
     this.showThePerformance();
     this.describeTempo();

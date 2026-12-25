@@ -92,10 +92,10 @@ export type TheViewOfTheSolfege = Pick<
   | 'doc'
   | 'el'
   | 'listen'
+  | 'modesSheet'
   | 'pickUpTheFile'
   | 'places'
   | 'runtime'
-  | 'showTheModes'
 >;
 
 /**
@@ -678,7 +678,7 @@ export class Solfege {
       !this.host.runtime.controller.theModesApply,
     );
     // And what they would play it with, said on Start and in the corner, only where they do.
-    this.host.showTheModes();
+    this.host.modesSheet.showTheModes();
   }
 
   /**

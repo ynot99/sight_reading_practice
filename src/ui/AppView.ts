@@ -8,7 +8,7 @@ import {
   type PlayedWith,
 } from '../application/modes/challengeModes.js';
 import { barCells } from '../domain/scoring/barCells.js';
-import { DYNAMIC_LEVELS, DYNAMIC_VELOCITY, type DynamicLevel } from '../domain/model/Exercise.js';
+import { DYNAMIC_LEVELS, type DynamicLevel } from '../domain/model/Exercise.js';
 import type { KeyFrom } from '../domain/harmony/chordsAlong.js';
 import {
   theSignatureOfTheScale,
@@ -47,10 +47,6 @@ import {
   type ClickPattern,
 } from '../application/ports/IMetronome.js';
 import type { SessionScore } from '../domain/scoring/IScoringStrategy.js';
-import {
-  SAMPLE_LOADING_MODES,
-  type SampleLoading,
-} from '../application/ports/IPitchPlayer.js';
 import type { PerformanceReport } from '../domain/scoring/PerformanceReport.js';
 import { COMMON_KEYS, KeySignature } from '../domain/model/KeySignature.js';
 import { TimeSignature } from '../domain/model/TimeSignature.js';
@@ -85,12 +81,7 @@ import {
 } from '../application/SketchLibrary.js';
 import { theKeysOfTheScore } from '../application/keysOfTheScore.js';
 import type { DrillTask } from '../application/drill/SectionDrill.js';
-import type { ControlBinding } from '../application/ControlBinding.js';
-import {
-  RULER_DIVISIONS,
-  type RulerDivision,
-  type RulerMark,
-} from '../application/rhythmRuler.js';
+import { RULER_DIVISIONS, type RulerDivision } from '../application/rhythmRuler.js';
 import { PLAYBACK_GOES_ON, PiecesInTurn, type PlaybackGoesOn } from '../application/PiecesInTurn.js';
 import {
   scoresInOrder,
@@ -101,13 +92,7 @@ import {
   type WhatOpens,
 } from '../application/ScoreLibrary.js';
 import { PAGE_TURNS, type PageTurns } from '../application/ports/IScoreRenderer.js';
-import {
-  CLICK_SILENCES,
-  COUNT_IN_WHEN,
-  type BeatSound,
-  type ClickSilence,
-  type CountInWhen,
-} from '../application/ports/IMetronome.js';
+import { CLICK_SILENCES, COUNT_IN_WHEN, type ClickSilence, type CountInWhen } from '../application/ports/IMetronome.js';
 import { TimeToday } from '../application/TimeToday.js';
 import {
   KEYS_SHOWN,
@@ -191,6 +176,8 @@ import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { SliceOnTheRuler } from './sliceOnTheRuler.js';
 import { KeysOnTheStrip } from './keysOnTheStrip.js';
+import { SoundSettings } from './soundSettings.js';
+import { MetronomeOnThePage } from './metronomeOnThePage.js';
 import { PlacesInThePiece } from './placesInThePiece.js';
 import { countOf, describeWhen, howMuchIsWritten, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
@@ -471,39 +458,16 @@ import { DrumLoopEditing } from './drumLoopEditing.js';
 import { DrivesNewerCopy } from './drivesNewerCopy.js';
 import { reportToTheConsole } from './reportToTheConsole.js';
 import { SketchVersionsSheet } from './sketchVersionsSheet.js';
-import { LoudnessHeard } from './loudnessHeard.js';
-import type { PresetChoice } from '../application/ports/ISoundFontShelf.js';
-import { SightReadingError } from '../shared/errors.js';
 import { keepTheTrail, timeTheStart, traceTheStart } from '../shared/timeTheStart.js';
 import { noteAFrame, noteTheFramesStopped, thePlaybackTimingsText } from '../shared/playbackTimings.js';
+import { CLICK_LABELS, CLICK_WHEN_LABELS } from './clickInWords.js';
+import { SAMPLE_LOADING_HINTS } from './soundInWords.js';
 
 /** The viewer's Back button as a rewind, and as a stop. */
 const REWIND_ICON = 'M6 6h2v12H6zM9.5 12l8.5 6V6z';
 const STOP_ICON = 'M6 6h12v12H6z';
 
 /** A loudness MIDI can strike a note at: 1 to 127, since nought is no note. */
-
-/** What the instrument list says for the piano that comes with the app, and for adding a soundfont. */
-const BUILT_IN_PIANO = 'built-in';
-const ADD_A_SOUNDFONT = 'add';
-
-/** A preset of the kept soundfont as the instrument list says it. */
-function presetValue(preset: PresetChoice): string {
-  return `preset:${String(preset.bank)}:${String(preset.program)}`;
-}
-
-function presetChosen(value: string): PresetChoice | null {
-  const [, bank, program] = value.split(':').map(Number);
-  return bank === undefined || program === undefined || Number.isNaN(bank) || Number.isNaN(program)
-    ? null
-    : { bank, program };
-}
-
-/** The key a loudness being set is heard on: middle C, where the piano's middle is. */
-const A_LOUDNESS_HEARD_KEY = 60;
-
-/** How long that note sounds: let go of before the next may come, so each is heard on its own. */
-const A_LOUDNESS_NOTE_MS = 300;
 
 /** What the pencil says where it begins a sketch of a take: in its viewer, and on the page written from it. */
 const BEGIN_A_SKETCH_OF_A_TAKE = 'Begin a sketch of this recording to edit; the recording stays as it was played';
@@ -801,14 +765,6 @@ function whyItIsIdle(
   }
 }
 
-const CLICK_LABELS: Readonly<Record<ClickPattern, string>> = {
-  downbeat: 'First beat of the bar',
-  pulse: 'Every beat',
-  division: 'Every half beat',
-  subdivision: 'Every quarter beat',
-  notes: 'The notes',
-};
-
 const CLICK_NOTES_LABELS: Readonly<Record<ClickNotesOf, string>> = {
   'my-hand': 'The notes I play',
   'both-hands': 'Every note, both hands',
@@ -818,20 +774,6 @@ const CLICK_NOTES_LABELS: Readonly<Record<ClickNotesOf, string>> = {
 function readClickNotesOf(value: string): ClickNotesOf {
   return CLICK_NOTES_OF.includes(value as ClickNotesOf) ? (value as ClickNotesOf) : 'my-hand';
 }
-
-/** What a beat of the click in free play is, in words. */
-const BEAT_SOUND_SAID: Readonly<Record<BeatSound, string>> = {
-  accent: 'marked',
-  beat: 'plain',
-  silent: 'left out',
-};
-
-/** What a tap on a beat of the click in free play makes it. */
-const BEAT_SOUND_NEXT: Readonly<Record<BeatSound, string>> = {
-  accent: 'leave it plain',
-  beat: 'leave it out',
-  silent: 'mark it',
-};
 
 /** What a playback goes on to, as its button says it. */
 const GOES_ON_SAID: Readonly<Record<PlaybackGoesOn, string>> = {
@@ -1007,16 +949,6 @@ function readWhatOpens(value: string): WhatOpens {
 function readRuler(value: string): RulerDivision {
   return RULER_DIVISIONS.includes(value as RulerDivision) ? (value as RulerDivision) : 'off';
 }
-
-const CLICK_WHEN_LABELS: Readonly<Record<ChosenClickWhen, string>> = {
-  always: 'All the way through',
-  'with-my-bars': 'With me, bar by bar',
-  'with-me': 'With me, beat by beat',
-  'count-in-only': 'Only the count-in',
-  'cycle-1': '1 bar on, 1 off',
-  'cycle-2': '2 bars on, 2 off',
-  'cycle-4': '4 bars on, 4 off',
-};
 
 function dropoutDescription(when: ChosenClickWhen, countInBars: number): string {
   if (when === 'always') {
@@ -1346,12 +1278,6 @@ function offerTheDraw(select: HTMLSelectElement, label: string | null): void {
   select.value = DRAWN;
 }
 
-const SAMPLE_LOADING_HINTS: Readonly<Record<SampleLoading, string>> = {
-  eager: 'About 1 MB, fetched as the page opens.',
-  lazy: 'Nothing is fetched until you play a note.',
-  off: 'A plain synthesised tone, and no download at all.',
-};
-
 /**
  * Whether a control is one pressed rather than typed into: a button, a box
  * ticked, a slider dragged, a list chosen from. Pressed by the pointer, the
@@ -1369,12 +1295,6 @@ function pressedRatherThanTyped(element: Element | null): element is HTMLElement
 
 function readClickWhen(value: string): ChosenClickWhen {
   return CLICK_WHEN_CHOICES.includes(value as ChosenClickWhen) ? (value as ChosenClickWhen) : 'always';
-}
-
-function readSampleLoading(value: string): SampleLoading {
-  return SAMPLE_LOADING_MODES.includes(value as SampleLoading)
-    ? (value as SampleLoading)
-    : 'lazy';
 }
 
 /** Matches what the stored-settings codec will accept back. */
@@ -1426,19 +1346,6 @@ const KEYS_SHOWN_SAID: Readonly<Record<KeysShown, string>> = {
   none: 'The score only',
 };
 
-/** A knob the reader may teach, with the loudness it turns and where it is described. */
-interface KnobPlace {
-  readonly knob: ControlBinding;
-  readonly button: HTMLButtonElement;
-  readonly status: HTMLElement;
-  /** The slider the knob writes through. */
-  readonly slider: HTMLInputElement;
-  /** What the knob sets, as its description finishes the sentence. */
-  readonly sets: string;
-  /** The saved setting saying which control drives it. */
-  remember(controller: number | null): { volumeController: number | null } | { metronomeController: number | null };
-}
-
 /** A step of the section plan in a few words: the bars, the hand, the speed. */
 function describeTheDrillTask(task: DrillTask): string {
   const bars = task.fromBar === task.toBar ? `Bar ${String(task.fromBar)}` : `Bars ${String(task.fromBar)}-${String(task.toBar)}`;
@@ -1456,7 +1363,7 @@ function describeTheDrillTask(task: DrillTask): string {
 export class AppView {
   readonly runtime: AppRuntime;
   readonly doc: Document;
-  private readonly subscriptions: Unsubscribe[] = [];
+  readonly subscriptions: Unsubscribe[] = [];
   private sessionSubscriptions: Unsubscribe[] = [];
   /** The strip over the bar of a run's taps as they land; made the first time it is wanted. */
   private liveStripMade: LiveHitStrip | null = null;
@@ -1479,8 +1386,6 @@ export class AppView {
   private timeCountedAtMs: number | null = null;
   /** Which tip to give next, so the same one is not given twice running. */
   private restTipAt = 0;
-  /** Beats promised but not yet reached; see {@link runTheBeats}. */
-  private beatTimers: ReturnType<typeof setTimeout>[] = [];
   /** Which take the transport is showing, playing or not. */
   private selectedTakeId: string | null = null;
   /** The take being watched on the keys, and its presses; see `watchTheTakeOnTheKeys`. */
@@ -1546,15 +1451,6 @@ export class AppView {
   private rollLapClicked = 0;
   /** And how many clicks of the lap after it were handed over ahead, as its notes are. */
   private rollClicksOfTheNextLap = 0;
-  /** The notes' loudness heard as its slider is moved: see `soundTheLoudness`. */
-  private readonly notesLoudnessHeard = new LoudnessHeard((atMs) => {
-    this.runtime.pitchPlayer.play(A_LOUDNESS_HEARD_KEY, DYNAMIC_VELOCITY.mf, atMs);
-    this.runtime.pitchPlayer.stop(A_LOUDNESS_HEARD_KEY, atMs + A_LOUDNESS_NOTE_MS);
-  });
-  /** The click's, one for both its sliders, since they are one loudness. */
-  private readonly clickLoudnessHeard = new LoudnessHeard((atMs) => {
-    this.runtime.metronomeClick.click(atMs, 'beat');
-  });
   /** Where the marker stood as the drawing was shown, so shutting it carries the marker only where it was put: see `closeTheRoll`. */
   private headWhereShown: number | null = null;
   /**
@@ -1735,12 +1631,6 @@ export class AppView {
   private theOtherHandsStep: ReturnType<typeof setTimeout> | null = null;
   /** Pending redraw of the keep pill: the counter, and the silence closing. */
   private silenceWatch: ReturnType<typeof setTimeout> | null = null;
-  /** The beat of the click in free play last heard, from nought, or `null` while it is not going. */
-  private freeBeatHeard: number | null = null;
-  /** Beats of the click in free play placed and not yet heard, by when they will be. */
-  private beatsComing: { readonly beat: number; readonly atMs: number }[] = [];
-  /** The frame that lights them, while any are coming. */
-  private beatFrame: number | null = null;
   private lastDrainAtMs: number | null = null;
   private healthPaceMs = SETTLE_MS;
   /** Whether the reader has already been given this page. */
@@ -2277,6 +2167,8 @@ export class AppView {
   readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
   readonly sliceOnTheRuler = new SliceOnTheRuler(this);
   readonly keysOnTheStrip = new KeysOnTheStrip(this);
+  readonly soundSettings = new SoundSettings(this);
+  readonly metronomeOnThePage = new MetronomeOnThePage(this);
   readonly places = new PlacesInThePiece(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
   readonly drumLoops = new DrumLoopEditing(this);
@@ -2817,7 +2709,7 @@ export class AppView {
     this.updateButtons('idle');
     this.describeTake();
     this.renderTakes();
-    this.bindTheKnobs();
+    this.soundSettings.bindTheKnobs();
     this.countTheTime();
     await this.openWhatWasAskedFor();
     this.driveSyncing.syncOnComingBack();
@@ -2913,7 +2805,7 @@ export class AppView {
     this.sliceOnTheRuler.dispose();
     this.keyMetreAndPace.letGoOfTheScale();
     this.liveStripMade?.clear();
-    this.forgetTheBeats();
+    this.metronomeOnThePage.letGo();
     this.cancelPreview();
     if (this.tempoRedraw !== null) {
       clearTimeout(this.tempoRedraw);
@@ -2941,10 +2833,6 @@ export class AppView {
     }
     this.forgetTheMapFrame();
     this.stopTheNotesFalling();
-    if (this.beatFrame !== null) {
-      this.doc.defaultView?.cancelAnimationFrame(this.beatFrame);
-      this.beatFrame = null;
-    }
     if (this.keysFrame !== null) {
       this.doc.defaultView?.cancelAnimationFrame(this.keysFrame);
       this.keysFrame = null;
@@ -3549,7 +3437,7 @@ export class AppView {
   private holdThePerformance(): void {
     this.runtime.controller.pauseListening();
     // Held music has no next beat until it is picked up again.
-    this.forgetTheBeats();
+    this.metronomeOnThePage.forgetTheBeats();
     lightTheKeys(this.replayKeyboard, new Map(), false);
     this.showThePerformance();
   }
@@ -4216,61 +4104,7 @@ export class AppView {
       this.syncControlsFromSettings();
     });
 
-    this.listen(this.el.sampleLoading, 'change', () => {
-      this.applySampleLoading(readSampleLoading(this.el.sampleLoading.value));
-    });
-
-    this.listen(this.el.instrumentSound, 'change', () => {
-      this.chooseTheInstrument(this.el.instrumentSound.value);
-    });
-    this.listen(this.el.soundFontFile, 'change', () => {
-      void this.keepTheSoundFont();
-    });
-    this.subscriptions.push(this.runtime.soundFonts.onChange(() => this.showTheInstrument()));
-    this.showTheInstrument();
-
-    // Two sliders for the metronome's loudness, one in its sheet and one
-    // beside the notes' in Sound. Either one moved is the value, and the
-    // other is drawn from it.
-    for (const slider of [this.el.metronomeVolume, this.el.soundMetronomeVolume]) {
-      this.listen(slider, 'input', () => {
-        this.el.metronomeVolume.value = slider.value;
-        this.applyVolumes(true);
-        this.soundTheLoudness(this.clickLoudnessHeard, slider, 'moved');
-      });
-      this.listen(slider, 'change', () => {
-        this.soundTheLoudness(this.clickLoudnessHeard, slider, 'letGo');
-      });
-    }
-
-    this.listen(this.el.instrumentVolume, 'input', () => {
-      this.applyVolumes(true);
-      this.soundTheLoudness(this.notesLoudnessHeard, this.el.instrumentVolume, 'moved');
-    });
-    this.listen(this.el.instrumentVolume, 'change', () => {
-      this.soundTheLoudness(this.notesLoudnessHeard, this.el.instrumentVolume, 'letGo');
-    });
-
-    for (const place of this.theKnobs()) {
-      this.listen(place.button, 'click', () => {
-        const knob = place.knob;
-        if (knob.isLearning) {
-          knob.cancelLearning();
-        } else if (knob.controller !== null) {
-          // A bound knob's button gives it back, since teaching a second one
-          // over the top would leave the reader unable to say which is in use.
-          knob.forget();
-        } else {
-          // One knob learned at a time: a turn taken for both would teach
-          // the other one a knob the reader never asked it to follow.
-          for (const other of this.theKnobs()) {
-            other.knob.cancelLearning();
-          }
-          knob.learn();
-        }
-        this.describeKnob(place);
-      });
-    }
+    this.soundSettings.listen();
 
     this.listen(this.el.playingAhead, 'change', () => {
       controller.updateSettings({
@@ -4460,7 +4294,7 @@ export class AppView {
       controller.updateSettings({ rulerCursor: this.el.rulerCursor.checked });
       this.syncControlsFromSettings();
       if (!this.el.rulerCursor.checked) {
-        this.forgetTheBeats();
+        this.metronomeOnThePage.forgetTheBeats();
       }
     });
 
@@ -5456,7 +5290,7 @@ export class AppView {
     const controller = this.runtime.controller;
     this.goingOn += 1;
     this.openingToPlay = false;
-    this.forgetTheBeats();
+    this.metronomeOnThePage.forgetTheBeats();
     this.cancelPreview();
     this.endTheReplay();
     controller.stop();
@@ -6326,232 +6160,6 @@ export class AppView {
   }
 
   /**
-   * Says what the metronome is set to, on its button.
-   *
-   * Whether it is on is shown, lit as a switch that is on and dimmed when
-   * off, which is the switch at the head of its sheet; when it sounds and on
-   * what is said in words. The count-in alone was shown plain, and a reader
-   * who had just turned the click on saw a button that did not say so. What a
-   * tap and a hold do is said too, a hold being nowhere to be seen.
-   */
-  private describeMetronomeButton(settings: PracticeSettings): void {
-    const controller = this.runtime.controller;
-    if (controller.playsFreely) {
-      // Free play has no run for the click to follow, so turning it off and
-      // on is starting and stopping it; which of a tap and a hold does that
-      // is the reader's one choice for both.
-      const going = controller.clicksFreely;
-      const beats = settings.freePlayBeats.length;
-      const said =
-        `Metronome ${going ? 'going' : 'stopped'}, ${String(settings.freePlayBpm)} bpm, ` +
-        `${String(beats)} ${beats === 1 ? 'beat' : 'beats'} a bar.`;
-      const turn = going ? 'stop it' : 'start it';
-      const label =
-        settings.metronomeTap === 'opens-its-sheet'
-          ? `${said} Tap for its settings, hold to ${turn}.`
-          : `${said} Tap to ${turn}, hold for its settings.`;
-      this.el.focusMetronome.dataset['click'] = going ? 'on' : 'off';
-      this.el.focusMetronome.title = label;
-      this.el.focusMetronome.setAttribute('aria-label', label);
-      this.el.metronomeOn.setAttribute('aria-checked', String(going));
-      return;
-    }
-    const on = settings.clickOn;
-    const set = on
-      ? `Metronome: ${CLICK_WHEN_LABELS[settings.clickWhen].toLowerCase()}, ` +
-        `${CLICK_LABELS[settings.clickPattern].toLowerCase()}.`
-      : 'Metronome off.';
-    const turn = on ? 'turn it off' : 'turn it on';
-    const label =
-      settings.metronomeTap === 'opens-its-sheet'
-        ? `${set} Tap for its settings, hold to ${turn}.`
-        : `${set} Tap to ${turn}, hold for its settings.`;
-    this.el.focusMetronome.dataset['click'] = on ? 'on' : 'off';
-    this.el.focusMetronome.title = label;
-    this.el.focusMetronome.setAttribute('aria-label', label);
-    this.el.metronomeOn.setAttribute('aria-checked', String(on));
-  }
-
-  /**
-   * The metronome's button has two answers, opening everything about the
-   * click and turning it off and on: a tap gives the one the reader chose in
-   * its sheet, opening it unless they chose otherwise, and holding it gives
-   * the other. The switch at the top of the sheet turns it off and on as well,
-   * and says what it does by being a switch.
-   *
-   * Opening the sheet is the answer a tap gives first because it can be found:
-   * nothing on a button says it can be held. A right click is a hold, there
-   * being no finger to hold on a desk; and the click a held finger makes on
-   * letting go is the hold's, not a tap. What the click is set to stays where
-   * it was while it is off, for when it is turned on again.
-   */
-  private bindTheMetronomeButton(): void {
-    const controller = this.runtime.controller;
-    const button = this.el.focusMetronome;
-    const openTheSheet = (): void => {
-      this.syncControlsFromSettings();
-      this.showTheSheet(this.el.sheetMetronome);
-    };
-    // In free play there is no run for the click to follow, so turning it
-    // off and on is starting and stopping it - from the button and from the
-    // switch at the head of its sheet alike.
-    const turnItOffOrOn = (): void => {
-      if (controller.playsFreely) {
-        controller.clickFreely(!controller.clicksFreely);
-      } else {
-        controller.updateSettings({ clickOn: !controller.settings.clickOn });
-      }
-      this.syncControlsFromSettings();
-    };
-    const tapped = (): void => {
-      if (controller.settings.metronomeTap === 'opens-its-sheet') {
-        openTheSheet();
-      } else {
-        turnItOffOrOn();
-      }
-    };
-    const held = (): void => {
-      if (controller.settings.metronomeTap === 'opens-its-sheet') {
-        turnItOffOrOn();
-      } else {
-        openTheSheet();
-      }
-    };
-    let holding: ReturnType<typeof setTimeout> | null = null;
-    let wasHeld = false;
-    const letGo = (): void => {
-      if (holding !== null) {
-        clearTimeout(holding);
-        holding = null;
-      }
-    };
-    this.listen(button, 'pointerdown', () => {
-      wasHeld = false;
-      letGo();
-      holding = setTimeout(() => {
-        holding = null;
-        wasHeld = true;
-        held();
-      }, HOLD_MS);
-    });
-    this.listen(button, 'pointerup', letGo);
-    this.listen(button, 'pointercancel', letGo);
-    this.listen(button, 'pointerleave', letGo);
-    this.listen(button, 'contextmenu', (event) => {
-      event.preventDefault();
-      letGo();
-      if (!wasHeld) {
-        wasHeld = true;
-        held();
-      }
-    });
-    this.listen(button, 'click', () => {
-      if (wasHeld) {
-        wasHeld = false;
-        return;
-      }
-      tapped();
-    });
-    this.listen(this.el.metronomeOn, 'click', turnItOffOrOn);
-
-    this.listen(this.el.freeBeatsFewer, 'click', () => {
-      controller.changeTheFreeBeats(-1);
-      this.syncControlsFromSettings();
-    });
-    this.listen(this.el.freeBeatsMore, 'click', () => {
-      controller.changeTheFreeBeats(1);
-      this.syncControlsFromSettings();
-    });
-    // On the finger going down, which is the moment the beat is meant: a
-    // click arrives on letting go, as much later as the finger rested. A
-    // click with no pointer behind it is the keyboard's, and counts.
-    const tapTheTempo = (): void => {
-      if (controller.tapTheFreeTempo() !== null) {
-        this.syncControlsFromSettings();
-      }
-    };
-    this.listen(this.el.freeTap, 'pointerdown', tapTheTempo);
-    this.listen(this.el.freeFromScore, 'click', () => {
-      controller.takeTheFreeClickFromThePiece();
-      this.syncControlsFromSettings();
-    });
-    this.listen(this.el.freeTap, 'click', (event) => {
-      if (event.detail === 0) {
-        tapTheTempo();
-      }
-    });
-    // One listener for the row rather than one a dot: the dots are drawn
-    // again whenever the bar changes, and a listener each would outlive them.
-    this.listen(this.el.freeBeatsDots, 'click', (event) => {
-      const dot = (event.target as Element | null)?.closest<HTMLElement>('.free-beats__dot');
-      const index = Number(dot?.dataset['index']);
-      if (dot === null || dot === undefined || !Number.isInteger(index)) {
-        return;
-      }
-      controller.turnTheFreeBeat(index);
-      this.syncControlsFromSettings();
-    });
-  }
-
-  /**
-   * Lights each beat of the click in free play on the first frame at or
-   * after the moment it is heard, a frame at a time while any are coming.
-   */
-  private lightTheBeatsOnTime(): void {
-    const view = this.doc.defaultView;
-    if (this.beatFrame !== null || view === null || typeof view.requestAnimationFrame !== 'function') {
-      return;
-    }
-    const frame = (): void => {
-      this.beatFrame = null;
-      const now = this.runtime.clock.now();
-      let heard: number | null = null;
-      while ((this.beatsComing[0]?.atMs ?? Number.POSITIVE_INFINITY) <= now) {
-        heard = this.beatsComing.shift()?.beat ?? heard;
-      }
-      if (heard !== null) {
-        this.lightTheHeardBeat(heard);
-      }
-      if (this.beatsComing.length > 0) {
-        this.beatFrame = view.requestAnimationFrame(frame);
-      }
-    };
-    this.beatFrame = view.requestAnimationFrame(frame);
-  }
-
-  /** Lights one beat's dot and puts the others out, or puts them all out. */
-  private lightTheHeardBeat(beat: number | null): void {
-    this.freeBeatHeard = beat;
-    for (const dot of this.el.freeBeatsDots.querySelectorAll<HTMLElement>('.free-beats__dot')) {
-      dot.dataset['now'] = String(Number(dot.dataset['index']) === beat);
-    }
-  }
-
-  /**
-   * The bar the click beats in free play, a dot a beat, each saying what it
-   * is and what a tap makes it.
-   */
-  private describeTheFreeBeats(settings: PracticeSettings): void {
-    const beats = settings.freePlayBeats;
-    const heard = this.freeBeatHeard;
-    this.el.freeBeatsCount.value = String(beats.length);
-    this.el.freeBeatsDots.replaceChildren(
-      ...beats.map((sound, index) => {
-        const dot = this.doc.createElement('button');
-        dot.type = 'button';
-        dot.className = 'free-beats__dot';
-        dot.dataset['index'] = String(index);
-        dot.dataset['sound'] = sound;
-        dot.dataset['now'] = String(index === heard);
-        const said = `Beat ${String(index + 1)}: ${BEAT_SOUND_SAID[sound]}. Tap to ${BEAT_SOUND_NEXT[sound]}.`;
-        dot.title = said;
-        dot.setAttribute('aria-label', said);
-        return dot;
-      }),
-    );
-  }
-
-  /**
    * Shows which hands are being read, by dimming the one that is not.
    *
    * The control is its own state rather than a label about it, which is what
@@ -6710,7 +6318,7 @@ export class AppView {
 
     this.subscriptions.push(
       controller.events.on('beatsAhead', ({ beats }) => {
-        this.runTheBeats(beats);
+        this.metronomeOnThePage.runTheBeats(beats);
       }),
     );
 
@@ -6734,16 +6342,8 @@ export class AppView {
     );
 
     this.subscriptions.push(
-      // The dot of each beat lit on the frame it is heard, as on a
-      // metronome's own face; put out at once when the click stops.
       controller.events.on('freeClickPlaced', ({ beat, atMs }) => {
-        if (beat === null) {
-          this.beatsComing = [];
-          this.lightTheHeardBeat(null);
-          return;
-        }
-        this.beatsComing.push({ beat, atMs });
-        this.lightTheBeatsOnTime();
+        this.metronomeOnThePage.waitForTheFreeBeat(beat, atMs);
       }),
     );
 
@@ -6840,7 +6440,7 @@ export class AppView {
       controller.playbackEvents.on('finished', () => {
         // The beats it had promised go with it: they were promises about a
         // performance that is over.
-        this.forgetTheBeats();
+        this.metronomeOnThePage.forgetTheBeats();
         this.showThePerformance();
       }),
     );
@@ -7203,43 +6803,6 @@ export class AppView {
   }
 
   /**
-   * Moves the marker along the ruler, beat by beat.
-   *
-   * The moments come from the run, which knows where the beats are and when
-   * each of them falls; the timing is the view's, because the application
-   * layer has no timer and should not grow one. In a mode that waits, this
-   * is the only thing that moves between the reader's entries - which is
-   * exactly the stretch a reader loses count in.
-   *
-   * Each announcement replaces the last: a new press is a new answer about
-   * where the music is, and the beats promised from the old one were
-   * promises about a moment that has been overtaken.
-   */
-  private runTheBeats(
-    beats: readonly { readonly mark: RulerMark; readonly atMs: number }[],
-  ): void {
-    this.forgetTheBeats();
-    const now = this.runtime.clock.now();
-    for (const beat of beats) {
-      const wait = Math.max(0, beat.atMs - now);
-      this.beatTimers.push(
-        setTimeout(() => {
-          this.runtime.renderer.showBeat(beat.mark);
-        }, wait),
-      );
-    }
-  }
-
-  /** Stops the beats that have not happened, and takes the marker off. */
-  private forgetTheBeats(): void {
-    for (const timer of this.beatTimers) {
-      clearTimeout(timer);
-    }
-    this.beatTimers = [];
-    this.runtime.renderer.showBeat(null);
-  }
-
-  /**
    * Puts a plain sentence where the verdict goes.
    *
    * Which is where a failure has to be said, because the panel it used to be
@@ -7269,86 +6832,6 @@ export class AppView {
       ? 'Online: recordings not yet fetched can still be downloaded.'
       : 'Offline: the recordings already fetched still play; the rest will wait.';
     this.el.networkState.dataset['online'] = String(online);
-  }
-
-  /**
-   * The instruments the keys may sound from: the built-in piano, every
-   * preset of the soundfont kept, and a way to add one - the one chosen
-   * showing, and `said` under them where something was refused.
-   *
-   * The piano's own recordings are not played while a soundfont is, so
-   * whether to download them says nothing then: dimmed, with the reason.
-   */
-  private showTheInstrument(said?: string): void {
-    const { kept, chosen } = this.runtime.soundFonts;
-    const select = this.el.instrumentSound;
-    const option = (value: string, text: string): HTMLOptionElement => {
-      const made = select.ownerDocument.createElement('option');
-      made.value = value;
-      made.textContent = text;
-      return made;
-    };
-    select.replaceChildren(
-      option(BUILT_IN_PIANO, 'Built-in piano'),
-      ...(kept?.presets.map((preset) => option(presetValue(preset), `${kept.name} - ${preset.name}`)) ?? []),
-      option(ADD_A_SOUNDFONT, 'Add a soundfont (.sf2)…'),
-    );
-    select.value = chosen === null ? BUILT_IN_PIANO : presetValue(chosen);
-    this.el.instrumentSoundHint.textContent =
-      said ??
-      (chosen === null || kept === null
-        ? ''
-        : `Played from ${kept.name}, kept on this device. A soundfont added takes its place.`);
-
-    const samples = this.el.sampleLoading.closest('.control-group');
-    if (samples instanceof HTMLElement) {
-      if (chosen === null) {
-        delete samples.dataset['idle'];
-        samples.removeAttribute('title');
-      } else {
-        samples.dataset['idle'] = 'true';
-        samples.title = 'Not played while the keys sound from a soundfont.';
-      }
-    }
-  }
-
-  private chooseTheInstrument(value: string): void {
-    if (value === ADD_A_SOUNDFONT) {
-      // The list goes back to what sounds now: adding is asked for here,
-      // and is not itself an instrument.
-      this.showTheInstrument();
-      this.el.soundFontFile.click();
-      return;
-    }
-    this.runtime.soundFonts.choose(value === BUILT_IN_PIANO ? null : presetChosen(value));
-  }
-
-  /** The soundfont the reader picked, kept in place of the one before, or why it could not be. */
-  private async keepTheSoundFont(): Promise<void> {
-    const [file] = [...(this.el.soundFontFile.files ?? [])];
-    // Cleared so that choosing the same file twice still fires a change.
-    this.el.soundFontFile.value = '';
-    if (file === undefined) {
-      return;
-    }
-    this.el.instrumentSoundHint.textContent = `Reading ${file.name}…`;
-    try {
-      await this.runtime.soundFonts.keep(file.name, await file.arrayBuffer());
-    } catch (error) {
-      reportToTheConsole(`Could not keep ${file.name}.`, error);
-      this.showTheInstrument(error instanceof SightReadingError ? error.message : `${file.name} could not be read.`);
-    }
-  }
-
-  /** Applies and remembers when the recordings should be fetched. */
-  private applySampleLoading(mode: SampleLoading): void {
-    this.el.sampleLoading.value = mode;
-    this.el.sampleLoadingHint.textContent = SAMPLE_LOADING_HINTS[mode];
-    this.runtime.samples?.setLoading(mode);
-    this.runtime.settings.saveAudio({
-      ...this.runtime.settings.currentAudio,
-      sampleLoading: mode,
-    });
   }
 
   /**
@@ -7394,51 +6877,6 @@ export class AppView {
         ...this.runtime.settings.currentAudio,
         audioFeedback: this.el.audioFeedback.checked,
         computerKeyboard: this.el.computerKeyboard.checked,
-      });
-    }
-  }
-
-  /**
-   * A loudness heard while its slider is moved, so it is set by ear and not
-   * by its number.
-   *
-   * Not while anything is playing: the music is then sounding at that
-   * loudness already, and a note or a click dropped into it off the beat
-   * would be heard as a wrong one. Nor from a knob, which is turned with the
-   * other hand while playing, for the same reason - it writes the slider
-   * without the slider being moved.
-   */
-  private soundTheLoudness(heard: LoudnessHeard, slider: HTMLInputElement, how: 'moved' | 'letGo'): void {
-    if (this.somethingIsPlaying()) {
-      return;
-    }
-    heard[how](slider.value, this.runtime.clock.now());
-  }
-
-  /**
-   * Pushes both sliders into the audio sources.
-   *
-   * Called on restore as well as on change, so the sound always matches what
-   * the sliders show - reading the stored value into the DOM alone would
-   * leave the audio at its construction default.
-   */
-  private applyVolumes(persist: boolean): void {
-    const metronome = Number.parseInt(this.el.metronomeVolume.value, 10) / 100;
-    const instrument = Number.parseInt(this.el.instrumentVolume.value, 10) / 100;
-
-    this.el.metronomeVolumeValue.value = this.el.metronomeVolume.value;
-    this.el.soundMetronomeVolume.value = this.el.metronomeVolume.value;
-    this.el.soundMetronomeVolumeValue.value = this.el.metronomeVolume.value;
-    this.el.instrumentVolumeValue.value = this.el.instrumentVolume.value;
-
-    this.runtime.metronomeVolume.setVolume(metronome);
-    this.runtime.instrumentVolume.setVolume(instrument);
-
-    if (persist) {
-      this.runtime.settings.saveAudio({
-        ...this.runtime.settings.currentAudio,
-        metronomeVolume: metronome,
-        instrumentVolume: instrument,
       });
     }
   }
@@ -7783,8 +7221,8 @@ export class AppView {
     this.el.metronomeTap.value = settings.metronomeTap;
     this.el.metronomeTapDescription.textContent = METRONOME_TAP_DESCRIPTIONS[settings.metronomeTap];
     this.applyPreview();
-    this.describeMetronomeButton(settings);
-    this.describeTheFreeBeats(settings);
+    this.metronomeOnThePage.describeMetronomeButton(settings);
+    this.metronomeOnThePage.describeTheFreeBeats(settings);
     // What it would take, said before it is pressed.
     const fromThePiece = this.runtime.controller.theFreeClickOfThePiece();
     this.el.freeFromScore.title =
@@ -7809,7 +7247,7 @@ export class AppView {
     this.el.metronomeVolumeValue.value = this.el.metronomeVolume.value;
     this.el.instrumentVolume.value = String(Math.round(audio.instrumentVolume * 100));
     this.el.instrumentVolumeValue.value = this.el.instrumentVolume.value;
-    this.applyVolumes(false);
+    this.soundSettings.applyVolumes(false);
 
     const mode = this.runtime.settings.currentAudio.sampleLoading;
     this.el.sampleLoading.value = mode;
@@ -8320,7 +7758,7 @@ export class AppView {
         });
       }
     }
-    this.bindTheMetronomeButton();
+    this.metronomeOnThePage.listen();
 
     // The dimmed area outside a panel is a way out that a thumb finds without
     // aiming; the × is for anyone who does aim. Asked of the page and shut by
@@ -8370,9 +7808,6 @@ export class AppView {
     });
     this.listen(this.el.exerciseClose, 'click', () => {
       this.el.sheetExercise.hidden = true;
-    });
-    this.listen(this.el.metronomeClose, 'click', () => {
-      this.el.sheetMetronome.hidden = true;
     });
     this.listen(this.el.scoreReading, 'click', () => {
       this.showTheLastReading();
@@ -9441,93 +8876,6 @@ export class AppView {
       : null;
   }
 
-  /**
-   * The knobs a reader may teach, one under each loudness in Sound: the
-   * notes' and the metronome's. Each is taught on its own, and both may be
-   * taught the same control, which then turns the two together.
-   */
-  private theKnobs(): readonly KnobPlace[] {
-    return [
-      {
-        knob: this.runtime.volumeKnob,
-        button: this.el.learnKnob,
-        status: this.el.knobStatus,
-        slider: this.el.instrumentVolume,
-        sets: 'the note volume',
-        remember: (controller) => ({ volumeController: controller }),
-      },
-      {
-        knob: this.runtime.metronomeKnob,
-        button: this.el.learnMetronomeKnob,
-        status: this.el.metronomeKnobStatus,
-        slider: this.el.metronomeVolume,
-        sets: "the metronome's volume",
-        remember: (controller) => ({ metronomeController: controller }),
-      },
-    ];
-  }
-
-  /**
-   * Follows the knobs the reader taught, and says what each is doing.
-   *
-   * A knob writes through its slider rather than past it, so the two can
-   * never disagree about how loud something is - a hidden second volume is
-   * how a reader ends up turning something that changes nothing.
-   */
-  private bindTheKnobs(): void {
-    for (const place of this.theKnobs()) {
-      const knob = place.knob;
-
-      this.subscriptions.push(
-        knob.events.on('moved', ({ value }) => {
-          place.slider.value = String(Math.round(value * 100));
-          this.applyVolumes(true);
-        }),
-      );
-
-      this.subscriptions.push(
-        knob.events.on('learned', ({ controller }) => {
-          this.runtime.settings.saveAudio({
-            ...this.runtime.settings.currentAudio,
-            ...place.remember(controller),
-          });
-          this.describeKnob(place);
-        }),
-      );
-
-      this.subscriptions.push(
-        knob.events.on('heard', ({ controller, value, positions }) => {
-          // Says what arrived even when it is the wrong control, so silence
-          // here means the keyboard sent nothing rather than that the app did.
-          place.status.textContent =
-            positions < 2
-              ? `Heard CC ${controller} at ${Math.round(value * 100)}% — keep turning.`
-              : `Heard CC ${controller} at ${Math.round(value * 100)}% — nearly there.`;
-        }),
-      );
-
-      this.subscriptions.push(knob.events.on('listeningChanged', () => this.describeKnob(place)));
-      this.describeKnob(place);
-    }
-  }
-
-  private describeKnob(place: KnobPlace): void {
-    const { knob, button, status } = place;
-    button.dataset['listening'] = String(knob.isLearning);
-    if (knob.isLearning) {
-      button.textContent = 'Cancel';
-      status.textContent = 'Turn the knob you want to use. Nothing here means it sends no MIDI.';
-      return;
-    }
-    if (knob.controller !== null) {
-      button.textContent = 'Forget';
-      status.textContent = `Knob CC ${knob.controller} sets ${place.sets}.`;
-      return;
-    }
-    button.textContent = 'Use a knob';
-    status.textContent = 'Teach the app which control on your keyboard to follow.';
-  }
-
   /** True while a run is under way, paused included: it is still that run. */
   get isPlaying(): boolean {
     const status = this.runtime.controller.session?.status;
@@ -9584,7 +8932,7 @@ export class AppView {
    * the bar folds away to its buttons as it does for a run. His: "я очікував
    * побачити 3 кнопки посеред екрану як у грі коли стартуєш грати".
    */
-  private somethingIsPlaying(): boolean {
+  somethingIsPlaying(): boolean {
     const controller = this.runtime.controller;
     return (
       this.isPlaying ||

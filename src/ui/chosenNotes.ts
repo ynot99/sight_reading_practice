@@ -47,8 +47,8 @@ export type TheViewOfTheChosenNotes = Pick<
   | 'el'
   | 'keyMetreAndPace'
   | 'listen'
+  | 'musicDrawn'
   | 'runtime'
-  | 'theDrumsAreWritten'
   | 'theOtherRollShowing'
   | 'theRollsGrid'
   | 'theSketchAsDrawn'
@@ -177,7 +177,7 @@ export class ChosenNotes {
   private sayWhichHand(): void {
     const hands = this.theChosenKeys().map((key) => key.hand ?? null);
     // A drum has no hand: the staves are the notes'.
-    const drums = this.host.theDrumsAreWritten();
+    const drums = this.host.musicDrawn.theDrumsAreWritten();
     const idle = hands.length === 0 || drums;
     const all = (hand: Hand | null): boolean => !idle && hands.every((each) => each === hand);
     if (idle) {

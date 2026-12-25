@@ -69,12 +69,12 @@ export type TheViewOfTheSync = Pick<
   | 'el'
   | 'isPlaying'
   | 'lookAtASketchAsItWas'
-  | 'renderSketches'
   | 'runtime'
   | 'scoreShelf'
-  | 'showThePencilBesideThePills'
   | 'showTheSketchAgain'
+  | 'sketchesList'
   | 'theOtherRollShowing'
+  | 'writtenDown'
 >;
 
 /**
@@ -195,7 +195,7 @@ export class DriveSyncing {
       this.showWhatOnlyTheDriveHas(library.onlyOnTheDrive);
       this.sketchesOnTheDrive = sketches.onTheDrive;
       this.host.scoreShelf.renderScores();
-      this.host.renderSketches();
+      this.host.sketchesList.renderSketches();
       // Chords kept on another device are in the drawer, if it is open.
       this.host.chordsBeside.showTheChordsOfTheKey();
     } catch (error) {
@@ -460,7 +460,7 @@ export class DriveSyncing {
     keep.addEventListener('click', () => {
       if (!here) {
         ask(() => this.host.runtime.sketchSync.bringHere(entry.id), 'That sketch could not be brought here.', () => {
-          this.host.renderSketches();
+          this.host.sketchesList.renderSketches();
         });
         return;
       }
@@ -469,8 +469,8 @@ export class DriveSyncing {
       }
       // The drive has it as it is here, so nothing is lost and nothing asked.
       this.host.runtime.sketches.remove(entry.id);
-      this.host.renderSketches();
-      this.host.showThePencilBesideThePills();
+      this.host.sketchesList.renderSketches();
+      this.host.writtenDown.showThePencilBesideThePills();
     });
     look.addEventListener('click', () => {
       this.lookAtTheSketchOnTheDrive(entry.sketch);

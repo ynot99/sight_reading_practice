@@ -6,7 +6,7 @@ import type { AppView } from './AppView.js';
 /** What offering the drive's copy of a sketch asks of the view: its elements, the sketches, the drive, and the sketch open. */
 export type TheViewOfTheOffer = Pick<
   AppView,
-  'el' | 'renderSketches' | 'runtime' | 'showTheSheet' | 'showTheSketchAgain' | 'theOtherRollShowing'
+  'el' | 'sketchesList' | 'runtime' | 'showTheSheet' | 'showTheSketchAgain' | 'theOtherRollShowing'
 >;
 
 /**
@@ -63,7 +63,7 @@ export class DrivesNewerCopy {
     if (theirs !== null) {
       this.host.runtime.sketches.takeFromTheDrive(theirs.sketch, theirs.revision);
       this.host.showTheSketchAgain(theirs.sketch.id);
-      this.host.renderSketches();
+      this.host.sketchesList.renderSketches();
     }
   }
 
@@ -72,7 +72,7 @@ export class DrivesNewerCopy {
     const theirs = this.letGo();
     if (theirs !== null) {
       this.host.runtime.sketches.keepThisOneOver(theirs.sketch, theirs.revision);
-      this.host.renderSketches();
+      this.host.sketchesList.renderSketches();
     }
   }
 

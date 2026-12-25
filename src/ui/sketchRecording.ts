@@ -25,11 +25,11 @@ export type TheViewOfTheRecording = Pick<
   | 'el'
   | 'headIsAtMs'
   | 'holdTheRoll'
+  | 'musicDrawn'
   | 'paintTheRoll'
   | 'rollAtMs'
   | 'rollPlacedAtMs'
   | 'runtime'
-  | 'theDrumsAreWritten'
   | 'theOtherRollShowing'
   | 'theRoll'
   | 'theSketchAsDrawn'
@@ -292,7 +292,7 @@ export class SketchRecording {
   sayWhetherItRecords(): void {
     const recording = this.recording !== null;
     const bars = this.host.runtime.controller.settings.countInBars;
-    const what = this.host.theDrumsAreWritten() ? 'Record the drums, struck on the letters Q to O or Z to the full stop,' : 'Record into the sketch';
+    const what = this.host.musicDrawn.theDrumsAreWritten() ? 'Record the drums, struck on the letters Q to O or Z to the full stop,' : 'Record into the sketch';
     this.host.el.rollRecord.setAttribute('aria-pressed', String(recording));
     this.host.el.rollRecord.title = recording
       ? 'Stop recording, and write in what was played'

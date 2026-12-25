@@ -21,8 +21,6 @@ export type TheViewOfTheReplay = Pick<
   | 'el'
   | 'fallingLane'
   | 'keysOnThePage'
-  | 'letGoOfTheTakeOnTheKeys'
-  | 'letTheKeysFollow'
   | 'listen'
   | 'listening'
   | 'modesSheet'
@@ -33,6 +31,7 @@ export type TheViewOfTheReplay = Pick<
   | 'sayInTheMiddle'
   | 'scoreShelf'
   | 'showTheRoll'
+  | 'takesSheet'
   | 'theRollsGrid'
   | 'theRollsSpeed'
 >;
@@ -204,7 +203,7 @@ export class ReplayOfTheRun {
     this.host.result.showVerdict(false);
     this.endTheReplay();
     // The player is the run's now.
-    this.host.letGoOfTheTakeOnTheKeys();
+    this.host.takesSheet.letGoOfTheTakeOnTheKeys();
     if (!this.host.runtime.controller.beginReplay(roll, playedWith)) {
       this.host.sayInTheMiddle(
         'This run was played on the piece as it was then, and does not fit it as it is now.',
@@ -273,7 +272,7 @@ export class ReplayOfTheRun {
     this.replayClicksSent = this.host.clickTheRunsBeats(roll, clicksBefore(roll, from, this.host.theRollsGrid()), from);
     this.host.runtime.controller.replayAt(from);
     this.showTheReplaysKeys(from);
-    this.host.letTheKeysFollow();
+    this.host.takesSheet.letTheKeysFollow();
     if (this.replayTick === null) {
       this.replayTick = setInterval(() => {
         this.followTheReplay();

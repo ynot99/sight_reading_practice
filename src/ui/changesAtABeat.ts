@@ -69,6 +69,7 @@ export type TheViewOfTheChanges = Pick<
   | 'el'
   | 'headIsAtMs'
   | 'listen'
+  | 'musicDrawn'
   | 'notesCopiedHere'
   | 'putTheHeadAt'
   | 'rollHeads'
@@ -78,7 +79,6 @@ export type TheViewOfTheChanges = Pick<
   | 'showTheSheet'
   | 'sketchEditing'
   | 'theChosenMovedWith'
-  | 'theKeyTheSketchBeginsIn'
   | 'theOtherRollShowing'
   | 'theRoll'
   | 'theSketchAsDrawn'
@@ -158,7 +158,7 @@ export class ChangesAtABeat {
       return false;
     }
     this.beatAskedAbout = bar;
-    const begunIn = this.host.theKeyTheSketchBeginsIn(stored);
+    const begunIn = this.host.musicDrawn.theKeyTheSketchBeginsIn(stored);
     const keyHere = theKeyOfTheMusicAt(stored.events, begunIn, bar.atMs);
     // Just before the beat: what the beat before it is in.
     const keyBefore = bar.before === null ? null : theKeyOfTheMusicAt(stored.events, begunIn, bar.atMs - 1);
@@ -480,7 +480,7 @@ export class ChangesAtABeat {
     if (cutting && beat.before === null) {
       return;
     }
-    const begunIn = this.host.theKeyTheSketchBeginsIn(stored);
+    const begunIn = this.host.musicDrawn.theKeyTheSketchBeginsIn(stored);
     const key = theKeyOfTheMusicAt(stored.events, begunIn, beat.atMs);
     const keyBefore = beat.before === null ? null : theKeyOfTheMusicAt(stored.events, begunIn, beat.atMs - 1);
     const before = beat.before;
@@ -595,7 +595,7 @@ export class ChangesAtABeat {
       this.host.runtime.sketches.changeTheKey(sketch.id, aKeyInTheScale(key.fifths, key.scale));
       events = takeWithTheKeyFrom(events, key, bar.atMs, key);
     } else if (keyChanges) {
-      events = takeWithTheKeyFrom(events, this.host.theKeyTheSketchBeginsIn(stored), bar.atMs, key);
+      events = takeWithTheKeyFrom(events, this.host.musicDrawn.theKeyTheSketchBeginsIn(stored), bar.atMs, key);
     }
     if (dynamicChanges) {
       events = takeWithTheDynamicFrom(events, bar.atMs, dynamic, reachedGradually);

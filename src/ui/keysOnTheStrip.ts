@@ -15,14 +15,13 @@ export type TheViewOfTheStrip = Pick<
   | 'drawnScene'
   | 'el'
   | 'lightTheSoundingRows'
+  | 'musicDrawn'
   | 'panned'
   | 'rollKeysStrip'
   | 'rollLook'
   | 'rollScroller'
   | 'runtime'
   | 'sketchEditing'
-  | 'theDrumsAreWritten'
-  | 'theKeyAtTheHead'
   | 'theOtherRollShowing'
   | 'theRoll'
   | 'theSketchAsDrawn'
@@ -49,7 +48,7 @@ export class KeysOnTheStrip {
   markTheScaleOnTheStrip(): void {
     const sketch = this.host.theOtherRollShowing?.sketch;
     const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
-    const key = stored === null || this.host.theDrumsAreWritten() ? null : this.host.theKeyAtTheHead(stored);
+    const key = stored === null || this.host.musicDrawn.theDrumsAreWritten() ? null : this.host.musicDrawn.theKeyAtTheHead(stored);
     const inTheScale = new Set(key === null ? [] : thePitchClassesOfTheScale(key.fifths, theScaleOfTheKey(key)));
     this.host.rollKeysStrip?.querySelectorAll<HTMLElement>('.roll__key').forEach((each) => {
       const midi = Number(each.dataset['midi']);

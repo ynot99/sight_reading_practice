@@ -36,7 +36,7 @@ export type TheViewOfTheKeysOnThePage = Pick<
   | 'runtime'
   | 'subscriptions'
   | 'syncControlsFromSettings'
-  | 'takeOnTheKeys'
+  | 'takesSheet'
 >;
 
 /**
@@ -111,7 +111,7 @@ export class KeysOnThePage {
     const inReplay = this.host.replay.replayRoll !== null;
     const inPlayback = controller.isListening || controller.isListeningPaused;
     const inFreePlay = this.inFreePlay;
-    const active = inReplay || inPlayback || inFreePlay || this.host.takeOnTheKeys !== null;
+    const active = inReplay || inPlayback || inFreePlay || this.host.takesSheet.takeOnTheKeys !== null;
     // Said on the page for the stylesheet, which lifts the bar over the keys.
     if (inPlayback) {
       this.host.doc.body.dataset['listening'] = 'true';
@@ -245,7 +245,7 @@ export class KeysOnThePage {
     toggle.setAttribute('aria-label', said);
     const controller = this.host.runtime.controller;
     if (
-      this.host.takeOnTheKeys === null &&
+      this.host.takesSheet.takeOnTheKeys === null &&
       this.host.replay.replayRoll === null &&
       !controller.isListening &&
       !controller.isListeningPaused
@@ -268,7 +268,7 @@ export class KeysOnThePage {
     return (
       controller.playsFreely &&
       this.host.replay.replayRoll === null &&
-      this.host.takeOnTheKeys === null &&
+      this.host.takesSheet.takeOnTheKeys === null &&
       !controller.isListening &&
       !controller.isListeningPaused
     );

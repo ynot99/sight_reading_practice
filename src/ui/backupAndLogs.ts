@@ -61,10 +61,10 @@ export type TheViewOfTheBackup = Pick<
   | 'doc'
   | 'el'
   | 'listen'
-  | 'renderTakes'
   | 'runtime'
   | 'scoreShelf'
   | 'syncControlsFromSettings'
+  | 'takesSheet'
 >;
 
 /**
@@ -286,7 +286,7 @@ export class BackupAndLogs {
       this.host.runtime.takes.load();
       await this.host.runtime.scores.load();
       this.host.syncControlsFromSettings();
-      this.host.renderTakes();
+      this.host.takesSheet.renderTakes();
       this.host.scoreShelf.renderScores();
 
       const already =

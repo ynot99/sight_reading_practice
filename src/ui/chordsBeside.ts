@@ -172,22 +172,17 @@ export type TheViewOfTheChords = Pick<
   | 'headIsAtMs'
   | 'keysOnThePage'
   | 'listen'
+  | 'musicDrawn'
   | 'paintTheRoll'
   | 'putTheHeadAt'
   | 'runtime'
   | 'sketchEditing'
-  | 'theDrumsAreWritten'
-  | 'theKeyAtTheCursor'
-  | 'theKeyAtTheHead'
-  | 'theKeyTheDrawingSpellsIn'
   | 'theKeysHeld'
-  | 'theKeysOfTheMusicAreKnown'
   | 'theKeysWrittenAtTheHead'
   | 'theOtherRollShowing'
   | 'thePointOnTheDrawing'
   | 'theRoll'
   | 'theRollsGrid'
-  | 'theSectionsOfTheMusicShown'
   | 'theSketchAsDrawn'
 >;
 
@@ -295,8 +290,8 @@ export class ChordsBeside {
         lengthOf.set(`${String(press.midi)} ${String(press.downAtMs)}`, (press.upAtMs ?? ended) - press.downAtMs);
       }
     }
-    const spelling = this.host.theKeyTheDrawingSpellsIn();
-    const chord = this.host.theDrumsAreWritten()
+    const spelling = this.host.musicDrawn.theKeyTheDrawingSpellsIn();
+    const chord = this.host.musicDrawn.theDrumsAreWritten()
       ? null
       : theChordTheNotesMake(
           chosen.map((key) => ({ midi: key.midi, lengthMs: lengthOf.get(`${String(key.midi)} ${String(key.downAtMs)}`) ?? 0 })),
@@ -315,7 +310,7 @@ export class ChordsBeside {
    * circle is open, which names it in its middle.
    */
   nameTheChordHeld(): void {
-    const spelling = this.host.theKeyTheDrawingSpellsIn();
+    const spelling = this.host.musicDrawn.theKeyTheDrawingSpellsIn();
     const chord = nameTheChord(this.host.theKeysHeld(), spelling?.fifths ?? null, spelling?.scale);
     this.host.el.rollChordHeldName.textContent = chord ?? '';
     this.host.el.rollChordHeld.hidden = chord === null || this.theChordsOfTheKeyAreOpen();
@@ -356,7 +351,7 @@ export class ChordsBeside {
     const open = this.theChordsOfTheKeyAreOpen();
     const written = this.theChordsAreWritten();
     // There for any music whose keys are known; read only, but beside a sketch being edited.
-    this.host.el.rollChordsOpen.hidden = !this.host.theKeysOfTheMusicAreKnown();
+    this.host.el.rollChordsOpen.hidden = !this.host.musicDrawn.theKeysOfTheMusicAreKnown();
     this.host.el.rollChordsOpen.setAttribute('aria-pressed', String(this.chordsOfTheKeyOpen));
     this.host.el.rollChordsOpen.title = this.chordsOfTheKeyOpen
       ? 'Put the chords away'
@@ -364,7 +359,7 @@ export class ChordsBeside {
         ? 'Chords, to write where the cursor is'
         : 'The chords of the music: the circle of fifths and their chart';
     this.host.el.rollChordsOpen.setAttribute('aria-label', this.host.el.rollChordsOpen.title);
-    if (this.host.theDrumsAreWritten()) {
+    if (this.host.musicDrawn.theDrumsAreWritten()) {
       sayWhetherIdle(this.host.el.rollChordsOpen, 'The chords are of the notes: back to them to see the chords', true);
     } else {
       delete this.host.el.rollChordsOpen.dataset['idle'];
@@ -377,7 +372,7 @@ export class ChordsBeside {
       this.pointAtTheChord(null);
       return;
     }
-    const keyHere = this.host.theKeyAtTheHead(stored);
+    const keyHere = this.host.musicDrawn.theKeyAtTheHead(stored);
     const { fifths } = keyHere;
     this.host.chordFinder.showTheChordsFound(keyHere, sketch.chosen.map(({ midi }) => midi));
     const finding = this.host.chordFinder.open;
@@ -462,7 +457,7 @@ export class ChordsBeside {
    * whose keys are known - a sketch's, or the open score's.
    */
   theChordsOfTheKeyAreOpen(): boolean {
-    return this.chordsOfTheKeyOpen && this.host.theKeysOfTheMusicAreKnown() && !this.host.theDrumsAreWritten();
+    return this.chordsOfTheKeyOpen && this.host.musicDrawn.theKeysOfTheMusicAreKnown() && !this.host.musicDrawn.theDrumsAreWritten();
   }
 
   /** Whether the chords open are written with as well as read: only beside a sketch being edited. */
@@ -478,7 +473,7 @@ export class ChordsBeside {
    */
   forgetTheChordInTheDrawer(at: number): void {
     const stored = this.host.theOtherRollShowing?.sketch === undefined ? null : this.host.theSketchAsDrawn(this.host.theOtherRollShowing.sketch.id);
-    const chord = stored === null ? undefined : this.theChordsInTheDrawer(this.host.theKeyAtTheHead(stored))[at];
+    const chord = stored === null ? undefined : this.theChordsInTheDrawer(this.host.musicDrawn.theKeyAtTheHead(stored))[at];
     if (chord === undefined) {
       return;
     }
@@ -512,7 +507,7 @@ export class ChordsBeside {
         lettingGo: false,
       };
     }
-    const keyHere = this.host.theKeyAtTheHead(stored);
+    const keyHere = this.host.musicDrawn.theKeyAtTheHead(stored);
     const name = theNameOfTheKeys(keys, keyHere);
     const ofTheKey = theChordsOfTheScale(keyHere.fifths, theScaleOfTheKey(keyHere)).find(({ midis }) => sameKeys(midis, keys));
     if (ofTheKey !== undefined) {
@@ -748,7 +743,7 @@ export class ChordsBeside {
     readonly kind: ChordKind;
     readonly keys: readonly number[];
   } | null {
-    const key = this.host.theKeyAtTheCursor();
+    const key = this.host.musicDrawn.theKeyAtTheCursor();
     const made = key === null ? null : theChordTheKeysMake(keys, key.fifths, key.scale);
     if (key === null || made === null) {
       return null;
@@ -798,7 +793,7 @@ export class ChordsBeside {
   private theChordWrittenAtTheHead(at: number): ChordWritten | null {
     const sketch = this.host.theOtherRollShowing?.sketch;
     const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
-    const chord = stored === null ? undefined : this.theChordsInTheDrawer(this.host.theKeyAtTheHead(stored))[at];
+    const chord = stored === null ? undefined : this.theChordsInTheDrawer(this.host.musicDrawn.theKeyAtTheHead(stored))[at];
     return chord === undefined ? null : this.host.theKeysWrittenAtTheHead(chord.midis);
   }
 
@@ -907,7 +902,7 @@ export class ChordsBeside {
    */
   showTheCircle(): void {
     const open = this.theChordsOfTheKeyAreOpen();
-    const key = this.host.theKeyAtTheCursor();
+    const key = this.host.musicDrawn.theKeyAtTheCursor();
     if (!open || key === null) {
       return;
     }
@@ -1048,7 +1043,7 @@ export class ChordsBeside {
     if (!open) {
       return;
     }
-    const chart = theChartOfTheChords(scene.bars, scene.chords, this.host.theSectionsOfTheMusicShown());
+    const chart = theChartOfTheChords(scene.bars, scene.chords, this.host.musicDrawn.theSectionsOfTheMusicShown());
     const shows = JSON.stringify(chart);
     if (shows !== this.chartShows) {
       this.chartShows = shows;
@@ -1162,7 +1157,7 @@ export class ChordsBeside {
   listenToTheChords(): void {
     this.host.listen(this.host.el.rollChordsOpen, 'click', () => {
       // The chords are of the notes, and wait for them while the drums are written.
-      if (this.host.theDrumsAreWritten()) {
+      if (this.host.musicDrawn.theDrumsAreWritten()) {
         return;
       }
       this.chordsOfTheKeyOpen = !this.chordsOfTheKeyOpen;

@@ -8,7 +8,7 @@ import { whenItWas } from './moments.js';
 /** What the sheet of a sketch's versions asks of the view: its elements, the sketches, and where a version is shown. */
 export type TheViewOfTheVersions = Pick<
   AppView,
-  'anIconButton' | 'el' | 'lookAtASketchAsItWas' | 'renderSketches' | 'runtime' | 'showTheSheet' | 'showTheSketchAgain'
+  'anIconButton' | 'el' | 'lookAtASketchAsItWas' | 'sketchesList' | 'runtime' | 'showTheSheet' | 'showTheSketchAgain'
 >;
 
 /** What each version was kept before, as a row says it. */
@@ -86,7 +86,7 @@ export class SketchVersionsSheet {
         return;
       }
       this.host.showTheSketchAgain(sketch.id);
-      this.host.renderSketches();
+      this.host.sketchesList.renderSketches();
       this.list();
     });
     row.append(said, look, restore);

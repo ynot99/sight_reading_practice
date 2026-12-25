@@ -1,16 +1,5 @@
 import type { AppRuntime } from '../composition/createApp.js';
-import { DYNAMIC_LEVELS, type DynamicLevel } from '../domain/model/Exercise.js';
-import type { KeyFrom } from '../domain/harmony/chordsAlong.js';
-import {
-  theSignatureOfTheScale,
-  theTonicOfTheScale,
-  theNameOfTheKey,
-  thePitchClassesOfTheScale,
-  theTonicPitchClass,
-  type ScaleName,
-} from '../domain/harmony/scales.js';
-import { clockTime, describeTheScrubBar, momentOfTheScrubBar, type ScrubBar } from './scrubBar.js';
-import { theTakeOnTheKeys, theTakesKeysAt, theTakesPedalAt, type TakeOnTheKeys } from '../application/takeOnTheKeys.js';
+import { theSignatureOfTheScale, theTonicOfTheScale, theTonicPitchClass } from '../domain/harmony/scales.js';
 import type { PracticeSession } from '../application/session/PracticeSession.js';
 import type { SessionStatus } from '../application/session/SessionState.js';
 import type { PositionEvent } from '../application/session/SessionEvents.js';
@@ -28,31 +17,15 @@ import { COMMON_KEYS, KeySignature } from '../domain/model/KeySignature.js';
 import { TimeSignature } from '../domain/model/TimeSignature.js';
 import { alterationSign, midiToLabel } from '../domain/model/Pitch.js';
 import {
-  barsAreHeardIn,
   theBeatOfTheClickAt,
-  theChangesOfTheClick,
-  theKeyChangesOf,
-  theKeyOfTheMusicAt,
   theClickOfTheTake,
-  theDynamicsOf,
-  theSectionsOf,
   withoutTheMuted,
-  writeMidiFile,
   type HeardBeat,
   type KeyOfTheMusic,
   type MidiFileEvent,
 } from '../domain/midi/MidiFile.js';
 import { FREE_CLICK_STEP_BPM, TEMPO_STEP_PERCENT } from '../application/PracticeController.js';
-import type { StoredTake } from '../application/TakeLibrary.js';
-import {
-  aKeyInTheScale,
-  theBeatsToBeginIn,
-  theScaleOfTheKey,
-  theSketchOfTheScore,
-  type SketchKey,
-  type StoredSketch,
-} from '../application/SketchLibrary.js';
-import { theKeysOfTheScore } from '../application/keysOfTheScore.js';
+import { type StoredSketch } from '../application/SketchLibrary.js';
 import { RULER_DIVISIONS, type RulerDivision } from '../application/rhythmRuler.js';
 import { WHAT_OPENS, type ScoreOrder, type WhatOpens } from '../application/ScoreLibrary.js';
 import { PAGE_TURNS, type PageTurns } from '../application/ports/IScoreRenderer.js';
@@ -68,9 +41,9 @@ import {
   type Theme,
 } from '../application/PracticeController.js';
 import { HOLD_MS } from '../shared/holding.js';
-import { keepInView, lightTheKeys, MIDDLE_C, type KeyLight } from './replayKeys.js';
+import { MIDDLE_C } from './replayKeys.js';
 import { barLines, barNumberOf, measureIndexAt, type Exercise } from '../domain/model/Exercise.js';
-import type { ImportedScore, ImportWarning } from '../domain/notation/MusicXmlParser.js';
+import type { ImportWarning } from '../domain/notation/MusicXmlParser.js';
 import {
   SketchEditing,
   ROOM_IN_A_SKETCH,
@@ -91,6 +64,10 @@ import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { SliceOnTheRuler } from './sliceOnTheRuler.js';
 import { KeysOnTheStrip } from './keysOnTheStrip.js';
+import { MusicOfTheDrawing } from './musicOfTheDrawing.js';
+import { SketchesList } from './sketchesList.js';
+import { PageWrittenDown } from './pageWrittenDown.js';
+import { TakesSheet } from './takesSheet.js';
 import { OtherHandsMarker } from './otherHandsMarker.js';
 import { ListeningToThePiece } from './listeningToThePiece.js';
 import { ReplayOfTheRun } from './replayOfTheRun.js';
@@ -108,7 +85,7 @@ import { ModesSheet } from './modesSheet.js';
 import { SoundSettings } from './soundSettings.js';
 import { MetronomeOnThePage } from './metronomeOnThePage.js';
 import { PlacesInThePiece } from './placesInThePiece.js';
-import { countOf, howMuchIsWritten, whyAScoreWasRefused } from './inWords.js';
+import { countOf, whyAScoreWasRefused, BEGIN_A_SKETCH_OF_A_TAKE } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import { ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
 
@@ -232,19 +209,9 @@ function repeatGapMs(count: number): number {
   return Math.max(30, 150 - 12 * (count - 1));
 }
 
-/**
- * How often the keep pill's counter is redrawn while a take is open.
- *
- * It counts in whole seconds, so half of one is close enough that the number
- * is never visibly stale, and it costs nothing: the timer only exists between
- * the first thing the keyboard does and the silence that closes the take.
- */
-const TAKE_COUNTER_MS = 500;
-
 import type { Unsubscribe } from '../shared/EventEmitter.js';
 import { fillSelect, requireElement, isFormControl } from './dom.js';
-import { VERSIONS_ICON } from './icons.js';
-import { theDayItWas, whenItWas } from './moments.js';
+import { PAUSE_ICON, PLAY_ICON } from './icons.js';
 import { DRUM_KIT, theDrumOf, theNotesAndTheDrumsSwapped } from '../domain/midi/drums.js';
 import { takeWithTheDrumLoopsKeptInStep } from '../domain/midi/drumLoops.js';
 import { DrumLoopEditing } from './drumLoopEditing.js';
@@ -259,26 +226,6 @@ import { LEFT_HAND_STAFF, RIGHT_HAND_STAFF, handsAfterToggling, handsPlaying, ne
 /** The viewer's Back button as a rewind, and as a stop. */
 const REWIND_ICON = 'M6 6h2v12H6zM9.5 12l8.5 6V6z';
 const STOP_ICON = 'M6 6h12v12H6z';
-
-/** A loudness MIDI can strike a note at: 1 to 127, since nought is no note. */
-
-/** What the pencil says where it begins a sketch of a take: in its viewer, and on the page written from it. */
-const BEGIN_A_SKETCH_OF_A_TAKE = 'Begin a sketch of this recording to edit; the recording stays as it was played';
-
-/**
- * A dynamic as its flag says it: its level, after a hairpin opening or
- * closing towards it where it is reached gradually from the one before.
- */
-function theNameOfTheDynamic(
-  dynamic: { readonly atMs: number; readonly level: DynamicLevel; readonly gradually?: true },
-  dynamics: readonly { readonly atMs: number; readonly level: DynamicLevel }[],
-): string {
-  const from = dynamics.filter((each) => each.atMs < dynamic.atMs).pop();
-  if (dynamic.gradually !== true || from === undefined) {
-    return dynamic.level;
-  }
-  return `${DYNAMIC_LEVELS.indexOf(dynamic.level) > DYNAMIC_LEVELS.indexOf(from.level) ? '<' : '>'} ${dynamic.level}`;
-}
 
 /** How the way a chord is broken is said on its button. */
 const ARPEGGIO_WAYS: Readonly<Record<ArpeggioWay, string>> = {
@@ -518,65 +465,6 @@ function parseReadAhead(value: string): number | null {
   return Number.isFinite(steps) ? steps : null;
 }
 
-/**
- * A take as a MIDI file. Written from the events, never stored as bytes: the
- * performance is the kept thing and the file is derived from it, the same way
- * the printed MusicXML is derived from an `Exercise`. In the bars of the click
- * it was played to, where it was played to one, and otherwise in those a
- * sketch of it begins in: see `theTakeAsWritten`.
- */
-function theTakeAsAFile(take: StoredTake): Uint8Array {
-  return thePlayingAsAFile(theTakeAsWritten(take), takeName(take.savedAtMs));
-}
-
-/**
- * A take with the beats it is written down in: the click it was played to,
- * or, played without one, common time at 120 from its first note - the bars a
- * sketch of it begins in (`theBeatsToBeginIn`), so its file, its score and
- * its sketch agree about where every bar is.
- */
-function theTakeAsWritten(take: StoredTake): StoredTake {
-  return { ...take, beats: theBeatsToBeginIn(take.events, take.beats) };
-}
-
-/** Some playing as a MIDI file, in the bars of its click where it has one, and in its key where it has one. */
-function thePlayingAsAFile(
-  playing: {
-    readonly events: readonly MidiFileEvent[];
-    readonly beats: readonly HeardBeat[];
-    readonly key?: SketchKey;
-  },
-  name: string,
-): Uint8Array {
-  const key = playing.key;
-  return writeMidiFile(playing.events, {
-    trackName: name,
-    beats: playing.beats,
-    ...(key === undefined ? {} : { key: { fifths: key.fifths, minor: key.mode === 'minor' } }),
-  });
-}
-
-/** The moment it was kept, which is the only name a take has until it earns one. */
-function takeName(savedAtMs: number): string {
-  const at = new Date(savedAtMs);
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
-}
-
-/** A take's name as a score on the shelf, which goes by name: so to the second, and dated. */
-function takeTitle(savedAtMs: number): string {
-  return `Take ${whenItWas(savedAtMs)}`;
-}
-
-function takeFileName(savedAtMs: number): string {
-  const at = new Date(savedAtMs);
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return (
-    `take-${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}` +
-    `-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`
-  );
-}
-
 const THEME_LABELS: Readonly<Record<Theme, string>> = {
   system: 'System',
   light: 'Light',
@@ -602,10 +490,6 @@ function readPlayedNotes(value: string): PlayedNoteDisplay {
     ? (value as PlayedNoteDisplay)
     : 'live';
 }
-
-/** The transport icons, as one path each so only the `d` has to change. */
-const PLAY_ICON = 'M8 5l11 7-11 7z';
-const PAUSE_ICON = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
 
 /** Note size, in the same steps the slider offers. */
 const ZOOM_STEP_PERCENT = 5;
@@ -712,12 +596,6 @@ export class AppView {
   private tempoRedraw: ReturnType<typeof setTimeout> | null = null;
 
   private survivalTick: ReturnType<typeof setInterval> | null = null;
-  /** Which take the transport is showing, playing or not. */
-  private selectedTakeId: string | null = null;
-  /** The take being watched on the keys, and its presses; see `watchTheTakeOnTheKeys`. */
-  takeOnTheKeys: { readonly id: string; readonly keys: TakeOnTheKeys } | null = null;
-  /** Follows a sounding take, so the slider says where it has got to. */
-  private takeTick: ReturnType<typeof setInterval> | null = null;
   private rollTick: ReturnType<typeof setInterval> | null = null;
   /** A frame asked for to redraw the map's box, and not yet arrived. */
   private mapFrame: number | null = null;
@@ -736,15 +614,13 @@ export class AppView {
   readonly circleDrawing: SVGSVGElement;
   /** The octave of keys under it, by their pitch. */
   readonly circleKeys: ReadonlyMap<number, HTMLElement>;
-  /** The frame the keys under a take or a run shown again are next lit in, while it sounds. */
-  private keysFrame: number | null = null;
   /**
    * Where the marker was last put on the drawing, which Back returns the head
    * to; the beginning until it is put anywhere.
    */
   rollPlacedAtMs = 0;
   /** Which of the scores sheet's two lists it shows; see `showTheList`. */
-  private scoresListShown: 'scores' | 'sketches' | 'solfege' = 'scores';
+  scoresListShown: 'scores' | 'sketches' | 'solfege' = 'scores';
   /** How tall a row is, and the ruler and the pedal lane, as last measured. */
   rollLook = { rowPx: 13, rulerTallPx: 0, chordsTallPx: 0, pedalTallPx: 0 };
   /** The colours it is painted in, read off the stylesheet once and again when those change. */
@@ -791,12 +667,6 @@ export class AppView {
   private readonly drumsDown: number[] = [];
   /** The stretch of the run the map down the side last marked, to mark again when a key sounds. */
   private pitchWindow: { readonly fromShare: number; readonly widthShare: number } | null = null;
-  /** The sketch the score on the page was written down from, as it was then, and the score it gave. */
-  private theSketchOnThePage: { readonly sketch: StoredSketch; readonly exercise: Exercise } | null = null;
-  /** The take the score on the page was written down from, and the score it gave. */
-  private theTakeOnThePage: { readonly takeId: string; readonly exercise: Exercise } | null = null;
-  /** The sketch whose name is being written over, while it is. */
-  private sketchBeingRenamed: string | null = null;
   /**
    * Where the head stands while nothing is sounding, in milliseconds.
    *
@@ -806,8 +676,6 @@ export class AppView {
    * from, which is what makes a tap on the grid mean anything at all.
    */
   rollAtMs = 0;
-  /** The sketch and the key the head was last found in, so it is followed into another only when it gets there. */
-  private keyAtTheHeadFollowed = '';
 
   /**
    * The notes last copied in this page, for the paste button where the
@@ -896,8 +764,6 @@ export class AppView {
 
   /** How far down the notes of a sketch were looked at, while its drums are written: see `writeTheDrums`. */
   private notesLookedAtFrom: number | null = null;
-  /** Pending redraw of the keep pill: the counter, and the silence closing. */
-  private silenceWatch: ReturnType<typeof setTimeout> | null = null;
   /** Whether the reader has already been given this page. */
   hasLooked = false;
 
@@ -1410,6 +1276,10 @@ export class AppView {
   readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
   readonly sliceOnTheRuler = new SliceOnTheRuler(this);
   readonly keysOnTheStrip = new KeysOnTheStrip(this);
+  readonly musicDrawn = new MusicOfTheDrawing(this);
+  readonly sketchesList = new SketchesList(this);
+  readonly writtenDown = new PageWrittenDown(this);
+  readonly takesSheet = new TakesSheet(this);
   readonly otherHandsMarker = new OtherHandsMarker(this);
   readonly listening = new ListeningToThePiece(this);
   readonly replay = new ReplayOfTheRun(this);
@@ -1429,7 +1299,7 @@ export class AppView {
   readonly places = new PlacesInThePiece(this);
   /** The loops of a sketch's drums, drawn and pulled: see `DrumLoopEditing`. */
   readonly drumLoops = new DrumLoopEditing(this);
-  private readonly sketchVersionsSheet = new SketchVersionsSheet(this);
+  readonly sketchVersionsSheet = new SketchVersionsSheet(this);
   private readonly drivesNewerCopy = new DrivesNewerCopy(this);
 
   constructor(runtime: AppRuntime, doc: Document = document) {
@@ -1963,8 +1833,8 @@ export class AppView {
     void this.runtime.webMidi.connect();
     this.syncControlsFromSettings();
     this.updateButtons('idle');
-    this.describeTake();
-    this.renderTakes();
+    this.takesSheet.describeTake();
+    this.takesSheet.renderTakes();
     this.soundSettings.bindTheKnobs();
     this.todaysPractice.countTheTime();
     await this.openWhatWasAskedFor();
@@ -2036,7 +1906,7 @@ export class AppView {
       sketch !== null &&
       (wanted === 'lastSketch' || (wanted === 'lastOfAll' && (lastRead === null || sketch.atMs > lastRead.openedAtMs)))
     ) {
-      await this.openTheSketchToEdit(sketch.sketch.id);
+      await this.sketchesList.openTheSketchToEdit(sketch.sketch.id);
       this.scoresListShown = 'sketches';
       return;
     }
@@ -2068,10 +1938,7 @@ export class AppView {
       this.tempoRedraw = null;
     }
     this.todaysPractice.letGo();
-    if (this.takeTick !== null) {
-      clearInterval(this.takeTick);
-      this.takeTick = null;
-    }
+    this.takesSheet.letGo();
     if (this.rollTick !== null) {
       clearInterval(this.rollTick);
       this.rollTick = null;
@@ -2080,19 +1947,11 @@ export class AppView {
     this.listening.letGo();
     this.forgetTheMapFrame();
     this.fallingLane.letGo();
-    if (this.keysFrame !== null) {
-      this.doc.defaultView?.cancelAnimationFrame(this.keysFrame);
-      this.keysFrame = null;
-    }
     this.rollNavigation.stopTheFling();
     this.driveSyncing.dispose();
     if (this.survivalTick !== null) {
       clearInterval(this.survivalTick);
       this.survivalTick = null;
-    }
-    if (this.silenceWatch !== null) {
-      clearTimeout(this.silenceWatch);
-      this.silenceWatch = null;
     }
     this.otherHandsMarker.stopTheOtherHandsMarker();
     // Given back before the page goes, or they are swallowed from whatever the
@@ -2177,7 +2036,7 @@ export class AppView {
    * and it is not worth a line across the music: the page says which piece
    * opened by printing its name in the corner.
    */
-  private sayWhatTheFileLeftOut(exercise: Exercise, warnings: readonly ImportWarning[]): void {
+  sayWhatTheFileLeftOut(exercise: Exercise, warnings: readonly ImportWarning[]): void {
     for (const warning of warnings) {
       reportToTheConsole(`Opening ${exercise.title}:`, warning.detail);
     }
@@ -2475,23 +2334,7 @@ export class AppView {
 
     this.places.listen();
 
-    this.listen(this.el.focusSketch, 'click', () => {
-      const onThePage = this.theSketchOfThePage();
-      if (onThePage !== null) {
-        this.showTheSketch(onThePage.sketch.id);
-        return;
-      }
-      // A take's page: the sketch begins in the bars the page was written
-      // in, so from now on the page is the sketch's, written again from it
-      // when the editor shuts.
-      const takeId = this.theTakeOfThePage();
-      const exercise = this.runtime.controller.openedExercise;
-      const sketch = takeId === null ? null : this.beginASketchOf(takeId);
-      if (sketch !== null && exercise !== null) {
-        this.theSketchOnThePage = { sketch, exercise };
-        this.showThePencilBesideThePills();
-      }
-    });
+    this.writtenDown.listen();
     this.listen(this.el.focusRoll, 'click', () => {
       this.showTheScoreRoll();
     });
@@ -2749,18 +2592,7 @@ export class AppView {
       this.applyInputSettings(true);
     });
 
-    this.listen(this.el.focusKeep, 'click', () => {
-      this.keepTake();
-    });
-
-    this.listen(this.el.focusRecordEye, 'click', () => {
-      const open = this.el.focusRecord.dataset['open'] !== 'true';
-      this.el.focusRecord.dataset['open'] = String(open);
-      this.el.focusRecordEye.setAttribute('aria-expanded', String(open));
-      const label = open ? 'Hide what can be kept' : 'Show what can be kept';
-      this.el.focusRecordEye.title = label;
-      this.el.focusRecordEye.setAttribute('aria-label', label);
-    });
+    this.takesSheet.listen();
 
     this.listen(this.el.scoresClear, 'click', () => {
       const kept = this.runtime.scores.list().length;
@@ -2771,27 +2603,8 @@ export class AppView {
       });
     });
 
-    this.listen(this.el.takesClear, 'click', () => {
-      const kept = this.runtime.takes.list().length;
-      void this.askToTypeIt(`Delete ${countOf(kept, 'kept take')}?`).then((yes) => {
-        if (yes) {
-          this.runtime.takes.forget();
-          this.renderTakes();
-        }
-      });
-    });
-
     this.bindSheets();
     this.backup.bindBackup();
-    this.bindTakeTransport();
-
-    this.subscriptions.push(
-      // Everything that was played is filed, whether or not the reader
-      // reached for a button - see `TakeOnOffer`.
-      this.runtime.takeOnOffer.events.on('filed', () => {
-        this.renderTakes();
-      }),
-    );
 
     this.listen(this.el.preview, 'input', () => {
       this.el.previewValue.value = this.el.preview.value;
@@ -3872,7 +3685,7 @@ export class AppView {
         // A score opened or a page generated: the corner is about the second.
         this.ladder.showTheRung();
         // Another score on the page is no sketch's.
-        this.showThePencilBesideThePills();
+        this.writtenDown.showThePencilBesideThePills();
         this.solfege.showWhatIsPlayedBack(exercise);
         this.solfege.askToNameIt(exercise);
       }),
@@ -4207,7 +4020,7 @@ export class AppView {
     // While a sketch's drums are written, the letters of the computer
     // keyboard strike them, heard as its notes are: see `PAD_KEYS`.
     this.runtime.computerKeyboard.strikeThePadsWith({
-      inUse: () => !this.el.sheetRoll.hidden && this.theDrumsAreWritten(),
+      inUse: () => !this.el.sheetRoll.hidden && this.musicDrawn.theDrumsAreWritten(),
       strike: (pad, velocity, atMs) => {
         const drum = DRUM_KIT[pad];
         if (drum === undefined) {
@@ -4310,7 +4123,7 @@ export class AppView {
     const handler = (event: MidiEvent): void => {
       // Before the mute check: the recorder hears everything the keyboard
       // does, and silencing the monitor is not a decision to stop capturing.
-      this.describeTake();
+      this.takesSheet.describeTake();
       // Before the mute check, and not inside it: that the pedal was *heard*
       // is not part of hearing the notes. A reader whose keyboard makes its
       // own sound turns the monitor off - which is the whole point of the
@@ -4736,86 +4549,6 @@ export class AppView {
   }
 
   /**
-   * Keeps what was just played, and offers it in the list.
-   *
-   * The recorder has been running since the page opened, so this button is
-   * not a start: by the time an idea is worth keeping it has already been
-   * played, and a Record button would arrive after the thing it was for.
-   */
-  private keepTake(): void {
-    if (this.runtime.takeOnOffer.keep() === null) {
-      return;
-    }
-    this.renderTakes();
-    this.describeTake();
-  }
-
-  /**
-   * How much playing the buttons are offering to keep, if any.
-   *
-   * Two buttons, one recorder: the desk one and the one beside the fullscreen
-   * bar say the same number because they are reading the same thing, not
-   * because someone remembered to update both.
-   */
-  private describeTake(): void {
-    const recorder = this.runtime.recorder;
-    const ms = recorder.takeRunningMs;
-    const playing = recorder.takeIsOnOffer;
-    // Whether the next key press would go on with this take or begin the
-    // next one. Shown rather than left to be learnt: the reader who wanted a
-    // clean take was waiting out a silence they could not see, and counting
-    // seconds under their breath is not a thing a page should ask of anyone.
-    const open = playing && !recorder.takeIsSealed;
-    const title = !playing
-      ? 'Play something and this keeps it.'
-      : open
-        ? 'Keeps what you have just played, back to the last pause. Playing on adds to it.'
-        : 'Already among the takes, until newer ones push it out: this keeps it for good. ' +
-          'The next key you press starts a new take.';
-
-    this.el.focusKeep.disabled = !playing;
-    this.el.focusKeepText.textContent = playing ? clockTime(ms) : 'Keep';
-    this.el.focusKeep.title = title;
-    this.el.focusKeep.dataset['recording'] = String(open);
-
-    this.watchForTheSilence();
-  }
-
-  /**
-   * Redraws the pill once the silence that ends a take has run out.
-   *
-   * One timer, set for the moment it matters rather than a heartbeat that
-   * asks four times a second all day. The recorder keeps no clock of its own
-   * - that is what lets a whole session be replayed in a test - so counting
-   * the silence out is the page's job, and it only has to be done once per
-   * stretch of playing.
-   */
-  private watchForTheSilence(): void {
-    if (this.silenceWatch !== null) {
-      clearTimeout(this.silenceWatch);
-      this.silenceWatch = null;
-    }
-    const recorder = this.runtime.recorder;
-    const quiet = recorder.silenceSoFarMs;
-    if (quiet === null || quiet >= recorder.silenceMs) {
-      return;
-    }
-    // Whichever comes first: the next second of the counter, or the moment
-    // the silence seals the take. One timer answers both, and neither is a
-    // heartbeat that goes on asking all day - it stops the moment the take
-    // is closed and starts again on the next thing the keyboard does.
-    const until = Math.min(TAKE_COUNTER_MS, recorder.silenceMs - quiet + 50);
-    this.silenceWatch = setTimeout(() => {
-      this.silenceWatch = null;
-      // The silence has ended the take if this is the last of the waiting,
-      // and it goes onto the list now rather than when the next key is
-      // pressed - which may be never, if the page is closed first.
-      this.runtime.takeOnOffer.fileItIfItHasEnded();
-      this.describeTake();
-    }, until);
-  }
-
-  /**
    * Raises and drops the sheets, from either place that can reach them.
    *
    * The lists live in one place and are opened from two, which is the whole
@@ -4830,8 +4563,8 @@ export class AppView {
         [this.el.focusTakes],
         () => {
           // The list takes its transport back, and goes on playing what it played.
-          this.letGoOfTheTakeOnTheKeys();
-          this.renderTakes();
+          this.takesSheet.letGoOfTheTakeOnTheKeys();
+          this.takesSheet.renderTakes();
         },
       ],
       [
@@ -4921,19 +4654,12 @@ export class AppView {
       });
     }
 
-    this.listen(this.el.takesKeptOnly, 'change', () => {
-      this.renderTakes();
-    });
-
     this.listen(this.el.scoresAdd, 'click', () => {
       // One picker, so a score opened from here is a score opened, with the
       // same reading and the same warnings.
       this.el.scoreFile.click();
     });
 
-    this.listen(this.el.takesClose, 'click', () => {
-      this.el.sheetTakes.hidden = true;
-    });
     this.listen(this.el.scoresClose, 'click', () => {
       this.el.sheetScores.hidden = true;
     });
@@ -4943,21 +4669,7 @@ export class AppView {
     this.listen(this.el.rollClose, 'click', () => {
       this.closeTheRoll();
     });
-    this.listen(this.el.rollTitle, 'click', () => {
-      this.beginRenamingTheSketch();
-    });
-    this.listen(this.el.rollRename, 'keydown', (event) => {
-      const key = (event as KeyboardEvent).key;
-      if (key === 'Enter' || key === 'Escape') {
-        // Escape leaves the name, and not the sheet as well.
-        event.preventDefault();
-        event.stopPropagation();
-        this.endRenamingTheSketch(key === 'Enter');
-      }
-    });
-    this.listen(this.el.rollRename, 'blur', () => {
-      this.endRenamingTheSketch(true);
-    });
+    this.sketchesList.listen();
     this.repaintTheRollWhenTheScreenChanges();
     this.listen(this.el.rollOptionsClose, 'click', () => {
       this.el.sheetRollOptions.hidden = true;
@@ -5055,9 +4767,9 @@ export class AppView {
       if (showing?.sketch !== undefined) {
         this.editTheSketch(!showing.sketch.editing);
       } else if (showing?.recording !== undefined) {
-        this.beginASketchOf(showing.recording);
+        this.sketchesList.beginASketchOf(showing.recording);
       } else if (showing?.isScore === true) {
-        this.beginASketchOfTheScore();
+        this.sketchesList.beginASketchOfTheScore();
       }
     });
     this.chosenNotes.listenToTheLoudness();
@@ -5080,18 +4792,6 @@ export class AppView {
       this.showTheList('solfege');
     });
     this.solfege.listenToTheList();
-    this.listen(this.el.sketchesNew, 'click', () => {
-      const now = Date.now();
-      const sketch = this.runtime.sketches.begin(
-        { events: [], beats: [] },
-        `Sketch, ${theDayItWas(now)}`,
-        now,
-        undefined,
-        this.runtime.controller.settings.yourName,
-      );
-      this.renderSketches();
-      this.showTheSketch(sketch.id);
-    });
     this.listen(this.el.rollDelete, 'click', () => {
       this.sketchEditing.deleteTheChosenKeys();
     });
@@ -5301,341 +5001,6 @@ export class AppView {
   }
 
   /**
-   * The transport under the kept list: play, where we are, and how long.
-   *
-   * The reading is polled while something is sounding, because the player
-   * keeps no counter to be told about - it works out where it is from the
-   * clock, so that what is shown cannot drift from what is heard. Polling is
-   * the price of that and it is the cheaper half of the bargain.
-   */
-  private bindTakeTransport(): void {
-    const player = this.runtime.takePlayer;
-
-    this.listen(this.el.takePlay, 'click', () => {
-      if (player.playing !== null) {
-        player.pause();
-      } else if (this.selectedTakeId !== null) {
-        // From the top when it is already at the end. Pressing play on a
-        // finished take otherwise plays the nothing that is left of it, so
-        // the reader had to drag the slider back before it would do anything.
-        const from = player.positionMs >= player.durationMs ? 0 : player.positionMs;
-        this.playTake(this.selectedTakeId, from);
-      }
-      this.describeTakeTransport();
-    });
-
-    this.listen(this.el.takeScrub, 'input', () => {
-      player.seek(momentOfTheScrubBar(this.takeScrubBar, player.durationMs));
-      this.describeTakeTransport();
-    });
-
-    this.listening.listen();
-
-    this.replay.listen();
-
-    // Shut with the sheet: a take going on playing behind a closed list is a
-    // sound with nothing on the page to stop it.
-    this.listen(this.el.takesClose, 'click', () => {
-      player.stop();
-      this.describeTakeTransport();
-    });
-
-    this.listen(this.el.takeOnTheKeys, 'click', () => {
-      this.watchTheTakeOnTheKeys();
-    });
-    this.listen(this.el.takeOffTheKeys, 'click', () => {
-      player.stop();
-      this.letGoOfTheTakeOnTheKeys();
-    });
-  }
-
-  /**
-   * Shows the take chosen in the list on the keys: lit as it is played, its
-   * notes falling onto them over the page, and its transport with it, just
-   * above the bar - where the slider is dragged to any moment of it.
-   *
-   * The page stays: a reader who plays from the score with no frame at all
-   * keeps the recording, and looks at what they played against what is
-   * printed. How much of the keys and notes is shown is the keyboard's button,
-   * as for everything else that falls.
-   */
-  private watchTheTakeOnTheKeys(): void {
-    const id = this.selectedTakeId;
-    const take = id === null ? null : this.runtime.takes.find(id);
-    if (id === null || take === null) {
-      return;
-    }
-    const player = this.runtime.takePlayer;
-    this.replay.endTheReplay();
-    this.el.sheetTakes.hidden = true;
-    this.takeOnTheKeys = { id, keys: theTakeOnTheKeys(take.events, take.durationMs) };
-    this.doc.body.dataset['takeOnKeys'] = 'true';
-    this.el.takeOnKeys.append(this.el.takeTransport);
-    this.el.takeOnKeys.hidden = false;
-    this.keysOnThePage.applyKeyboardVisibility();
-    // Going at once, from where the list had it - asking to watch it is asking
-    // to see it played.
-    const from = player.positionMs < player.durationMs ? player.positionMs : 0;
-    this.playTake(id, from);
-  }
-
-  /**
-   * Puts the take away from the keys and gives the list its transport back.
-   * Whatever is playing goes on: the list is where it can be stopped.
-   */
-  letGoOfTheTakeOnTheKeys(): void {
-    if (this.takeOnTheKeys === null) {
-      return;
-    }
-    this.takeOnTheKeys = null;
-    delete this.doc.body.dataset['takeOnKeys'];
-    this.el.sheetTakes.querySelector('.sheet__panel')?.append(this.el.takeTransport);
-    this.el.takeOnKeys.hidden = true;
-    this.keysOnThePage.putOut();
-    this.keysOnThePage.applyKeyboardVisibility();
-    this.describeTakeTransport();
-  }
-
-  /**
-   * The take being watched as it stands at the player's moment: its keys lit,
-   * and the notes moved there - falling while it plays, and painted once where
-   * it is held, so a take dragged to a moment shows that moment.
-   */
-  private showTheTakeOnTheKeys(): void {
-    if (this.takeOnTheKeys === null) {
-      return;
-    }
-    this.lightTheTakesKeys();
-    this.letTheKeysFollow();
-    this.fallingLane.sayWhetherNotesFall();
-    if (this.fallingLane.notesAreFalling) {
-      this.fallingLane.letTheNotesFall();
-    } else if (!this.el.replayKeys.hidden && this.runtime.controller.settings.keysShown === 'falling-notes') {
-      this.fallingLane.paintTheFallingNotes();
-    }
-  }
-
-  /** The keys of the take being watched lit as they stand at the player's moment. */
-  private lightTheTakesKeys(): void {
-    const watched = this.takeOnTheKeys;
-    if (watched === null) {
-      return;
-    }
-    const at = this.runtime.takePlayer.positionMs;
-    const down = theTakesKeysAt(watched.keys, at);
-    lightTheKeys(
-      this.keysOnThePage.replayKeyboard,
-      new Map<number, KeyLight>(down.map((midi) => [midi, 'heard'])),
-      theTakesPedalAt(watched.keys, at),
-    );
-    if (down.length > 0) {
-      keepInView(this.keysOnThePage.replayKeyboard, Math.min(...down));
-    }
-  }
-
-  /**
-   * Lights the keys under a take or a run shown again a frame at a time while
-   * it sounds, and stops where it stops.
-   *
-   * The timer that hands the notes to the instrument wakes only every
-   * `TAKE_TICK_MS`, and a key lit there went down anything up to that long
-   * after its note was heard - behind the sound, and behind the notes falling
-   * onto it, which are drawn every frame. Each frame asks the player again,
-   * so the keys stop with the music however it was stopped.
-   */
-  letTheKeysFollow(): void {
-    const view = this.doc.defaultView;
-    if (
-      !this.keysFollowThePlayer ||
-      this.keysFrame !== null ||
-      view === null ||
-      typeof view.requestAnimationFrame !== 'function'
-    ) {
-      return;
-    }
-    const frame = (): void => {
-      this.keysFrame = null;
-      if (!this.keysFollowThePlayer) {
-        return;
-      }
-      if (this.takeOnTheKeys !== null) {
-        this.lightTheTakesKeys();
-      } else {
-        this.replay.showTheReplaysKeys(this.runtime.takePlayer.positionMs);
-      }
-      this.keysFrame = view.requestAnimationFrame(frame);
-    };
-    this.keysFrame = view.requestAnimationFrame(frame);
-  }
-
-  /** Whether a take watched on the keys, or a run shown again, is sounding now. */
-  private get keysFollowThePlayer(): boolean {
-    const watched = this.takeOnTheKeys;
-    return (
-      (watched !== null && this.runtime.takePlayer.playing === watched.id) ||
-      (watched === null && this.replay.replayIsSounding)
-    );
-  }
-
-  /** Starts a take and follows it until it stops. */
-  private playTake(id: string, fromMs = 0): void {
-    const take = this.runtime.takes.find(id);
-    if (take === null) {
-      return;
-    }
-    // Another take than the one on the keys takes the player from under it.
-    if (this.takeOnTheKeys !== null && this.takeOnTheKeys.id !== id) {
-      this.letGoOfTheTakeOnTheKeys();
-    }
-    this.selectedTakeId = id;
-    // At its own speed. The shelf offers no speed of its own, so a take played
-    // after the picture was slowed would come out slow with nothing on screen
-    // to explain it - one player, two places asking it for something.
-    this.runtime.takePlayer.setSpeed(1);
-    this.runtime.takePlayer.play(id, take.events, fromMs);
-    if (this.takeTick === null) {
-      this.takeTick = setInterval(() => this.followTake(), TAKE_TICK_MS);
-    }
-    this.describeTakeTransport();
-  }
-
-  private followTake(): void {
-    const player = this.runtime.takePlayer;
-    // Hands over the next slice of the take before drawing where it has got
-    // to: the drawing can wait a frame, the sound cannot.
-    player.pump();
-    if (player.finished) {
-      player.pause();
-    }
-    if (player.playing === null && this.takeTick !== null) {
-      clearInterval(this.takeTick);
-      this.takeTick = null;
-    }
-    this.describeTakeTransport();
-  }
-
-  /** The takes' slider and the times either side of it. */
-  private get takeScrubBar(): ScrubBar {
-    return { position: this.el.takePosition, scrub: this.el.takeScrub, duration: this.el.takeDuration };
-  }
-
-  private describeTakeTransport(): void {
-    const player = this.runtime.takePlayer;
-    const take = this.selectedTakeId === null ? null : this.runtime.takes.find(this.selectedTakeId);
-    this.el.takeTransport.hidden = take === null;
-    if (take === null) {
-      return;
-    }
-
-    const total = player.durationMs > 0 ? player.durationMs : take.durationMs;
-    describeTheScrubBar(this.takeScrubBar, player.positionMs, total);
-
-    const sounding = player.playing !== null;
-    this.el.takePlayIcon.setAttribute('d', sounding ? PAUSE_ICON : PLAY_ICON);
-    const label = sounding ? 'Pause' : 'Play';
-    this.el.takePlay.title = label;
-    this.el.takePlay.setAttribute('aria-label', label);
-    this.showTheTakeOnTheKeys();
-  }
-
-  renderTakes(): void {
-    const all = this.runtime.takes.list();
-    const takes = this.el.takesKeptOnly.checked
-      ? all.filter((take) => take.shelf === 'kept')
-      : all;
-    this.el.takesEmpty.hidden = takes.length > 0;
-    // A take deleted takes the pencil off the page written from it.
-    this.showThePencilBesideThePills();
-    this.el.takesEmpty.textContent =
-      all.length > 0 && takes.length === 0
-        ? 'Nothing kept for good yet. The star on a row puts it out of reach of the tidying.'
-        : 'Nothing kept yet. Play something and keep it from the bar.';
-    this.el.takesClear.disabled = all.length === 0;
-    // The opener counts everything, whatever the list is filtered to: it is
-    // saying how much is kept here, not how much is on screen.
-    this.el.takesList.replaceChildren();
-
-    for (const take of takes) {
-      const row = this.doc.createElement('li');
-      const name = this.doc.createElement('span');
-      name.className = 'takes__name';
-      name.textContent = `${takeName(take.savedAtMs)} · ${clockTime(take.durationMs)} · ${countOf(take.noteCount, 'note')}`;
-
-      if (take.shelf === 'recent') {
-        name.classList.add('takes__name--recent');
-      }
-
-      const hear = this.doc.createElement('button');
-      hear.type = 'button';
-      hear.textContent = '▶';
-      hear.title = 'Play this take';
-      hear.setAttribute('aria-label', `Play the take from ${takeName(take.savedAtMs)}`);
-      this.listen(hear, 'click', () => this.playTake(take.id));
-
-      const look = this.doc.createElement('button');
-      look.type = 'button';
-      look.textContent = '▦';
-      look.title = 'Look at this take';
-      look.setAttribute('aria-label', `Look at the take from ${takeName(take.savedAtMs)}`);
-      this.listen(look, 'click', () => this.showTheTake(take.id));
-
-      const write = this.doc.createElement('button');
-      write.type = 'button';
-      write.textContent = 'Score';
-      write.className = 'takes__score';
-      // Played without the click, it is written in the bars a sketch of it
-      // would begin in, which the reader can count again in the sketch.
-      write.title = barsAreHeardIn(take.beats)
-        ? 'Write this take down as a score, in the bars of the click it was played to'
-        : 'Write this take down as a score, in common time at 120 from its first note: it was played without the click';
-      write.setAttribute('aria-label', write.title);
-      this.listen(write, 'click', () => void this.writeTheTakeDown(take.id));
-
-      const save = this.doc.createElement('button');
-      save.type = 'button';
-      save.textContent = 'MIDI';
-      save.title = 'Save this take as a MIDI file';
-      this.listen(save, 'click', () => this.exportTake(take.id));
-
-      const kept = take.shelf === 'kept';
-      const promote = this.doc.createElement('button');
-      promote.type = 'button';
-      promote.textContent = kept ? '★' : '☆';
-      // Both ways: a reader who kept one by mistake has to be able to say so,
-      // and putting it back is not deleting it - only letting the tidying
-      // reach it again.
-      promote.title = kept
-        ? 'Kept for good. Press to let the tidying reach it again.'
-        : 'Keep this one for good, out of reach of the tidying.';
-      promote.setAttribute(
-        'aria-label',
-        kept ? 'Stop keeping this take for good' : 'Keep this take for good',
-      );
-      this.listen(promote, 'click', () => {
-        this.runtime.takes.setShelf(take.id, kept ? 'recent' : 'kept');
-        this.renderTakes();
-      });
-
-      const remove = this.doc.createElement('button');
-      remove.type = 'button';
-      remove.textContent = '×';
-      remove.title = 'Delete this take';
-      remove.setAttribute('aria-label', `Delete the take from ${takeName(take.savedAtMs)}`);
-      this.listen(remove, 'click', () => {
-        void this.askToDelete(`Delete the take from ${takeName(take.savedAtMs)}?`).then((yes) => {
-          if (yes) {
-            this.runtime.takes.remove(take.id);
-            this.renderTakes();
-          }
-        });
-      });
-
-      row.append(name, hear, look, write, promote, save, remove);
-      this.el.takesList.append(row);
-    }
-  }
-
-  /**
    * Shows one of the three lists of the scores sheet: the scores kept, with
    * the means of finding and adding them, the sketches being written, or the
    * exercises a music school sets.
@@ -5664,260 +5029,10 @@ export class AppView {
     if (scores) {
       this.scoreShelf.renderScores();
     } else if (sketches) {
-      this.renderSketches();
+      this.sketchesList.renderSketches();
     } else {
       this.solfege.setTheSolfegeListAsItWasLeft();
     }
-  }
-
-  renderSketches(): void {
-    const sketches = this.runtime.sketches.list();
-    this.el.sketchesEmpty.hidden = this.scoresListShown !== 'sketches' || sketches.length > 0;
-    this.el.sketchesList.replaceChildren();
-    for (const sketch of sketches) {
-      const row = this.doc.createElement('li');
-      const name = this.doc.createElement('span');
-      name.className = 'takes__name';
-      name.textContent = `${sketch.title} · ${howMuchIsWritten(sketch.events)}`;
-      name.title = sketch.title;
-
-      const edit = this.doc.createElement('button');
-      edit.type = 'button';
-      edit.textContent = 'Edit';
-      edit.title = 'Edit this sketch';
-      edit.setAttribute('aria-label', `Edit ${sketch.title}`);
-      this.listen(edit, 'click', () => void this.openTheSketchToEdit(sketch.id));
-
-      const write = this.doc.createElement('button');
-      write.type = 'button';
-      write.textContent = 'Score';
-      write.title = 'Write this sketch down as a score';
-      write.setAttribute('aria-label', `Write ${sketch.title} down as a score`);
-      this.listen(write, 'click', () => void this.writeDownTheSketch(sketch.id, this.el.sheetScores));
-
-      const save = this.doc.createElement('button');
-      save.type = 'button';
-      save.textContent = 'MIDI';
-      save.title = 'Save this sketch as a MIDI file';
-      this.listen(save, 'click', () => {
-        this.runtime.files.save(`${sketch.title}.mid`, thePlayingAsAFile(sketch, sketch.title), 'audio/midi');
-      });
-
-      const saveTheScore = this.doc.createElement('button');
-      saveTheScore.type = 'button';
-      saveTheScore.textContent = 'MusicXML';
-      saveTheScore.title = 'Save this sketch as a MusicXML file, as its score is written';
-      this.listen(saveTheScore, 'click', () => void this.saveTheSketchAsMusicXml(sketch.id));
-
-      // Its earlier versions, in a sheet of their own; dimmed, and saying
-      // when one is kept, while there are none.
-      // An icon, not a word: on a phone the row's words leave its name no room.
-      const kept = this.runtime.sketchVersions.of(sketch.id).length;
-      const versions = this.anIconButton(
-        VERSIONS_ICON,
-        kept === 0
-          ? "Earlier versions of this sketch. None yet: one is kept before it is edited, before the drive's copy is taken over it, and before a version is put back."
-          : `Earlier versions of this sketch, kept on this device: ${String(kept)}`,
-        `Earlier versions of ${sketch.title}`,
-      );
-      if (kept === 0) {
-        versions.dataset['idle'] = 'true';
-      }
-      this.listen(versions, 'click', () => {
-        this.sketchVersionsSheet.open(sketch.id);
-      });
-
-      const remove = this.doc.createElement('button');
-      remove.type = 'button';
-      remove.textContent = '×';
-      remove.title = 'Delete this sketch';
-      remove.setAttribute('aria-label', `Delete ${sketch.title}`);
-      this.listen(remove, 'click', () => {
-        void this.askToTypeIt(`Delete ${sketch.title}?`).then((yes) => {
-          if (yes) {
-            this.runtime.sketches.remove(sketch.id);
-            this.renderSketches();
-            this.showThePencilBesideThePills();
-          }
-        });
-      });
-
-      row.append(name, edit, write, save, saveTheScore, versions, remove);
-      this.el.sketchesList.append(row);
-    }
-    // The drive's list says which of its sketches are here.
-    this.driveSyncing.showTheSketchesOnTheDrive();
-  }
-
-  /**
-   * Saves a sketch as a MusicXML file: the score the Score button writes it
-   * down as, so any program that reads notation opens the bars, the key and
-   * the notes that page shows.
-   */
-  private async saveTheSketchAsMusicXml(id: string): Promise<void> {
-    const sketch = this.runtime.sketches.find(id);
-    if (sketch === null) {
-      return;
-    }
-    try {
-      const { exercise } = await this.theScoreOfThePlaying(sketch, sketch.title);
-      this.runtime.files.save(
-        `${sketch.title}.musicxml`,
-        new TextEncoder().encode(this.runtime.serializer.serialize(exercise)),
-        'application/vnd.recordare.musicxml+xml',
-      );
-    } catch (error) {
-      reportToTheConsole(`Could not save ${sketch.title} as MusicXML.`, error);
-      this.sayInTheMiddle(`Could not save ${sketch.title} as MusicXML. ${whyAScoreWasRefused(error)}`);
-    }
-  }
-
-  /**
-   * The score some playing is written down as: the file it would be saved
-   * as, read the way a chosen MIDI file is.
-   */
-  private async theScoreOfThePlaying(
-    playing: {
-      readonly events: readonly MidiFileEvent[];
-      readonly beats: readonly HeardBeat[];
-      readonly key?: SketchKey;
-      readonly author?: string;
-    },
-    title: string,
-  ): Promise<ImportedScore> {
-    const read = await this.runtime.importer.readFile(thePlayingAsAFile(playing, title).slice().buffer, `${title}.mid`);
-    // Who wrote it, which a MIDI file has no place for.
-    return playing.author === undefined ? read : { ...read, exercise: { ...read.exercise, composer: playing.author } };
-  }
-
-  private exportTake(id: string): void {
-    const take = this.runtime.takes.find(id);
-    if (take === null) {
-      return;
-    }
-    this.runtime.files.save(`${takeFileName(take.savedAtMs)}.mid`, theTakeAsAFile(take), 'audio/midi');
-  }
-
-  /**
-   * Opens a take as a score: the file it would be saved as, read the way a
-   * chosen MIDI file is, so its page is the one any other program opening
-   * that file is given the bars of - the click's, or common time at 120 where
-   * it was played without one.
-   *
-   * Not kept among the scores, for the reason a sketch's page is not: the
-   * take is what is kept, and every take written down was another score in
-   * the list. The pencil beside the pills begins a sketch of it instead.
-   */
-  private async writeTheTakeDown(id: string): Promise<void> {
-    const take = this.runtime.takes.find(id);
-    if (take === null) {
-      return;
-    }
-    const opened = await this.writeDown(theTakeAsWritten(take), takeTitle(take.savedAtMs), this.el.sheetTakes);
-    this.theTakeOnThePage = opened === null ? null : { takeId: take.id, exercise: opened };
-    this.showThePencilBesideThePills();
-  }
-
-  /**
-   * Opens some playing as a score: the file it would be saved as, read the
-   * way a chosen MIDI file is, and not kept among the scores - what it was
-   * written from is what is kept. The sheet it was asked from goes first: the
-   * page is what was asked for.
-   */
-  private async writeDown(
-    playing: {
-      readonly events: readonly MidiFileEvent[];
-      readonly beats: readonly HeardBeat[];
-      readonly key?: SketchKey;
-      readonly author?: string;
-    },
-    title: string,
-    from: HTMLElement,
-  ): Promise<Exercise | null> {
-    from.hidden = true;
-    timeTheStart('score asked for', () => title);
-    try {
-      const { exercise, warnings } = await this.theScoreOfThePlaying(playing, title);
-      await this.pickUpTheFile(exercise);
-      this.sayWhatTheFileLeftOut(exercise, warnings);
-      this.runtime.controller.playOnlyTheScoreOpen();
-      return this.runtime.controller.openedExercise;
-    } catch (error) {
-      reportToTheConsole(`Could not write ${title} down.`, error);
-      this.sayInTheMiddle(`Could not write ${title} down. ${whyAScoreWasRefused(error)}`);
-      return null;
-    }
-  }
-
-  /**
-   * Writes a sketch down on the page, and remembers the page is the sketch's.
-   *
-   * Not kept among the scores: the sketch is what is kept, and a copy of it
-   * there was a second answer to what it says, which the sketch's next change
-   * would leave behind - and, kept by its name, one that a sketch of the same
-   * name wrote over.
-   */
-  private async writeDownTheSketch(id: string, from: HTMLElement): Promise<void> {
-    const sketch = this.runtime.sketches.find(id);
-    if (sketch === null) {
-      return;
-    }
-    this.runtime.sketches.opened(id);
-    const opened = await this.writeDown(sketch, sketch.title, from);
-    this.theSketchOnThePage = opened === null ? null : { sketch, exercise: opened };
-    this.showThePencilBesideThePills();
-  }
-
-  /**
-   * Opens a sketch in the editor, where a sketch is worked on, over it
-   * written down: the page under the editor is the sketch, so shutting the
-   * editor shows it as it was changed there - its sections named, its notes
-   * moved. Over another score's page, what was changed showed nowhere until
-   * the sketch was written down by hand. One with no notes has nothing to
-   * write down, and opens over the page as it is.
-   */
-  private async openTheSketchToEdit(id: string): Promise<void> {
-    if ((this.runtime.sketches.find(id)?.noteCount ?? 0) > 0) {
-      await this.writeDownTheSketch(id, this.el.sheetScores);
-    }
-    this.showTheSketch(id);
-  }
-
-  /**
-   * Shows the pencil beside the pills while the page is a sketch's, to edit
-   * it, or a take's, to begin a sketch of it; and only then.
-   */
-  showThePencilBesideThePills(): void {
-    const ofASketch = this.theSketchOfThePage() !== null;
-    const pencil = ofASketch || this.theTakeOfThePage() !== null;
-    this.el.focusSketch.hidden = !pencil;
-    // And in its place on a score's page, the score in the viewer.
-    this.el.focusRoll.hidden = pencil;
-    this.el.focusSketch.title = ofASketch ? 'Edit this sketch' : BEGIN_A_SKETCH_OF_A_TAKE;
-    this.el.focusSketch.setAttribute('aria-label', this.el.focusSketch.title);
-  }
-
-  /** The take the page was written down from, while the page is still that writing and the take is still kept. */
-  private theTakeOfThePage(): string | null {
-    const onThePage = this.theTakeOnThePage;
-    return onThePage !== null &&
-      onThePage.exercise === this.runtime.controller.openedExercise &&
-      this.runtime.takes.find(onThePage.takeId) !== null
-      ? onThePage.takeId
-      : null;
-  }
-
-  /**
-   * The sketch the page was written down from, while the page is still that
-   * writing and the sketch is still there.
-   */
-  private theSketchOfThePage(): { readonly sketch: StoredSketch; readonly exercise: Exercise } | null {
-    const onThePage = this.theSketchOnThePage;
-    return onThePage !== null &&
-      onThePage.exercise === this.runtime.controller.openedExercise &&
-      this.runtime.sketches.find(onThePage.sketch.id) !== null
-      ? onThePage
-      : null;
   }
 
   /** True while a run is under way, paused included: it is still that run. */
@@ -6354,7 +5469,7 @@ export class AppView {
     // two of everything is the whole of what makes it useless. His: "коли
     // натискається Keep - можеш зробити щоб кнопка становилась disabled".
     this.el.rollKeep.disabled = true;
-    this.renderTakes();
+    this.takesSheet.renderTakes();
   }
 
   /**
@@ -6443,10 +5558,10 @@ export class AppView {
     // The page written from a sketch changed in it is written again, so the
     // page and the sketch never disagree - and begins at the marker once it
     // is, or where it began before.
-    const onThePage = this.theSketchOfThePage();
+    const onThePage = this.writtenDown.theSketchOfThePage();
     const now = onThePage === null ? null : this.runtime.sketches.find(onThePage.sketch.id);
     if (onThePage !== null && now !== null && now !== onThePage.sketch) {
-      void this.writeDownTheSketch(now.id, this.el.sheetRoll).then(() => {
+      void this.writtenDown.writeDownTheSketch(now.id, this.el.sheetRoll).then(() => {
         beginAtThe(bar ?? pageBegan);
       });
       return;
@@ -6499,7 +5614,7 @@ export class AppView {
   /** The sketch shown, as it is kept, where the page is the one written down from it; none otherwise. */
   theSketchShownOnThePage(): StoredSketch | null {
     const sketch = this.theOtherRollShowing?.sketch;
-    return sketch === undefined || this.theSketchOfThePage()?.sketch.id !== sketch.id ? null : this.runtime.sketches.find(sketch.id);
+    return sketch === undefined || this.writtenDown.theSketchOfThePage()?.sketch.id !== sketch.id ? null : this.runtime.sketches.find(sketch.id);
   }
 
   /** Puts the marker of the drawing just shown where a run of the page's music would begin, where the drawing is of it. */
@@ -6546,7 +5661,7 @@ export class AppView {
    * was keeping its time. Lines across free playing would be a metre nobody
    * played claiming to be the one that was.
    */
-  private showTheTake(id: string): void {
+  showTheTake(id: string): void {
     const take = this.runtime.takes.find(id);
     if (take === null) {
       return;
@@ -6582,7 +5697,7 @@ export class AppView {
    */
   private showTheScoreRoll(): void {
     // A page written from a sketch is looked at as the sketch, to be edited.
-    const onThePage = this.theSketchOfThePage();
+    const onThePage = this.writtenDown.theSketchOfThePage();
     if (onThePage !== null) {
       this.showTheSketch(onThePage.sketch.id);
       return;
@@ -6781,21 +5896,6 @@ export class AppView {
     ];
   }
 
-  /**
-   * The key signature a chord named over the drawing is spelled in: a
-   * sketch's where the cursor is; anything else's none, so as chord charts
-   * spell it.
-   */
-  theKeyTheDrawingSpellsIn(): { readonly fifths: number; readonly scale: ScaleName } | null {
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    if (stored === null) {
-      return null;
-    }
-    const key = this.theKeyAtTheHead(stored);
-    return { fifths: key.fifths, scale: theScaleOfTheKey(key) };
-  }
-
   /** Dims the paste where there is nothing to paste: no clipboard to read, and nothing copied here. */
   sayWhetherThereIsAnythingToPaste(): void {
     const canRead = typeof this.doc.defaultView?.navigator?.clipboard?.readText === 'function';
@@ -6814,215 +5914,6 @@ export class AppView {
       [this.el.rollArpeggioDown, 'down'],
       [this.el.rollArpeggioUpAndDown, 'upAndDown'],
     ];
-  }
-
-  /** Where the sketch shown changes key, metre or pace, from its first beat, and what a mark there says: "G major 3/4 ♩=90". */
-  private theMarksOfTheSketchShown(): readonly { readonly atMs: number; readonly says: string }[] {
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    if (stored === null) {
-      return [];
-    }
-    const clicked = theChangesOfTheClick(stored.events, stored.beats);
-    const begins = clicked[0]?.atMs;
-    // The key it begins in at its first bar, and every change of it at its own.
-    const keys = [
-      ...(begins === undefined ? [] : [{ atMs: begins, ...this.theKeyTheSketchBeginsIn(stored) }]),
-      ...theKeyChangesOf(stored.events),
-    ];
-    const dynamics = theDynamicsOf(stored.events);
-    const sections = theSectionsOf(stored.events);
-    const moments = [
-      ...new Set([
-        ...clicked.map((change) => change.atMs),
-        ...keys.map((key) => key.atMs),
-        ...dynamics.map((dynamic) => dynamic.atMs),
-        ...sections.map((section) => section.atMs),
-      ]),
-    ].sort((one, other) => one - other);
-    const near = (one: number, other: number): boolean => Math.abs(one - other) < 1;
-    const marks: { atMs: number; says: string }[] = [];
-    for (const atMs of moments) {
-      if (marks.some((mark) => near(mark.atMs, atMs))) {
-        continue;
-      }
-      const key = keys.find((each) => near(each.atMs, atMs));
-      const change = clicked.find((each) => near(each.atMs, atMs));
-      const dynamic = dynamics.find((each) => near(each.atMs, atMs));
-      const section = sections.find((each) => near(each.atMs, atMs));
-      marks.push({
-        atMs,
-        says: [
-          // A section first, boxed as a score boxes a rehearsal mark.
-          ...(section === undefined ? [] : [`[${section.name}]`]),
-          ...(key === undefined ? [] : [theNameOfTheKey(key)]),
-          ...(change?.metre === undefined ? [] : [`${String(change.metre.beatsInBar)}/${String(change.metre.beatType)}`]),
-          ...(change?.crotchetsPerMinute === undefined ? [] : [`\u2669=${String(change.crotchetsPerMinute)}`]),
-          ...(dynamic === undefined ? [] : [theNameOfTheDynamic(dynamic, dynamics)]),
-        ].join(' '),
-      });
-    }
-    return marks;
-  }
-
-  /** The key a sketch begins in: its own, which the drawer's lists say. */
-  theKeyTheSketchBeginsIn(stored: StoredSketch): KeyOfTheMusic {
-    return { fifths: stored.key.fifths, scale: theScaleOfTheKey(stored.key) };
-  }
-
-  /**
-   * The key of the sketch shown where the cursor is, as a sketch keeps one:
-   * what the drawer's chords are of, and the strip marks.
-   */
-  theKeyAtTheHead(stored: StoredSketch): SketchKey {
-    const roll = this.theRoll();
-    const atMs = roll === null ? Number.NEGATIVE_INFINITY : this.headIsAtMs() + rollBeganAtMs(roll);
-    const key = theKeyOfTheMusicAt(stored.events, this.theKeyTheSketchBeginsIn(stored), atMs);
-    return aKeyInTheScale(key.fifths, key.scale);
-  }
-
-  /**
-   * Follows the head into another key wherever it has gone: put there, or
-   * carried past a change of key by a playback or a recording. Only when
-   * the key there is another, since this is asked on every step of a
-   * playback and the strip and the drawer written again each time would be
-   * work for nothing.
-   */
-  private followTheKeyWhereTheHeadGoes(): void {
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    const found = stored === null ? '' : `${stored.id} ${JSON.stringify(this.theKeyAtTheHead(stored))}`;
-    if (found === this.keyAtTheHeadFollowed) {
-      return;
-    }
-    this.keyAtTheHeadFollowed = found;
-    this.followTheKeyAtTheHead();
-  }
-
-  /** What follows the cursor into another key: the drawer's chords, the strip's marks, the chosen chord's spelling. */
-  private followTheKeyAtTheHead(): void {
-    this.keysOnTheStrip.markTheScaleOnTheStrip();
-    this.chordsBeside.showTheChordsOfTheKey();
-    this.chordsBeside.nameTheChosenChord();
-  }
-
-  /** The scales the sketch shown is written in, each from where it begins, or none where no sketch is shown. */
-  private theScalesOfTheSketchShown(): readonly { readonly fromMs: number; readonly pitchClasses: readonly number[] }[] {
-    if (this.theDrumsAreWritten()) {
-      return [];
-    }
-    return this.theKeysOfTheSketchShown().map((key) => ({
-      fromMs: key.fromMs,
-      pitchClasses: thePitchClassesOfTheScale(key.fifths, key.scale),
-    }));
-  }
-
-  /** The keys the sketch shown is in, each from where it begins: the one it begins in from the very beginning. */
-  private theKeysOfTheSketchShown(): readonly KeyFrom[] {
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    if (stored === null) {
-      return [];
-    }
-    const begunIn = this.theKeyTheSketchBeginsIn(stored);
-    return [{ atMs: Number.NEGATIVE_INFINITY, ...begunIn }, ...theKeyChangesOf(stored.events)].map((key) => ({
-      fromMs: key.atMs,
-      fifths: key.fifths,
-      scale: key.scale,
-    }));
-  }
-
-  /**
-   * Whether the drums of the sketch shown are being written rather than its
-   * notes. Nothing that reads the notes as pitches - the chords, the scale,
-   * a chord's name - is asked of them then: a drum is no pitch.
-   */
-  theDrumsAreWritten(): boolean {
-    return this.theOtherRollShowing?.sketch?.drums === true;
-  }
-
-  /**
-   * The keys the music drawn is in, each from where it begins on the run's
-   * clock: a sketch's own, or, for a drawing of the open score's music,
-   * the score's by its bars, as its music says them (see
-   * `theKeysOfTheScore`). None for anything else, a recording's, whose key
-   * nothing says.
-   */
-  private theKeysOfTheMusicShown(): readonly KeyFrom[] | null {
-    if (!this.theKeysOfTheMusicAreKnown()) {
-      return null;
-    }
-    if (this.theOtherRollShowing?.sketch !== undefined) {
-      return this.theKeysOfTheSketchShown();
-    }
-    const timeline = this.runtime.controller.currentTimeline;
-    const roll = this.theRoll();
-    if (timeline === null || roll === null) {
-      return null;
-    }
-    const began = rollBeganAtMs(roll);
-    const lines = barLines(timeline.exercise);
-    return theKeysOfTheScore(timeline.exercise, timeline).flatMap(({ measureIndex, fifths, scale }) => {
-      if (measureIndex === 0) {
-        return [{ fromMs: Number.NEGATIVE_INFINITY, fifths, scale }];
-      }
-      const startTicks = lines[measureIndex]?.startTicks;
-      const atMs = startTicks === undefined ? null : momentOfTicks(roll, startTicks);
-      return atMs === null ? [] : [{ fromMs: atMs + began, fifths, scale }];
-    });
-  }
-
-  /**
-   * Whether the keys of the music drawn are known - a sketch's, or the open
-   * score's - asked without working them out: reading a score's keys off
-   * its music reads its every chord, which is wanted only where the chords
-   * are open.
-   */
-  theKeysOfTheMusicAreKnown(): boolean {
-    const showing = this.theOtherRollShowing;
-    const sketch = showing?.sketch;
-    if (sketch !== undefined) {
-      return this.theSketchAsDrawn(sketch.id) !== null;
-    }
-    return (showing === null || showing.ofTheOpenScore) && this.theRoll() !== null;
-  }
-
-  /**
-   * The parts of the music drawn, each named where it begins on the
-   * drawing's clock, as its bars and chords are: a sketch's sections, or the
-   * open score's rehearsal marks where the drawing is of its music.
-   */
-  theSectionsOfTheMusicShown(): readonly { readonly atMs: number; readonly name: string }[] {
-    const roll = this.theRoll();
-    const sketch = this.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.theSketchAsDrawn(sketch.id);
-    if (roll === null) {
-      return [];
-    }
-    if (stored !== null) {
-      return theSectionsOf(stored.events).map((section) => ({ atMs: section.atMs - rollBeganAtMs(roll), name: section.name }));
-    }
-    const exercise = this.runtime.controller.currentTimeline?.exercise;
-    if (sketch !== undefined || exercise === undefined || !this.theKeysOfTheMusicAreKnown()) {
-      return [];
-    }
-    const lines = barLines(exercise);
-    return (exercise.rehearsalMarks ?? []).flatMap((mark) => {
-      const startTicks = lines[mark.measureIndex]?.startTicks;
-      const atMs = startTicks === undefined ? null : momentOfTicks(roll, startTicks + mark.offsetTicks);
-      return atMs === null ? [] : [{ atMs, name: mark.text }];
-    });
-  }
-
-  /** The key the music drawn is in where the cursor is: see `theKeysOfTheMusicShown`. None where its keys are not known. */
-  theKeyAtTheCursor(): { readonly fifths: number; readonly scale: ScaleName } | null {
-    const keys = this.theKeysOfTheMusicShown();
-    const roll = this.theRoll();
-    if (keys === null || roll === null) {
-      return null;
-    }
-    const atMs = this.headIsAtMs() + rollBeganAtMs(roll);
-    return keys.filter((key) => key.fromMs <= atMs).at(-1) ?? keys[0] ?? null;
   }
 
   /** A key in a tonic's list and a scale's, the tonics named as the scale on each is spelt, the key's own as it is. */
@@ -7124,99 +6015,13 @@ export class AppView {
     return /Mac|iPhone|iPad/.test(platform) ? '\u2318' : 'Ctrl+';
   }
 
-  /** Puts a field in place of the name of the sketch on the drawing, its name in it to write over. */
-  private beginRenamingTheSketch(): void {
-    const sketch = this.theOtherRollShowing?.sketch;
-    if (sketch === undefined || this.sketchBeingRenamed !== null) {
-      return;
-    }
-    this.sketchBeingRenamed = sketch.id;
-    this.el.rollRename.value = this.theOtherRollShowing?.what ?? '';
-    this.el.rollTitle.hidden = true;
-    this.el.rollRename.hidden = false;
-    this.el.rollRename.focus();
-    this.el.rollRename.select();
-  }
-
-  /**
-   * Puts the name back in place of the field, kept where it was asked to be
-   * and says something; a name of nothing is no name, and the old one stays.
-   * The sketch is the one the field was opened for, though the viewer has
-   * been shut since.
-   */
-  private endRenamingTheSketch(keep: boolean): void {
-    const id = this.sketchBeingRenamed;
-    if (id === null) {
-      return;
-    }
-    // Said first: hiding the field takes the focus from it, which ends it again.
-    this.sketchBeingRenamed = null;
-    this.el.rollRename.hidden = true;
-    this.el.rollTitle.hidden = false;
-    const title = this.el.rollRename.value.trim();
-    if (!keep || title === '') {
-      return;
-    }
-    const renamed = this.runtime.sketches.rename(id, title);
-    const showing = this.theOtherRollShowing;
-    if (renamed === null) {
-      return;
-    }
-    if (showing?.sketch?.id === id) {
-      this.theOtherRollShowing = { ...showing, what: renamed.title };
-      this.el.rollTitle.textContent = renamed.title;
-    }
-  }
-
-  /**
-   * Begins a sketch of a recording, a copy of it in its bars or the assumed
-   * ones, and opens it to be edited. The recording is left as it was played.
-   */
-  private beginASketchOf(id: string): StoredSketch | null {
-    const take = this.runtime.takes.find(id);
-    if (take === null) {
-      return null;
-    }
-    const sketch = this.runtime.sketches.begin(
-      take,
-      `Sketch of a take, ${theDayItWas(take.savedAtMs)}`,
-      Date.now(),
-      undefined,
-      this.runtime.controller.settings.yourName,
-    );
-    this.renderSketches();
-    this.showTheSketch(sketch.id);
-    return sketch;
-  }
-
-  /** Begins a sketch of the score open now, and opens it to be edited. */
-  private beginASketchOfTheScore(): void {
-    const timeline = this.runtime.controller.currentTimeline;
-    const exercise = timeline?.exercise ?? null;
-    if (timeline === null || exercise === null) {
-      return;
-    }
-    // Begun in the key the score's music begins in, which its chords are read in.
-    const [key] = theKeysOfTheScore(exercise, timeline);
-    const sketch = this.runtime.sketches.begin(
-      theSketchOfTheScore(exercise, timeline),
-      `Sketch of ${exercise.title || 'the score'}`,
-      Date.now(),
-      key === undefined ? { fifths: exercise.key.fifths, mode: exercise.key.mode } : aKeyInTheScale(key.fifths, key.scale),
-      // Whoever wrote the score, and not whoever is sketching it.
-      exercise.composer,
-    );
-    this.renderSketches();
-    this.showTheSketch(sketch.id);
-  }
-
   /**
    * Opens a sketch in the viewer, being edited: that is what a sketch is for,
    * and the pencil turns it to listening. Drawn first as it is listened to and
    * then turned to editing, as the pencil turns it, so it opens on its notes
    * rather than at the top of the keyboard.
    */
-  private showTheSketch(id: string): void {
+  showTheSketch(id: string): void {
     const sketch = this.runtime.sketches.find(id);
     if (sketch === null) {
       return;
@@ -7503,7 +6308,7 @@ export class AppView {
     };
     this.drawTheRollInto();
     this.sayWhatCanBeChanged();
-    this.renderSketches();
+    this.sketchesList.renderSketches();
   }
 
   /**
@@ -7561,11 +6366,11 @@ export class AppView {
       keepsTime: this.theRunKeptTime(),
       chosen,
       wholeKeyboard: this.theOtherRollShowing?.sketch?.editing === true,
-      ...(this.theDrumsAreWritten() ? { kit: DRUM_KIT } : {}),
+      ...(this.musicDrawn.theDrumsAreWritten() ? { kit: DRUM_KIT } : {}),
       freely: this.nothingOnTheDrawingIsJudged(),
-      scales: this.theScalesOfTheSketchShown(),
-      marks: this.theMarksOfTheSketchShown(),
-      chordsIn: this.chordsBeside.theChordsOfTheKeyAreOpen() ? (this.theKeysOfTheMusicShown() ?? undefined) : undefined,
+      scales: this.musicDrawn.theScalesOfTheSketchShown(),
+      marks: this.musicDrawn.theMarksOfTheSketchShown(),
+      chordsIn: this.chordsBeside.theChordsOfTheKeyAreOpen() ? (this.musicDrawn.theKeysOfTheMusicShown() ?? undefined) : undefined,
     });
   }
 
@@ -7590,7 +6395,7 @@ export class AppView {
     if (stage !== null) {
       stage.dataset['editing'] = String(this.theOtherRollShowing?.sketch?.editing === true);
       // And with the drums written, the strip wide enough for their names.
-      stage.dataset['drums'] = String(this.theDrumsAreWritten());
+      stage.dataset['drums'] = String(this.musicDrawn.theDrumsAreWritten());
       // And with the chords open, the lane naming those the notes make -
       // said on the sheet as well, for the rows under the drawing.
       stage.dataset['chords'] = String(this.chordsBeside.theChordsOfTheKeyAreOpen());
@@ -7610,7 +6415,7 @@ export class AppView {
     this.rollPitches = thePitchesOfTheRun(roll, ghosts, this.theOtherRollShowing?.sketch?.editing === true, {
       freely: this.nothingOnTheDrawingIsJudged(),
       chosen: this.sketchEditing.theNotesChosen(),
-      ...(this.theDrumsAreWritten() ? { kit: DRUM_KIT } : {}),
+      ...(this.musicDrawn.theDrumsAreWritten() ? { kit: DRUM_KIT } : {}),
     });
     this.applyTheZoom();
     this.el.rollMap.replaceChildren(
@@ -7921,14 +6726,7 @@ export class AppView {
     if (!events.some((event) => event.kind === 'noteOn' || event.kind === 'drumOn')) {
       return;
     }
-    if (this.takeTick !== null) {
-      clearInterval(this.takeTick);
-      this.takeTick = null;
-    }
-    // The player is the picture's now.
-    this.letGoOfTheTakeOnTheKeys();
-    this.selectedTakeId = null;
-    this.describeTakeTransport();
+    this.takesSheet.giveUpThePlayer();
     // From wherever the head stands, which is nought unless the reader has put
     // it somewhere - and the clicks behind it are already spent.
     this.clicksHandedOver(clicksBefore(roll, this.rollAtMs, this.theRollsGrid()));
@@ -8002,7 +6800,7 @@ export class AppView {
 
   /** Says on its switches whether the drums are written, and whether they are heard. */
   private sayWhetherTheDrumsAreWritten(): void {
-    const drums = this.theDrumsAreWritten();
+    const drums = this.musicDrawn.theDrumsAreWritten();
     this.el.rollDrums.setAttribute('aria-pressed', String(drums));
     this.el.rollDrums.title = drums
       ? 'Back to the notes'
@@ -8019,7 +6817,7 @@ export class AppView {
 
   /** What a row of the drawing is called: its key, or where the drums are written, its drum. */
   private theNameOfTheRow(midi: number): string {
-    return this.theDrumsAreWritten() ? (theDrumOf(midi)?.name ?? midiToLabel(midi)) : midiToLabel(midi);
+    return this.musicDrawn.theDrumsAreWritten() ? (theDrumOf(midi)?.name ?? midiToLabel(midi)) : midiToLabel(midi);
   }
 
   /** Says which of the two the button would do, and dims it where neither has anywhere to go. */
@@ -8278,7 +7076,7 @@ export class AppView {
     this.chordsBeside.nameTheChordHeld();
     this.chordsBeside.showTheCircle();
     if (scene !== null && !this.el.sheetRoll.hidden) {
-      for (const midi of [...held, ...(this.theDrumsAreWritten() ? this.drumsDown : [])]) {
+      for (const midi of [...held, ...(this.musicDrawn.theDrumsAreWritten() ? this.drumsDown : [])]) {
         const row = scene.highest - midi;
         if (row >= 0 && row < scene.rows) {
           rows.add(row);
@@ -8330,7 +7128,7 @@ export class AppView {
       this.el.rollPlay.setAttribute('aria-label', label);
     }
     this.sayWhereBackGoes(sounding);
-    this.followTheKeyWhereTheHeadGoes();
+    this.musicDrawn.followTheKeyWhereTheHeadGoes();
     // The chord the music is on, round the circle with it, and on the chart.
     this.chordsBeside.showTheCircle();
     this.chordsBeside.showTheChart();

@@ -45,7 +45,7 @@ export type TheViewOfTheFallingNotes = Pick<
   | 'keysOnThePage'
   | 'replay'
   | 'runtime'
-  | 'takeOnTheKeys'
+  | 'takesSheet'
 >;
 
 /**
@@ -93,7 +93,7 @@ export class FallingLane {
    */
   private get laneClock(): { readonly nowMs: number; readonly aheadMs: number } {
     // A take watched on the keys is on its own clock, as a replay is.
-    if (this.host.takeOnTheKeys !== null) {
+    if (this.host.takesSheet.takeOnTheKeys !== null) {
       const player = this.host.runtime.takePlayer;
       return { nowMs: player.positionMs, aheadMs: FALLING_AHEAD_MS * player.speed };
     }
@@ -129,7 +129,7 @@ export class FallingLane {
       );
     }
     const until = nowMs + aheadMs;
-    const watched = this.host.takeOnTheKeys;
+    const watched = this.host.takesSheet.takeOnTheKeys;
     if (watched !== null) {
       // As heard: a recording, and nobody judged it.
       return theFallingNotes(
@@ -205,8 +205,8 @@ export class FallingLane {
     if (this.host.keysOnThePage.inFreePlay) {
       return theRisingPedal(controller.freePlayPedalBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs);
     }
-    if (this.host.takeOnTheKeys !== null) {
-      return theFallingPedal(theTakesPedalBetween(this.host.takeOnTheKeys.keys, nowMs, nowMs + aheadMs), nowMs, aheadMs);
+    if (this.host.takesSheet.takeOnTheKeys !== null) {
+      return theFallingPedal(theTakesPedalBetween(this.host.takesSheet.takeOnTheKeys.keys, nowMs, nowMs + aheadMs), nowMs, aheadMs);
     }
     const until = nowMs + aheadMs;
     return theFallingPedal(
@@ -230,7 +230,7 @@ export class FallingLane {
     const rising =
       this.host.keysOnThePage.inFreePlay && (controller.freePlayedSince(since) || controller.freeClickHeardSince(since));
     const takeSounding =
-      this.host.takeOnTheKeys !== null && this.host.runtime.takePlayer.playing === this.host.takeOnTheKeys.id;
+      this.host.takesSheet.takeOnTheKeys !== null && this.host.runtime.takePlayer.playing === this.host.takesSheet.takeOnTheKeys.id;
     return (
       !this.host.el.replayKeys.hidden &&
       controller.settings.keysShown === 'falling-notes' &&

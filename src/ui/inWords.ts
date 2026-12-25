@@ -118,3 +118,6 @@ export function describeTendency(meanDeviationMs: number): string {
 export function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
+
+/** What the pencil says where it begins a sketch of a take: in its viewer, and on the page written from it. */
+export const BEGIN_A_SKETCH_OF_A_TAKE = 'Begin a sketch of this recording to edit; the recording stays as it was played';

@@ -15,8 +15,8 @@ import type { AppView } from './AppView.js';
  */
 export type TheViewOfTheReplay = Pick<
   AppView,
-  | 'clickTheRunsBeats'
   | 'doc'
+  | 'drawingShown'
   | 'el'
   | 'fallingLane'
   | 'keysOnThePage'
@@ -26,13 +26,11 @@ export type TheViewOfTheReplay = Pick<
   | 'paceAndSize'
   | 'readings'
   | 'result'
+  | 'rollPlayback'
   | 'runtime'
   | 'sayInTheMiddle'
   | 'scoreShelf'
-  | 'showTheRoll'
   | 'takesSheet'
-  | 'theRollsGrid'
-  | 'theRollsSpeed'
 >;
 
 /**
@@ -92,7 +90,7 @@ export class ReplayOfTheRun {
     open.className = 'button button--ghost result__roll';
     open.textContent = 'See what you played';
     this.host.listen(open, 'click', () => {
-      this.host.showTheRoll();
+      this.host.drawingShown.showTheRoll();
     });
     this.host.el.result.append(open);
     // And the way to see it again on the notes, beside the picture of it. His:
@@ -263,12 +261,12 @@ export class ReplayOfTheRun {
       return;
     }
     const from = this.replayAtMs;
-    player.setSpeed(this.host.theRollsSpeed());
+    player.setSpeed(this.host.rollPlayback.theRollsSpeed());
     // As it was heard: a run tapped in rhythm only, on the drum its keys were.
     const through = this.host.runtime.controller.replayWasTapped ? this.host.runtime.hitSound : undefined;
     player.play(RUN_REPLAY_ID, rollAsEvents(roll), from, null, through);
     // Those due at once handed over at once, as the notes are: see `clickAheadOfTheRoll`.
-    this.replayClicksSent = this.host.clickTheRunsBeats(roll, clicksBefore(roll, from, this.host.theRollsGrid()), from);
+    this.replayClicksSent = this.host.rollPlayback.clickTheRunsBeats(roll, clicksBefore(roll, from, this.host.rollPlayback.theRollsGrid()), from);
     this.host.runtime.controller.replayAt(from);
     this.showTheReplaysKeys(from);
     this.host.takesSheet.letTheKeysFollow();
@@ -295,7 +293,7 @@ export class ReplayOfTheRun {
     }
     const at = player.positionMs;
     this.replayAtMs = at;
-    this.replayClicksSent = this.host.clickTheRunsBeats(roll, this.replayClicksSent, at);
+    this.replayClicksSent = this.host.rollPlayback.clickTheRunsBeats(roll, this.replayClicksSent, at);
     this.host.runtime.controller.replayAt(at);
     this.showTheReplaysKeys(at);
     this.describeTheReplaysBar();
@@ -427,12 +425,12 @@ export class ReplayOfTheRun {
     const roll = this.replayRoll;
     const player = this.host.runtime.takePlayer;
     if (roll !== null && player.playing === RUN_REPLAY_ID) {
-      player.setSpeed(this.host.theRollsSpeed());
+      player.setSpeed(this.host.rollPlayback.theRollsSpeed());
       // Placed at the old speed, so taken back and handed over again.
       this.host.runtime.metronomeClick.takeBackTheClicks();
-      this.replayClicksSent = this.host.clickTheRunsBeats(
+      this.replayClicksSent = this.host.rollPlayback.clickTheRunsBeats(
         roll,
-        clicksBefore(roll, player.positionMs, this.host.theRollsGrid()),
+        clicksBefore(roll, player.positionMs, this.host.rollPlayback.theRollsGrid()),
         player.positionMs,
       );
     }

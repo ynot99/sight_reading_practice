@@ -38,12 +38,11 @@ function theNameOfTheDynamic(
 export type TheViewOfTheMusic = Pick<
   AppView,
   | 'chordsBeside'
-  | 'headIsAtMs'
+  | 'drawingShown'
   | 'keysOnTheStrip'
+  | 'rollPlayback'
   | 'runtime'
-  | 'theOtherRollShowing'
-  | 'theRoll'
-  | 'theSketchAsDrawn'
+  | 'sketchShown'
 >;
 
 /**
@@ -70,8 +69,8 @@ export class MusicOfTheDrawing {
    * spell it.
    */
   theKeyTheDrawingSpellsIn(): { readonly fifths: number; readonly scale: ScaleName } | null {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (stored === null) {
       return null;
     }
@@ -81,8 +80,8 @@ export class MusicOfTheDrawing {
 
   /** Where the sketch shown changes key, metre or pace, from its first beat, and what a mark there says: "G major 3/4 ♩=90". */
   theMarksOfTheSketchShown(): readonly { readonly atMs: number; readonly says: string }[] {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (stored === null) {
       return [];
     }
@@ -138,8 +137,8 @@ export class MusicOfTheDrawing {
    * what the drawer's chords are of, and the strip marks.
    */
   theKeyAtTheHead(stored: StoredSketch): SketchKey {
-    const roll = this.host.theRoll();
-    const atMs = roll === null ? Number.NEGATIVE_INFINITY : this.host.headIsAtMs() + rollBeganAtMs(roll);
+    const roll = this.host.drawingShown.theRoll();
+    const atMs = roll === null ? Number.NEGATIVE_INFINITY : this.host.rollPlayback.headIsAtMs() + rollBeganAtMs(roll);
     const key = theKeyOfTheMusicAt(stored.events, this.theKeyTheSketchBeginsIn(stored), atMs);
     return aKeyInTheScale(key.fifths, key.scale);
   }
@@ -152,8 +151,8 @@ export class MusicOfTheDrawing {
    * work for nothing.
    */
   followTheKeyWhereTheHeadGoes(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const found = stored === null ? '' : `${stored.id} ${JSON.stringify(this.theKeyAtTheHead(stored))}`;
     if (found === this.keyAtTheHeadFollowed) {
       return;
@@ -182,8 +181,8 @@ export class MusicOfTheDrawing {
 
   /** The keys the sketch shown is in, each from where it begins: the one it begins in from the very beginning. */
   private theKeysOfTheSketchShown(): readonly KeyFrom[] {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (stored === null) {
       return [];
     }
@@ -201,7 +200,7 @@ export class MusicOfTheDrawing {
    * a chord's name - is asked of them then: a drum is no pitch.
    */
   theDrumsAreWritten(): boolean {
-    return this.host.theOtherRollShowing?.sketch?.drums === true;
+    return this.host.drawingShown.theOtherRollShowing?.sketch?.drums === true;
   }
 
   /**
@@ -215,11 +214,11 @@ export class MusicOfTheDrawing {
     if (!this.theKeysOfTheMusicAreKnown()) {
       return null;
     }
-    if (this.host.theOtherRollShowing?.sketch !== undefined) {
+    if (this.host.drawingShown.theOtherRollShowing?.sketch !== undefined) {
       return this.theKeysOfTheSketchShown();
     }
     const timeline = this.host.runtime.controller.currentTimeline;
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     if (timeline === null || roll === null) {
       return null;
     }
@@ -242,12 +241,12 @@ export class MusicOfTheDrawing {
    * are open.
    */
   theKeysOfTheMusicAreKnown(): boolean {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
     if (sketch !== undefined) {
-      return this.host.theSketchAsDrawn(sketch.id) !== null;
+      return this.host.sketchShown.theSketchAsDrawn(sketch.id) !== null;
     }
-    return (showing === null || showing.ofTheOpenScore) && this.host.theRoll() !== null;
+    return (showing === null || showing.ofTheOpenScore) && this.host.drawingShown.theRoll() !== null;
   }
 
   /**
@@ -256,9 +255,9 @@ export class MusicOfTheDrawing {
    * open score's rehearsal marks where the drawing is of its music.
    */
   theSectionsOfTheMusicShown(): readonly { readonly atMs: number; readonly name: string }[] {
-    const roll = this.host.theRoll();
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const roll = this.host.drawingShown.theRoll();
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (roll === null) {
       return [];
     }
@@ -280,11 +279,11 @@ export class MusicOfTheDrawing {
   /** The key the music drawn is in where the cursor is: see `theKeysOfTheMusicShown`. None where its keys are not known. */
   theKeyAtTheCursor(): { readonly fifths: number; readonly scale: ScaleName } | null {
     const keys = this.theKeysOfTheMusicShown();
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     if (keys === null || roll === null) {
       return null;
     }
-    const atMs = this.host.headIsAtMs() + rollBeganAtMs(roll);
+    const atMs = this.host.rollPlayback.headIsAtMs() + rollBeganAtMs(roll);
     return keys.filter((key) => key.fromMs <= atMs).at(-1) ?? keys[0] ?? null;
   }
 }

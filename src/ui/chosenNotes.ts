@@ -42,16 +42,15 @@ function clampTheLoudness(level: number): number {
  */
 export type TheViewOfTheChosenNotes = Pick<
   AppView,
-  | 'changeTheSketchShowing'
   | 'doc'
+  | 'drawingShown'
   | 'el'
   | 'keyMetreAndPace'
   | 'listen'
   | 'musicDrawn'
+  | 'rollPlayback'
   | 'runtime'
-  | 'theOtherRollShowing'
-  | 'theRollsGrid'
-  | 'theSketchAsDrawn'
+  | 'sketchShown'
 >;
 
 /**
@@ -79,18 +78,18 @@ export class ChosenNotes {
    * for each; and dimmed, with the reason, while none is chosen.
    */
   sayHowLoudTheChosenAre(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
     this.host.el.rollPassage.hidden = sketch !== undefined;
     this.host.el.rollVelocity.hidden = sketch?.editing !== true;
     // Where it begins, and who wrote it, in the options, while it is edited as well.
     this.host.el.rollSketchStart.hidden = sketch?.editing !== true;
     this.host.el.rollAuthorGroup.hidden = sketch?.editing !== true;
-    this.host.el.rollAuthor.value = (sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id))?.author ?? '';
-    const key = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id)?.key;
+    this.host.el.rollAuthor.value = (sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id))?.author ?? '';
+    const key = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id)?.key;
     if (key !== undefined && key !== null) {
       this.host.keyMetreAndPace.sayTheKeyOfTheSketch(key);
     }
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const first = stored === null ? undefined : theClickOfTheTake(stored.events, stored.beats)?.[0];
     const pace = stored === null ? null : thePaceOfTheClick(stored.events, stored.beats);
     this.host.el.rollTempo.value = pace === null ? '' : String(Math.round(pace));
@@ -133,15 +132,15 @@ export class ChosenNotes {
 
   /** The chosen notes each struck a little harder or softer: one change, put back as one. They stay chosen. */
   humanizeTheChosen(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (sketch === undefined || stored === null) {
       return;
     }
     const changes = theKeysHumanized(stored.events, sketch.chosen);
     const events = changes.length === 0 ? null : takeWithTheKeysChanged(stored.events, changes);
     if (events !== null) {
-      this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
+      this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
     }
   }
 
@@ -151,13 +150,13 @@ export class ChosenNotes {
    * or none can go. They stay chosen where they went.
    */
   putTheChosenOnTheGrid(): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (showing === null || sketch === undefined || stored === null) {
       return;
     }
-    const changes = theKeysOnTheGrid(showing.roll, stored.events, sketch.chosen, this.host.theRollsGrid());
+    const changes = theKeysOnTheGrid(showing.roll, stored.events, sketch.chosen, this.host.rollPlayback.theRollsGrid());
     const events = changes.length === 0 ? null : takeWithTheKeysChanged(stored.events, changes);
     if (events === null) {
       return;
@@ -166,7 +165,7 @@ export class ChosenNotes {
       const moved = changes.find((change) => sameKey(change.key, each));
       return moved === undefined ? each : { midi: moved.midi, downAtMs: moved.downAtMs };
     });
-    this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], chosen);
+    this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], chosen);
   }
 
   /**
@@ -223,8 +222,8 @@ export class ChosenNotes {
    * same notes still chosen.
    */
   silenceTheChosen(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const keys = this.theChosenKeys();
     if (sketch === undefined || stored === null || keys.length === 0) {
       return;
@@ -235,14 +234,14 @@ export class ChosenNotes {
       keys.map((key) => ({ key, midi: key.midi, downAtMs: key.downAtMs, upAtMs: key.upAtMs, muted })),
     );
     if (events !== null) {
-      this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
+      this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
     }
   }
 
   /** The chosen keys of the sketch, as they are in it now. */
   private theChosenKeys(): KeyOfTheTake[] {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (sketch === undefined || stored === null) {
       return [];
     }
@@ -251,8 +250,8 @@ export class ChosenNotes {
 
   /** Gives the chosen notes to a hand, or back to their pitch: one change. */
   giveTheChosenToAHand(hand: Hand | null): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const keys = this.theChosenKeys();
     if (
       sketch === undefined ||
@@ -268,7 +267,7 @@ export class ChosenNotes {
       keys.map((key) => ({ key, midi: key.midi, downAtMs: key.downAtMs, upAtMs: key.upAtMs, hand })),
     );
     if (events !== null) {
-      this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
+      this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
     }
   }
 
@@ -315,8 +314,8 @@ export class ChosenNotes {
     // Pressed where every chosen note is at that level of its own, or follows
     // the flags; a level's edge dashed where every one follows the flags and
     // a flag over each says that level.
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const chosen = this.theChosenKeys();
     const following = chosen.length > 0 && chosen.every((key) => key.loudness?.level === null);
     const flagsSay = (key: KeyOfTheTake): DynamicLevel => (stored === null ? LOUDNESS_UNMARKED : theDynamicAt(stored.events, key.downAtMs) ?? LOUDNESS_UNMARKED);
@@ -345,8 +344,8 @@ export class ChosenNotes {
    * all are already. How hard each is then struck follows from it.
    */
   writeTheChosenAt(loudness: NoteLoudness): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const keys = this.theChosenKeys();
     if (
       sketch === undefined ||
@@ -364,7 +363,7 @@ export class ChosenNotes {
     }));
     const events = takeWithTheKeysChanged(stored.events, changes);
     if (events !== null) {
-      this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
+      this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
     }
   }
 
@@ -381,8 +380,8 @@ export class ChosenNotes {
 
   /** The chosen notes made as loud as the slider was let go at, by as much each: one change. */
   setTheLoudnessAsked(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const loudness = this.theLoudnessOfTheChosen();
     if (sketch === undefined || stored === null || loudness.length === 0) {
       return;
@@ -402,7 +401,7 @@ export class ChosenNotes {
     }));
     const events = takeWithTheKeysChanged(stored.events, changes);
     if (events !== null) {
-      this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
+      this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
     }
   }
 

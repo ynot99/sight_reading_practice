@@ -27336,7 +27336,7 @@ describe('the library on Google Drive', () => {
     editOf('Drums')?.click();
     editOf('Mine')?.click();
     expect(await offered()).toBe(false);
-    expect(rig.view.theOtherRollShowing?.what).toBe('Mine');
+    expect(rig.view.drawingShown.theOtherRollShowing?.what).toBe('Mine');
 
     // A drive that cannot be reached says nothing on the page, and its reason in the console.
     element<HTMLButtonElement>('roll-close').click();

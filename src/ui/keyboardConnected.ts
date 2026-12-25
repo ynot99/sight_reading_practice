@@ -29,9 +29,8 @@ const MIDI_HINTS: Partial<Readonly<Record<MidiConnectionStatus, string>>> = {
 export type TheViewOfTheKeyboard = Pick<
   AppView,
   | 'doc'
-  | 'drumsDown'
+  | 'drawing'
   | 'el'
-  | 'lightTheSoundingRows'
   | 'listen'
   | 'musicDrawn'
   | 'runtime'
@@ -84,8 +83,8 @@ export class KeyboardConnected {
         if (this.audioFeedbackEnabled) {
           this.host.runtime.drumKit.play(drum.midi, velocity);
         }
-        this.host.drumsDown.push(drum.midi);
-        this.host.lightTheSoundingRows();
+        this.host.drawing.drumsDown.push(drum.midi);
+        this.host.drawing.lightTheSoundingRows();
         // Written as the drawing shows the drums: as keys, each drum its row.
         this.host.sketchRecording.hearTheDrums({ kind: 'noteOn', atMs, midi: drum.midi, velocity });
       },
@@ -95,8 +94,8 @@ export class KeyboardConnected {
           return;
         }
         // Each letting go is of a drum struck, which put it here.
-        this.host.drumsDown.splice(this.host.drumsDown.indexOf(drum.midi), 1);
-        this.host.lightTheSoundingRows();
+        this.host.drawing.drumsDown.splice(this.host.drawing.drumsDown.indexOf(drum.midi), 1);
+        this.host.drawing.lightTheSoundingRows();
         this.host.sketchRecording.hearTheDrums({ kind: 'noteOff', atMs, midi: drum.midi });
       },
     });

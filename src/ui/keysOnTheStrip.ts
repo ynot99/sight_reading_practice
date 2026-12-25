@@ -12,19 +12,14 @@ import type { AppView } from './AppView.js';
  */
 export type TheViewOfTheStrip = Pick<
   AppView,
-  | 'drawnScene'
+  | 'drawing'
+  | 'drawingShown'
   | 'el'
-  | 'lightTheSoundingRows'
   | 'musicDrawn'
   | 'panned'
-  | 'rollKeysStrip'
-  | 'rollLook'
-  | 'rollScroller'
   | 'runtime'
   | 'sketchEditing'
-  | 'theOtherRollShowing'
-  | 'theRoll'
-  | 'theSketchAsDrawn'
+  | 'sketchShown'
 >;
 
 /**
@@ -46,11 +41,11 @@ export class KeysOnTheStrip {
 
   /** Marks on the strip the keys of the scale the cursor is in. */
   markTheScaleOnTheStrip(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const key = stored === null || this.host.musicDrawn.theDrumsAreWritten() ? null : this.host.musicDrawn.theKeyAtTheHead(stored);
     const inTheScale = new Set(key === null ? [] : thePitchClassesOfTheScale(key.fifths, theScaleOfTheKey(key)));
-    this.host.rollKeysStrip?.querySelectorAll<HTMLElement>('.roll__key').forEach((each) => {
+    this.host.drawing.rollKeysStrip?.querySelectorAll<HTMLElement>('.roll__key').forEach((each) => {
       const midi = Number(each.dataset['midi']);
       if (inTheScale.has(((midi % 12) + 12) % 12)) {
         each.dataset['inScale'] = 'true';
@@ -77,7 +72,7 @@ export class KeysOnTheStrip {
    */
   holdTheKeyOnTheStrip(event: PointerEvent): boolean {
     const midi = this.theKeyOfTheStripUnder(event);
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     if (midi === null || roll === null || (event.pointerType === 'mouse' && event.button !== 0)) {
       return false;
     }
@@ -86,7 +81,7 @@ export class KeysOnTheStrip {
     this.host.sketchEditing.theEditingsInstrument.play(midi, velocity);
     this.keyHeldOnTheStrip = { pointerId: event.pointerId, midi, velocity };
     this.host.panned = true;
-    this.host.lightTheSoundingRows();
+    this.host.drawing.lightTheSoundingRows();
     return true;
   }
 
@@ -99,9 +94,9 @@ export class KeysOnTheStrip {
    */
   slideAlongTheStrip(event: PointerEvent): void {
     const held = this.keyHeldOnTheStrip;
-    const scene = this.host.drawnScene;
+    const scene = this.host.drawing.drawnScene;
     const grid = this.host.el.rollBody.firstElementChild?.querySelector<HTMLElement>('.roll__grid') ?? null;
-    const row = grid === null ? null : rowFromTap(event.clientY - grid.getBoundingClientRect().top + this.host.rollScroller.y, this.host.rollLook.rowPx);
+    const row = grid === null ? null : rowFromTap(event.clientY - grid.getBoundingClientRect().top + this.host.drawing.rollScroller.y, this.host.drawing.rollLook.rowPx);
     if (held === null || scene === null || row === null) {
       return;
     }
@@ -112,7 +107,7 @@ export class KeysOnTheStrip {
     this.host.runtime.pitchPlayer.stop(held.midi);
     this.host.sketchEditing.theEditingsInstrument.play(midi, held.velocity);
     this.keyHeldOnTheStrip = { ...held, midi };
-    this.host.lightTheSoundingRows();
+    this.host.drawing.lightTheSoundingRows();
   }
 
   /** Lets go of the key held on the strip, if one is. */
@@ -123,6 +118,6 @@ export class KeysOnTheStrip {
     }
     this.keyHeldOnTheStrip = null;
     this.host.runtime.pitchPlayer.stop(held.midi);
-    this.host.lightTheSoundingRows();
+    this.host.drawing.lightTheSoundingRows();
   }
 }

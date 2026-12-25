@@ -59,29 +59,20 @@ function thePlaceOfTheBeat(beat: { readonly bar: number; readonly beat: number }
  */
 export type TheViewOfTheChanges = Pick<
   AppView,
-  | 'changeCopiedHere'
-  | 'changeTheSketchShowing'
   | 'chordsBeside'
   | 'chosenNotes'
   | 'doc'
-  | 'drawTheRollInto'
-  | 'drawnScene'
+  | 'drawing'
+  | 'drawingShown'
   | 'el'
-  | 'headIsAtMs'
   | 'listen'
   | 'musicDrawn'
-  | 'notesCopiedHere'
-  | 'putTheHeadAt'
-  | 'rollHeads'
+  | 'rollPlayback'
   | 'runtime'
   | 'sayTheKeyIn'
-  | 'sayWhetherThereIsAnythingToPaste'
   | 'sheets'
   | 'sketchEditing'
-  | 'theChosenMovedWith'
-  | 'theOtherRollShowing'
-  | 'theRoll'
-  | 'theSketchAsDrawn'
+  | 'sketchShown'
 >;
 
 /**
@@ -134,8 +125,8 @@ export class ChangesAtABeat {
    * the drawing; and offers to take a change away where one is on that beat.
    */
   askForAChangeAtTheHead(): void {
-    const roll = this.host.theRoll();
-    if (roll !== null && this.askAboutTheBeatAt(this.host.headIsAtMs() + rollBeganAtMs(roll))) {
+    const roll = this.host.drawingShown.theRoll();
+    if (roll !== null && this.askAboutTheBeatAt(this.host.rollPlayback.headIsAtMs() + rollBeganAtMs(roll))) {
       this.host.sheets.showTheSheet(this.host.el.sheetRollMark);
     }
   }
@@ -148,8 +139,8 @@ export class ChangesAtABeat {
    * dimmed list says.
    */
   private askAboutTheBeatAt(atMs: number): boolean {
-    const showing = this.host.theOtherRollShowing;
-    const stored = showing?.sketch === undefined ? null : this.host.theSketchAsDrawn(showing.sketch.id);
+    const showing = this.host.drawingShown.theOtherRollShowing;
+    const stored = showing?.sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(showing.sketch.id);
     if (showing === null || stored === null) {
       return false;
     }
@@ -227,8 +218,8 @@ export class ChangesAtABeat {
    */
   insertABarBeforeTheBeatAsked(): void {
     const bar = this.beatAskedAbout;
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     this.host.el.sheetRollMark.hidden = true;
     this.beatAskedAbout = null;
     this.keyAskedAbout = null;
@@ -237,10 +228,10 @@ export class ChangesAtABeat {
       return;
     }
     const inserted = thePlayingWithABarInserted(stored.events, stored.beats, bar.atMs);
-    this.host.changeTheSketchShowing(
+    this.host.sketchShown.changeTheSketchShowing(
       inserted.events,
       [...sketch.before, asItWas(stored, sketch.chosen)],
-      this.host.theChosenMovedWith(stored.events, inserted.events, sketch.chosen),
+      this.host.sketchShown.theChosenMovedWith(stored.events, inserted.events, sketch.chosen),
       inserted.beats,
     );
   }
@@ -252,8 +243,8 @@ export class ChangesAtABeat {
    */
   deleteTheBarOfTheBeatAsked(): void {
     const bar = this.beatAskedAbout;
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     this.host.el.sheetRollMark.hidden = true;
     this.beatAskedAbout = null;
     this.keyAskedAbout = null;
@@ -262,10 +253,10 @@ export class ChangesAtABeat {
     if (taken === null || sketch === undefined || stored === null) {
       return;
     }
-    this.host.changeTheSketchShowing(
+    this.host.sketchShown.changeTheSketchShowing(
       taken.events,
       [...sketch.before, asItWas(stored, sketch.chosen)],
-      this.host.theChosenMovedWith(stored.events, taken.events, sketch.chosen),
+      this.host.sketchShown.theChosenMovedWith(stored.events, taken.events, sketch.chosen),
       taken.beats,
     );
   }
@@ -335,8 +326,8 @@ export class ChangesAtABeat {
    */
   answerTheFlags(event: Event): boolean {
     const target = event.target instanceof Element ? event.target : null;
-    const scene = this.host.drawnScene;
-    const roll = this.host.theRoll();
+    const scene = this.host.drawing.drawnScene;
+    const roll = this.host.drawingShown.theRoll();
     if (target === null || scene === null || roll === null || target.closest('.roll__marks') === null) {
       return false;
     }
@@ -361,8 +352,8 @@ export class ChangesAtABeat {
       return true;
     }
     const atMs = mark.atMs + origin;
-    this.host.putTheHeadAt(mark.atMs);
-    if (this.host.theOtherRollShowing?.sketch?.editing !== true) {
+    this.host.rollPlayback.putTheHeadAt(mark.atMs);
+    if (this.host.drawingShown.theOtherRollShowing?.sketch?.editing !== true) {
       return true;
     }
     if (this.markChosenAtMs !== null && Math.abs(this.markChosenAtMs - atMs) < 1) {
@@ -394,11 +385,11 @@ export class ChangesAtABeat {
    * sketch's own and only changed.
    */
   showTheMarkChosen(): void {
-    const scene = this.host.drawnScene;
-    const roll = this.host.theRoll();
-    const marks = this.host.rollHeads?.marks;
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const scene = this.host.drawing.drawnScene;
+    const roll = this.host.drawingShown.theRoll();
+    const marks = this.host.drawing.rollHeads?.marks;
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (marks === undefined || scene === null || roll === null) {
       return;
     }
@@ -470,8 +461,8 @@ export class ChangesAtABeat {
    * the sketch's own, and are copied but never cut.
    */
   copyTheMarkChosen(cutting: boolean): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const atMs = this.markChosenAtMs;
     const beat = stored === null || atMs === null ? null : theBeatOfTheClickAt(stored.events, stored.beats, atMs);
     if (stored === null || atMs === null || beat === null) {
@@ -493,9 +484,9 @@ export class ChangesAtABeat {
       ...theDynamicMarkedAt(stored.events, beat.atMs),
       ...(theSectionAt(stored.events, beat.atMs) === '' ? {} : { section: theSectionAt(stored.events, beat.atMs) }),
     };
-    this.host.changeCopiedHere = change;
-    this.host.notesCopiedHere = null;
-    this.host.sayWhetherThereIsAnythingToPaste();
+    this.host.sketchShown.changeCopiedHere = change;
+    this.host.sketchShown.notesCopiedHere = null;
+    this.host.sketchShown.sayWhetherThereIsAnythingToPaste();
     // A page not served securely has no clipboard, and a cut there would only take away, as a cut of notes would.
     const clipboard = this.host.doc.defaultView?.navigator?.clipboard;
     if (clipboard === undefined) {
@@ -513,8 +504,8 @@ export class ChangesAtABeat {
    * is there. One change, put back as one; its flag chosen.
    */
   pasteTheChange(change: ChangeCopied): void {
-    const roll = this.host.theRoll();
-    if (roll === null || !this.askAboutTheBeatAt(this.host.headIsAtMs() + rollBeganAtMs(roll))) {
+    const roll = this.host.drawingShown.theRoll();
+    if (roll === null || !this.askAboutTheBeatAt(this.host.rollPlayback.headIsAtMs() + rollBeganAtMs(roll))) {
       return;
     }
     const beat = this.beatAskedAbout;
@@ -566,9 +557,9 @@ export class ChangesAtABeat {
     const dynamicBefore = this.dynamicAskedAbout?.before ?? null;
     const graduallyHere = this.dynamicAskedAbout?.graduallyHere === true;
     this.dynamicAskedAbout = null;
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const [beatsInBar, beatType] = metre.split('/').map(Number);
     this.host.el.sheetRollMark.hidden = true;
     this.beatAskedAbout = null;
@@ -615,13 +606,13 @@ export class ChangesAtABeat {
       this.host.chosenNotes.sayHowLoudTheChosenAre();
       this.host.chordsBeside.nameTheChosenChord();
       this.host.chordsBeside.showTheChordsOfTheKey();
-      this.host.drawTheRollInto();
+      this.host.drawing.drawTheRollInto();
       return;
     }
-    this.host.changeTheSketchShowing(
+    this.host.sketchShown.changeTheSketchShowing(
       paced.events,
       [...sketch.before, asItWas(stored, sketch.chosen)],
-      this.host.theChosenMovedWith(stored.events, paced.events, sketch.chosen),
+      this.host.sketchShown.theChosenMovedWith(stored.events, paced.events, sketch.chosen),
       paced.beats,
     );
   }

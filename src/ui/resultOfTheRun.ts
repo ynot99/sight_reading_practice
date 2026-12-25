@@ -108,6 +108,7 @@ export function healthGlideMs(previousPaceMs: number, nowMs: number, lastDrainAt
 export type TheViewOfTheResult = Pick<
   AppView,
   | 'doc'
+  | 'drawingShown'
   | 'el'
   | 'isPlaying'
   | 'ladder'
@@ -117,7 +118,6 @@ export type TheViewOfTheResult = Pick<
   | 'solfege'
   | 'somethingIsPlaying'
   | 'syncCard'
-  | 'theRunKeptTime'
 >;
 
 /**
@@ -328,7 +328,7 @@ export class ResultOfTheRun {
     const axes = theProfile(
       report,
       (this.host.runtime.controller.lastRoll?.presses ?? []).map((press) => press.velocity),
-      this.host.theRunKeptTime(),
+      this.host.drawingShown.theRunKeptTime(),
       this.host.runtime.controller.whereTheJudgedEntriesFall(report),
     );
     if (axes.length < 3) {
@@ -384,7 +384,7 @@ export class ResultOfTheRun {
    * well: see `liveStrip`.
    */
   private drawTheHitErrorsOf(report: PerformanceReport): void {
-    if (!this.host.theRunKeptTime()) {
+    if (!this.host.drawingShown.theRunKeptTime()) {
       return;
     }
     const errors = theHitErrors(

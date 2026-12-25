@@ -191,42 +191,18 @@ export const TAP_SLOP_PX = 6;
  */
 export type TheViewOfTheSketch = Pick<
   AppView,
-  | 'boxOnTheViewer'
-  | 'changeCopiedHere'
-  | 'changeTheSketchShowing'
   | 'changesAtABeat'
   | 'chordsBeside'
   | 'chosenNotes'
   | 'doc'
-  | 'drawTheRollInto'
-  | 'drawnScene'
+  | 'drawing'
+  | 'drawingShown'
   | 'el'
-  | 'isOnTheChords'
-  | 'isOnThePedal'
-  | 'isOnTheRuler'
-  | 'lightTheSoundingRows'
-  | 'notesCopiedHere'
-  | 'paintTheRoll'
   | 'panned'
-  | 'putTheHeadAt'
-  | 'putTheHeadWhereItWasTapped'
-  | 'rollAtMs'
-  | 'rollLook'
-  | 'rollPlacedAtMs'
+  | 'rollPlayback'
   | 'runtime'
-  | 'sayWhatCanBeChanged'
-  | 'sayWhetherThereIsAnythingToPaste'
-  | 'showWhereTheSketchChanged'
+  | 'sketchShown'
   | 'sliceOnTheRuler'
-  | 'theKeyUnder'
-  | 'theMomentUnder'
-  | 'theOtherRollShowing'
-  | 'thePointOnTheDrawing'
-  | 'theRoll'
-  | 'theRollOfTheSketch'
-  | 'theRollsGrid'
-  | 'theSceneToDraw'
-  | 'theSketchAsDrawn'
 >;
 
 /**
@@ -346,7 +322,7 @@ export class SketchEditing {
    * there; two, writing a note, leave it where it was before the first.
    */
   chooseTheKeyTapped(event: MouseEvent, pressedWith: string | null): void {
-    if (this.host.theKeyUnder(event) !== null) {
+    if (this.host.drawing.theKeyUnder(event) !== null) {
       return;
     }
     const keyHeld = event.ctrlKey || event.metaKey || event.shiftKey;
@@ -355,21 +331,21 @@ export class SketchEditing {
     if (this.isASecondTap(event, null) && !keyHeld) {
       this.addAKeyWhereTapped(event);
       if (this.placedBeforeTheTap !== null) {
-        this.host.putTheHeadAt(this.placedBeforeTheTap);
+        this.host.rollPlayback.putTheHeadAt(this.placedBeforeTheTap);
       }
       return;
     }
     // One puts the marker there, to listen from, and lets go of the notes
     // chosen - unless a key held says the click was to choose.
-    if (!keyHeld && (this.host.theOtherRollShowing?.sketch?.chosen.length ?? 0) > 0) {
+    if (!keyHeld && (this.host.drawingShown.theOtherRollShowing?.sketch?.chosen.length ?? 0) > 0) {
       this.choose([]);
     }
     // A mouse sounded it as it went down.
     if (pressedWith !== 'mouse') {
       this.soundTheRowTapped(event);
     }
-    this.placedBeforeTheTap = this.host.rollPlacedAtMs;
-    this.host.putTheHeadWhereItWasTapped(event);
+    this.placedBeforeTheTap = this.host.rollPlayback.rollPlacedAtMs;
+    this.host.rollPlayback.putTheHeadWhereItWasTapped(event);
   }
 
   /**
@@ -400,9 +376,9 @@ export class SketchEditing {
     if (
       event.pointerType !== 'mouse' ||
       event.button !== 0 ||
-      this.host.theOtherRollShowing?.sketch?.editing !== true ||
-      this.host.isOnTheRuler(event) ||
-      this.host.isOnTheChords(event)
+      this.host.drawingShown.theOtherRollShowing?.sketch?.editing !== true ||
+      this.host.drawing.isOnTheRuler(event) ||
+      this.host.drawing.isOnTheChords(event)
     ) {
       return;
     }
@@ -414,7 +390,7 @@ export class SketchEditing {
     const atMs = pressed.atMs + rollBeganAtMs(pressed.roll);
     this.theEditingsInstrument.play(pressed.midi, theLoudnessWrittenAt(pressed.stored.events, atMs));
     this.rowHeld = { pointerId: event.pointerId, midi: pressed.midi };
-    this.host.lightTheSoundingRows();
+    this.host.drawing.lightTheSoundingRows();
   }
 
   /**
@@ -425,7 +401,7 @@ export class SketchEditing {
    */
   get theEditingsInstrument(): Pick<IPitchPlayer, 'play'> {
     // The kit while the drums are written: a row there is a drum.
-    const instrument = this.host.theOtherRollShowing?.sketch?.drums === true ? this.host.runtime.drumKit : this.host.runtime.pitchPlayer;
+    const instrument = this.host.drawingShown.theOtherRollShowing?.sketch?.drums === true ? this.host.runtime.drumKit : this.host.runtime.pitchPlayer;
     return {
       play: (midi, velocity, atMs) => {
         if (this.host.runtime.controller.settings.rollSounds) {
@@ -443,7 +419,7 @@ export class SketchEditing {
     }
     this.rowHeld = null;
     this.host.runtime.pitchPlayer.stop(held.midi);
-    this.host.lightTheSoundingRows();
+    this.host.drawing.lightTheSoundingRows();
   }
 
   /**
@@ -453,11 +429,11 @@ export class SketchEditing {
   private theRowTapped(
     event: MouseEvent,
   ): { readonly midi: number; readonly atMs: number; readonly stored: StoredSketch; readonly roll: RunRoll } | null {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
-    const at = this.host.thePointOnTheDrawing(event);
-    const scene = this.host.drawnScene;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
+    const at = this.host.drawing.thePointOnTheDrawing(event);
+    const scene = this.host.drawing.drawnScene;
     if (showing === null || stored === null || at === null || scene === null) {
       return null;
     }
@@ -493,23 +469,23 @@ export class SketchEditing {
 
   /** Makes these the notes chosen, and only these. */
   choose(keys: readonly KeyNamed[]): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     const chosen = keys.map((key) => ({ midi: key.midi, downAtMs: key.downAtMs }));
     if (chosen.length > 0) {
       // One thing chosen at a time: see `chooseTheMark`.
       this.host.changesAtABeat.markChosenAtMs = null;
     }
     if (showing !== null && sketch !== undefined) {
-      this.host.theOtherRollShowing = { ...showing, sketch: { ...sketch, chosen } };
+      this.host.drawingShown.theOtherRollShowing = { ...showing, sketch: { ...sketch, chosen } };
     } else if (sketch === undefined && roll !== null) {
       this.chosenToCopy = { roll, chosen };
     } else {
       return;
     }
-    this.host.drawTheRollInto();
-    this.host.sayWhatCanBeChanged();
+    this.host.drawing.drawTheRollInto();
+    this.host.sketchShown.sayWhatCanBeChanged();
   }
 
   /**
@@ -517,11 +493,11 @@ export class SketchEditing {
    * chosen on anything else to copy - while it is the drawing shown.
    */
   theNotesChosen(): readonly KeyNamed[] {
-    const sketch = this.host.theOtherRollShowing?.sketch;
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
     if (sketch !== undefined) {
       return sketch.chosen;
     }
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     return roll !== null && this.chosenToCopy?.roll === roll ? this.chosenToCopy.chosen : [];
   }
 
@@ -532,8 +508,8 @@ export class SketchEditing {
    * answers it, points.
    */
   theSelectionToolIsHeld(): boolean {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    return sketch === undefined ? this.host.boxOnTheViewer : sketch.editing && sketch.tool === 'selection';
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    return sketch === undefined ? this.host.sketchShown.boxOnTheViewer : sketch.editing && sketch.tool === 'selection';
   }
 
   /**
@@ -545,7 +521,7 @@ export class SketchEditing {
     if (event.button !== 0 || this.rollBoxDrawn !== null || !this.theSelectionToolIsHeld()) {
       return false;
     }
-    if (this.host.isOnTheRuler(event)) {
+    if (this.host.drawing.isOnTheRuler(event)) {
       return false;
     }
     // Where the stage and the notes are, read once: the box is placed in the
@@ -598,10 +574,10 @@ export class SketchEditing {
     const box = this.rollBoxDrawn;
     this.rollBoxDrawn = null;
     this.host.el.rollBox.hidden = true;
-    const roll = this.host.theRoll();
-    const scene = this.host.drawnScene;
-    const from = box === null ? null : this.host.thePointOnTheDrawing(box);
-    const to = box === null ? null : this.host.thePointOnTheDrawing(theBoxCornerAt(box, event));
+    const roll = this.host.drawingShown.theRoll();
+    const scene = this.host.drawing.drawnScene;
+    const from = box === null ? null : this.host.drawing.thePointOnTheDrawing(box);
+    const to = box === null ? null : this.host.drawing.thePointOnTheDrawing(theBoxCornerAt(box, event));
     if (box === null || !box.drawn || !lifted || roll === null || scene === null) {
       return;
     }
@@ -620,7 +596,7 @@ export class SketchEditing {
 
   /** Adds a key to the notes chosen, or lets go of it where it was one of them. */
   private chooseOrLetGo(key: KeyNamed): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
     if (showing === null || sketch === undefined) {
       return;
@@ -628,9 +604,9 @@ export class SketchEditing {
     const chosen = sketch.chosen.some((each) => sameKey(each, key))
       ? sketch.chosen.filter((each) => !sameKey(each, key))
       : [...sketch.chosen, { midi: key.midi, downAtMs: key.downAtMs }];
-    this.host.theOtherRollShowing = { ...showing, sketch: { ...sketch, chosen } };
-    this.host.drawTheRollInto();
-    this.host.sayWhatCanBeChanged();
+    this.host.drawingShown.theOtherRollShowing = { ...showing, sketch: { ...sketch, chosen } };
+    this.host.drawing.drawTheRollInto();
+    this.host.sketchShown.sayWhatCanBeChanged();
   }
 
   /**
@@ -640,7 +616,7 @@ export class SketchEditing {
    * one chosen, to be moved where it was not quite meant.
    */
   private addAKeyWhereTapped(event: MouseEvent): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
     const tapped = this.theRowTapped(event);
     if (showing === null || sketch === undefined || tapped === null) {
@@ -649,7 +625,7 @@ export class SketchEditing {
     const { midi, stored, roll } = tapped;
     const origin = rollBeganAtMs(roll);
     // In the cell of the grid tapped in, from the line it begins on.
-    const snapped = this.host.el.rollSnap.checked ? theLineOfTheGridUnder(roll, tapped.atMs, this.host.theRollsGrid()) : tapped.atMs;
+    const snapped = this.host.el.rollSnap.checked ? theLineOfTheGridUnder(roll, tapped.atMs, this.host.rollPlayback.theRollsGrid()) : tapped.atMs;
     const downAtMs = Math.round(snapped + origin);
     // Never on or over another of its pitch: cut short where the next begins,
     // and not written where it would begin on or inside one.
@@ -669,14 +645,14 @@ export class SketchEditing {
     const now = this.host.runtime.clock.now();
     this.theEditingsInstrument.play(midi, key.velocity, now);
     this.host.runtime.pitchPlayer.stop(midi, now + (key.upAtMs - key.downAtMs));
-    this.host.changeTheSketchShowing(takeWithAKeyAdded(stored.events, key), [...sketch.before, asItWas(stored, sketch.chosen)], [
+    this.host.sketchShown.changeTheSketchShowing(takeWithAKeyAdded(stored.events, key), [...sketch.before, asItWas(stored, sketch.chosen)], [
       { midi, downAtMs },
     ]);
   }
 
   /** The press of the pedal drawn at a moment from the run's start, if there is one. */
   thePedalPressAt(atMs: number): ScenePedal | null {
-    return this.host.drawnScene?.pedal.find((press) => press.fromMs <= atMs && atMs <= press.untilMs) ?? null;
+    return this.host.drawing.drawnScene?.pedal.find((press) => press.fromMs <= atMs && atMs <= press.untilMs) ?? null;
   }
 
   /**
@@ -687,13 +663,13 @@ export class SketchEditing {
    */
   takeHoldOfThePedal(event: PointerEvent): boolean {
     if (
-      this.host.theOtherRollShowing?.sketch?.editing !== true ||
-      !this.host.isOnThePedal(event) ||
+      this.host.drawingShown.theOtherRollShowing?.sketch?.editing !== true ||
+      !this.host.drawing.isOnThePedal(event) ||
       (event.pointerType === 'mouse' && event.button !== 0)
     ) {
       return false;
     }
-    const at = this.host.theMomentUnder(event.clientX);
+    const at = this.host.drawing.theMomentUnder(event.clientX);
     if (at === null) {
       return false;
     }
@@ -712,17 +688,17 @@ export class SketchEditing {
    */
   dragThePedal(event: PointerEvent): void {
     const drag = this.rollPedalDrag;
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
-    const at = this.host.theMomentUnder(event.clientX);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
+    const at = this.host.drawing.theMomentUnder(event.clientX);
     if (drag === null || showing === null || sketch === undefined || stored === null || at === null) {
       return;
     }
     const roll = showing.roll;
     const origin = rollBeganAtMs(roll);
     const snapping = this.host.el.rollSnap.checked && !event.shiftKey;
-    const snap = (ms: number): number => (snapping ? theBeatNearest(roll, ms, this.host.theRollsGrid()) : ms);
+    const snap = (ms: number): number => (snapping ? theBeatNearest(roll, ms, this.host.rollPlayback.theRollsGrid()) : ms);
     const onTheRun = (ms: number): number => Math.round(ms + origin);
     const press = drag.press;
     let moved: readonly MidiFileEvent[] | null = null;
@@ -754,8 +730,8 @@ export class SketchEditing {
       }
     }
     this.rollPedalDrag = { ...drag, moved };
-    this.host.drawnScene = this.host.theSceneToDraw(this.host.theRollOfTheSketch({ ...stored, events: moved ?? stored.events }), sketch.chosen);
-    this.host.paintTheRoll();
+    this.host.drawing.drawnScene = this.host.drawing.theSceneToDraw(this.host.sketchShown.theRollOfTheSketch({ ...stored, events: moved ?? stored.events }), sketch.chosen);
+    this.host.drawing.paintTheRoll();
   }
 
   /**
@@ -767,8 +743,8 @@ export class SketchEditing {
    */
   letGoOfThePedal(event: PointerEvent, lifted: boolean): void {
     const drag = this.rollPedalDrag;
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     this.rollPedalDrag = null;
     if (drag === null) {
       return;
@@ -776,9 +752,9 @@ export class SketchEditing {
     this.host.panned = true;
     if (drag.moved !== null) {
       if (lifted && sketch !== undefined && stored !== null) {
-        this.host.changeTheSketchShowing(drag.moved, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
+        this.host.sketchShown.changeTheSketchShowing(drag.moved, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
       } else {
-        this.host.drawTheRollInto();
+        this.host.drawing.drawTheRollInto();
       }
       return;
     }
@@ -786,7 +762,7 @@ export class SketchEditing {
       return;
     }
     if (drag.press === null) {
-      this.host.putTheHeadWhereItWasTapped(event);
+      this.host.rollPlayback.putTheHeadWhereItWasTapped(event);
     } else if (this.isASecondTap(event, { midi: THE_PEDALS_ROW, downAtMs: drag.press.fromMs })) {
       this.letGoOfThePedalPress(drag.press);
     }
@@ -794,9 +770,9 @@ export class SketchEditing {
 
   /** Takes a press of the pedal out of the sketch being edited: one change, put back as one. */
   letGoOfThePedalPress(press: ScenePedal): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (showing === null || sketch === undefined || stored === null) {
       return;
     }
@@ -807,7 +783,7 @@ export class SketchEditing {
       press.open ? Number.POSITIVE_INFINITY : Math.round(press.untilMs + origin),
       false,
     );
-    this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
+    this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
   }
 
   /**
@@ -818,7 +794,7 @@ export class SketchEditing {
    * chosen, one change put back as one. Says whether the press was taken.
    */
   cutTheKeyUnder(event: PointerEvent): boolean {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
     if (
       showing === null ||
@@ -826,18 +802,18 @@ export class SketchEditing {
       !event.altKey ||
       event.pointerType === 'touch' ||
       event.button !== 0 ||
-      this.host.isOnTheRuler(event)
+      this.host.drawing.isOnTheRuler(event)
     ) {
       return false;
     }
-    const key = this.host.theKeyUnder(event);
-    const at = this.host.thePointOnTheDrawing(event);
-    const stored = this.host.theSketchAsDrawn(sketch.id);
+    const key = this.host.drawing.theKeyUnder(event);
+    const at = this.host.drawing.thePointOnTheDrawing(event);
+    const stored = this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (key === null || at === null || stored === null) {
       return false;
     }
     const origin = rollBeganAtMs(showing.roll);
-    const snapped = this.host.el.rollSnap.checked && !event.shiftKey ? theBeatNearest(showing.roll, at.atMs, this.host.theRollsGrid()) : at.atMs;
+    const snapped = this.host.el.rollSnap.checked && !event.shiftKey ? theBeatNearest(showing.roll, at.atMs, this.host.rollPlayback.theRollsGrid()) : at.atMs;
     const atMs = Math.round(snapped + origin);
     const endMs = key.upAtMs ?? rollEndedAtMs(showing.roll);
     // Taken either way: an Alt-press on a note is a cut, never a drag.
@@ -846,7 +822,7 @@ export class SketchEditing {
     }
     const events = takeWithTheKeyCut(stored.events, key, atMs);
     if (events !== null) {
-      this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], [
+      this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], [
         { midi: key.midi, downAtMs: key.downAtMs },
         { midi: key.midi, downAtMs: atMs },
       ]);
@@ -863,14 +839,14 @@ export class SketchEditing {
    * drag carried off the edge of anything means.
    */
   takeHoldOfAKey(event: PointerEvent): boolean {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const scene = this.host.drawnScene;
-    if (showing === null || sketch === undefined || !sketch.editing || this.rollDrag !== null || scene === null || this.host.isOnTheRuler(event)) {
+    const scene = this.host.drawing.drawnScene;
+    if (showing === null || sketch === undefined || !sketch.editing || this.rollDrag !== null || scene === null || this.host.drawing.isOnTheRuler(event)) {
       return false;
     }
-    const key = this.host.theKeyUnder(event);
-    const stored = this.host.theSketchAsDrawn(sketch.id);
+    const key = this.host.drawing.theKeyUnder(event);
+    const stored = this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (key === null || stored === null) {
       return false;
     }
@@ -935,8 +911,8 @@ export class SketchEditing {
 
   /** Which part of a key a point is on: see `theGripOfAStretch`. */
   private theGripOn(key: RolledPress, point: { readonly clientX: number; readonly clientY: number }): Grip {
-    const roll = this.host.theRoll();
-    const at = this.host.thePointOnTheDrawing(point);
+    const roll = this.host.drawingShown.theRoll();
+    const at = this.host.drawing.thePointOnTheDrawing(point);
     if (roll === null || at === null) {
       return 'whole';
     }
@@ -955,16 +931,16 @@ export class SketchEditing {
    * end of either.
    */
   showTheGrip(event: PointerEvent): void {
-    const editing = this.host.theOtherRollShowing?.sketch?.editing === true;
+    const editing = this.host.drawingShown.theOtherRollShowing?.sketch?.editing === true;
     let grip: Grip | null = null;
-    if (this.host.isOnTheRuler(event)) {
+    if (this.host.drawing.isOnTheRuler(event)) {
       grip = this.host.sliceOnTheRuler.theGripOnTheSlice(event.clientX);
-    } else if (editing && this.host.isOnThePedal(event)) {
-      const at = this.host.theMomentUnder(event.clientX);
+    } else if (editing && this.host.drawing.isOnThePedal(event)) {
+      const at = this.host.drawing.theMomentUnder(event.clientX);
       const press = at === null ? null : this.thePedalPressAt(at);
       grip = press === null || at === null ? null : theGripOfAStretch(press.fromMs, press.untilMs, at, Number(this.host.el.rollZoom.value) / 1000);
     } else {
-      const key = editing && !this.host.isOnTheChords(event) ? this.host.theKeyUnder(event) : null;
+      const key = editing && !this.host.drawing.isOnTheChords(event) ? this.host.drawing.theKeyUnder(event) : null;
       grip = key === null ? null : this.theGripOn(key, event);
     }
     if (grip === null) {
@@ -980,7 +956,7 @@ export class SketchEditing {
    * not - one taken out of the choice as it was pressed is moved alone.
    */
   private theKeysDragged(drag: NonNullable<SketchEditing['rollDrag']>, events: readonly MidiFileEvent[]): KeyOfTheTake[] {
-    const chosen = this.host.theOtherRollShowing?.sketch?.chosen ?? [];
+    const chosen = this.host.drawingShown.theOtherRollShowing?.sketch?.chosen ?? [];
     const moving = chosen.some((each) => sameKey(each, drag.key)) ? chosen : [drag.key];
     return theKeysOfTheTake(events).filter((key) => moving.some((each) => sameKey(each, key)));
   }
@@ -995,9 +971,9 @@ export class SketchEditing {
    */
   dragTheHeldKey(event: PointerEvent): void {
     const drag = this.rollDrag;
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (drag === null || showing === null || stored === null) {
       return;
     }
@@ -1023,14 +999,14 @@ export class SketchEditing {
     }
     const wanted = drag.key.downAtMs - origin + (acrossPx / Number(this.host.el.rollZoom.value)) * 1000;
     // On a grid fine enough for the note: a quaver goes before a beat as well as on it.
-    const grid = theGridForANote(showing.roll, this.host.theRollsGrid(), drag.key.downAtMs - origin, drag.upAtMs - drag.key.downAtMs);
+    const grid = theGridForANote(showing.roll, this.host.rollPlayback.theRollsGrid(), drag.key.downAtMs - origin, drag.upAtMs - drag.key.downAtMs);
     const at = snapping ? theBeatNearest(showing.roll, wanted, grid) : wanted;
     const byMs = Math.round(at + origin) - drag.key.downAtMs;
     const lowest = drag.scene.highest - drag.scene.rows + 1;
     const pitches = keys.map((key) => key.midi);
     const bySemitones = Math.min(
       drag.scene.highest - Math.max(...pitches),
-      Math.max(lowest - Math.min(...pitches), -Math.round(downPx / this.host.rollLook.rowPx)),
+      Math.max(lowest - Math.min(...pitches), -Math.round(downPx / this.host.drawing.rollLook.rowPx)),
     );
     const shown = this.showTheDrag(
       drag,
@@ -1066,12 +1042,12 @@ export class SketchEditing {
     origin: number,
     snapping: boolean,
   ): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     if (showing === null) {
       return;
     }
     const wanted = drag.upAtMs - origin + (acrossPx / Number(this.host.el.rollZoom.value)) * 1000;
-    const grid = this.host.theRollsGrid();
+    const grid = this.host.rollPlayback.theRollsGrid();
     const at = snapping ? theEndNearest(showing.roll, grid, drag.key.downAtMs - origin, wanted) : wanted;
     const byMs = Math.round(at + origin) - drag.upAtMs;
     const end = rollEndedAtMs(showing.roll);
@@ -1108,12 +1084,12 @@ export class SketchEditing {
     origin: number,
     snapping: boolean,
   ): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     if (showing === null) {
       return;
     }
     const wanted = drag.key.downAtMs - origin + (acrossPx / Number(this.host.el.rollZoom.value)) * 1000;
-    const grid = this.host.theRollsGrid();
+    const grid = this.host.rollPlayback.theRollsGrid();
     const at = snapping ? theStartNearest(showing.roll, grid, drag.upAtMs - origin, wanted) : wanted;
     const byMs = Math.round(at + origin) - drag.key.downAtMs;
     const end = rollEndedAtMs(showing.roll);
@@ -1162,8 +1138,8 @@ export class SketchEditing {
       return false;
     }
     this.rollDrag = { ...drag, moved: { to, events } };
-    this.host.drawnScene = this.host.theSceneToDraw(this.host.theRollOfTheSketch({ ...stored, events }), to);
-    this.host.paintTheRoll();
+    this.host.drawing.drawnScene = this.host.drawing.theSceneToDraw(this.host.sketchShown.theRollOfTheSketch({ ...stored, events }), to);
+    this.host.drawing.paintTheRoll();
     return true;
   }
 
@@ -1176,8 +1152,8 @@ export class SketchEditing {
   letGoOfTheHeldKey(lifted: PointerEvent | null): void {
     this.letTheHeldKeysFallSilent();
     const drag = this.rollDrag;
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     this.rollDrag = null;
     if (drag === null) {
       return;
@@ -1200,9 +1176,9 @@ export class SketchEditing {
       return;
     }
     if (lifted !== null && sketch !== undefined && stored !== null) {
-      this.host.changeTheSketchShowing(drag.moved.events, [...sketch.before, asItWas(stored, sketch.chosen)], drag.moved.to);
+      this.host.sketchShown.changeTheSketchShowing(drag.moved.events, [...sketch.before, asItWas(stored, sketch.chosen)], drag.moved.to);
     } else {
-      this.host.drawTheRollInto();
+      this.host.drawing.drawTheRollInto();
     }
   }
 
@@ -1219,11 +1195,11 @@ export class SketchEditing {
     if (this.host.el.sheetRoll.hidden || isTypedInto(event.target as TypedInto | null)) {
       return;
     }
-    if (this.host.theOtherRollShowing?.sketch === undefined) {
+    if (this.host.drawingShown.theOtherRollShowing?.sketch === undefined) {
       this.chooseByTheKeys(event);
       return;
     }
-    if (!this.host.theOtherRollShowing.sketch.editing) {
+    if (!this.host.drawingShown.theOtherRollShowing.sketch.editing) {
       return;
     }
     if (this.host.changesAtABeat.markChosenAtMs !== null && (event.key === 'Escape' || event.key === 'Delete' || event.key === 'Backspace')) {
@@ -1252,7 +1228,7 @@ export class SketchEditing {
       return;
     }
     const command = (event.ctrlKey || event.metaKey) && !event.altKey;
-    const chosen = this.host.theOtherRollShowing?.sketch?.chosen ?? [];
+    const chosen = this.host.drawingShown.theOtherRollShowing?.sketch?.chosen ?? [];
     if (command && event.code === 'KeyZ') {
       // With Shift it is a redo, as everywhere; Ctrl+Y is the other name for one.
       event.preventDefault();
@@ -1267,8 +1243,8 @@ export class SketchEditing {
     } else if (command && !event.shiftKey && event.code === 'KeyA') {
       // Every note, rather than every word on the page.
       event.preventDefault();
-      const sketch = this.host.theOtherRollShowing?.sketch;
-      const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+      const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+      const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
       this.choose(stored === null ? [] : theKeysOfTheTake(stored.events));
     } else if (event.key === 'Escape' && chosen.length > 0) {
       // First what is chosen is let go of; the next Escape shuts the sheet.
@@ -1310,7 +1286,7 @@ export class SketchEditing {
    */
   private chooseByTheKeys(event: KeyboardEvent): void {
     const command = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     const chosen = this.theNotesChosen();
     if (command && event.code === 'KeyA' && roll !== null) {
       event.preventDefault();
@@ -1333,9 +1309,9 @@ export class SketchEditing {
    * clipboard refuse them.
    */
   copyTheChosenKeys(cutting: boolean): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
-    const roll = this.host.theRoll();
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
+    const roll = this.host.drawingShown.theRoll();
     const clipboard = this.host.doc.defaultView?.navigator?.clipboard;
     // A sketch's notes as it keeps them; anything else's as its drawing has them.
     const events = stored !== null ? stored.events : sketch === undefined && roll !== null ? rollAsEvents(roll) : null;
@@ -1344,8 +1320,8 @@ export class SketchEditing {
     }
     const notes = theNotesCopied(events, this.theNotesChosen());
     if (notes.length > 0) {
-      this.host.notesCopiedHere = notes;
-      this.host.sayWhetherThereIsAnythingToPaste();
+      this.host.sketchShown.notesCopiedHere = notes;
+      this.host.sketchShown.sayWhetherThereIsAnythingToPaste();
     }
     // A page not served securely has no clipboard, and a cut there would only delete.
     if (clipboard === undefined) {
@@ -1367,9 +1343,9 @@ export class SketchEditing {
    * to the browser.
    */
   pasteTheNotesCopied(event: ClipboardEvent): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (
       this.host.el.sheetRoll.hidden ||
       showing === null ||
@@ -1410,42 +1386,42 @@ export class SketchEditing {
         this.pasteTheNotes(notes);
       } else if (change !== null) {
         this.host.changesAtABeat.pasteTheChange(change);
-      } else if (this.host.notesCopiedHere !== null) {
-        this.pasteTheNotes(this.host.notesCopiedHere);
-      } else if (this.host.changeCopiedHere !== null) {
-        this.host.changesAtABeat.pasteTheChange(this.host.changeCopiedHere);
+      } else if (this.host.sketchShown.notesCopiedHere !== null) {
+        this.pasteTheNotes(this.host.sketchShown.notesCopiedHere);
+      } else if (this.host.sketchShown.changeCopiedHere !== null) {
+        this.host.changesAtABeat.pasteTheChange(this.host.sketchShown.changeCopiedHere);
       }
     });
   }
 
   /** Puts notes copied into the sketch being edited, the first where the head is, and chooses them: one change. */
   private pasteTheNotes(notes: readonly NoteCopied[]): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (showing === null || sketch === undefined || stored === null) {
       return;
     }
     // Only onto a row the drawing has: notes copied from the keys are no
     // drums, and would be pasted where no row shows them.
-    const scene = this.host.drawnScene;
+    const scene = this.host.drawing.drawnScene;
     const onARow = scene === null ? notes : notes.filter((note) => note.midi <= scene.highest && note.midi > scene.highest - scene.rows);
-    const { events, pasted } = takeWithTheNotesPasted(stored.events, onARow, this.host.rollAtMs + rollBeganAtMs(showing.roll));
+    const { events, pasted } = takeWithTheNotesPasted(stored.events, onARow, this.host.rollPlayback.rollAtMs + rollBeganAtMs(showing.roll));
     if (pasted.length > 0) {
-      this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], pasted);
+      this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], pasted);
     }
   }
 
   /** Takes the chosen keys out of the sketch, keeping what it was to be put back. */
   deleteTheChosenKeys(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (sketch === undefined || sketch.chosen.length === 0 || stored === null) {
       return;
     }
     const events = takeWithoutTheKeys(stored.events, sketch.chosen);
     if (events !== null) {
-      this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)]);
+      this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)]);
     }
   }
 
@@ -1455,14 +1431,14 @@ export class SketchEditing {
    * the others chosen stay so.
    */
   deleteTheKey(key: KeyNamed): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (sketch === undefined || stored === null) {
       return;
     }
     const events = takeWithoutTheKeys(stored.events, [key]);
     if (events !== null) {
-      this.host.changeTheSketchShowing(
+      this.host.sketchShown.changeTheSketchShowing(
         events,
         [...sketch.before, asItWas(stored, sketch.chosen)],
         sketch.chosen.filter((each) => !sameKey(each, key)),
@@ -1472,38 +1448,38 @@ export class SketchEditing {
 
   /** Puts the sketch back as it was before its last change, keeping what it was for a redo. */
   putBackTheLastChange(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const last = sketch?.before.at(-1);
     if (sketch === undefined || stored === null || last === undefined) {
       return;
     }
-    this.host.changeTheSketchShowing(
+    this.host.sketchShown.changeTheSketchShowing(
       last.events,
       sketch.before.slice(0, -1),
       last.chosen,
       last.beats,
       [...sketch.after, asItWas(stored, sketch.chosen)],
     );
-    this.host.showWhereTheSketchChanged(stored);
+    this.host.sketchShown.showWhereTheSketchChanged(stored);
   }
 
   /** Brings back what the last undo put back, while nothing has changed since. */
   bringBackTheLastPutBack(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const last = sketch?.after.at(-1);
     if (sketch === undefined || stored === null || last === undefined) {
       return;
     }
-    this.host.changeTheSketchShowing(
+    this.host.sketchShown.changeTheSketchShowing(
       last.events,
       [...sketch.before, asItWas(stored, sketch.chosen)],
       last.chosen,
       last.beats,
       sketch.after.slice(0, -1),
     );
-    this.host.showWhereTheSketchChanged(stored);
+    this.host.sketchShown.showWhereTheSketchChanged(stored);
   }
 
   /**
@@ -1518,9 +1494,9 @@ export class SketchEditing {
    * written again, and again on the next press.
    */
   private moveTheChosenKeys(arrow: string, octave: boolean, copying: boolean): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (showing === null || sketch === undefined || stored === null) {
       return;
     }
@@ -1576,7 +1552,7 @@ export class SketchEditing {
         const first = keys.find((key) => key.downAtMs === earliest);
         const grid = theGridForANote(
           showing.roll,
-          this.host.theRollsGrid(),
+          this.host.rollPlayback.theRollsGrid(),
           earliest - origin,
           (first?.upAtMs ?? rollEndedAtMs(showing.roll)) - earliest,
         );
@@ -1592,7 +1568,7 @@ export class SketchEditing {
     } else {
       const step = (arrow === 'ArrowUp' ? 1 : -1) * (octave ? 12 : 1);
       // Only as far as the rows the drawing has: the keyboard's, or the kit's.
-      const scene = this.host.drawnScene;
+      const scene = this.host.drawing.drawnScene;
       const highestRow = scene?.highest ?? HIGHEST_KEY;
       const lowestRow = scene === null ? LOWEST_KEY : scene.highest - scene.rows + 1;
       for (bySemitones = step; placed === null; bySemitones += step) {
@@ -1615,7 +1591,7 @@ export class SketchEditing {
         this.host.runtime.pitchPlayer.stop(midi, now + HEARD_ON_A_STEP_MS);
       }
     }
-    this.host.changeTheSketchShowing(
+    this.host.sketchShown.changeTheSketchShowing(
       events,
       [...sketch.before, asItWas(stored, sketch.chosen)],
       changes.map(({ midi, downAtMs }) => ({ midi, downAtMs })),

@@ -53,6 +53,7 @@ function takeFileName(savedAtMs: number): string {
 export type TheViewOfTheTakes = Pick<
   AppView,
   | 'doc'
+  | 'drawingShown'
   | 'el'
   | 'fallingLane'
   | 'keysOnThePage'
@@ -61,7 +62,6 @@ export type TheViewOfTheTakes = Pick<
   | 'replay'
   | 'runtime'
   | 'sheets'
-  | 'showTheTake'
   | 'subscriptions'
   | 'writtenDown'
 >;
@@ -448,7 +448,7 @@ export class TakesSheet {
       look.textContent = '▦';
       look.title = 'Look at this take';
       look.setAttribute('aria-label', `Look at the take from ${takeName(take.savedAtMs)}`);
-      this.host.listen(look, 'click', () => this.host.showTheTake(take.id));
+      this.host.listen(look, 'click', () => this.host.drawingShown.showTheTake(take.id));
 
       const write = this.host.doc.createElement('button');
       write.type = 'button';

@@ -8,7 +8,7 @@ import { whenItWas } from './moments.js';
 /** What the sheet of a sketch's versions asks of the view: its elements, the sketches, and where a version is shown. */
 export type TheViewOfTheVersions = Pick<
   AppView,
-  'anIconButton' | 'el' | 'lookAtASketchAsItWas' | 'sketchesList' | 'runtime' | 'sheets' | 'showTheSketchAgain'
+  'anIconButton' | 'el' | 'drawingShown' | 'sketchesList' | 'runtime' | 'sheets' | 'sketchShown'
 >;
 
 /** What each version was kept before, as a row says it. */
@@ -70,7 +70,7 @@ export class SketchVersionsSheet {
     said.textContent = `${when} · ${KEPT_BEFORE[version.why]} · ${howMuchIsWritten(version.sketch.events)}`;
     const look = this.host.anIconButton(LOOK_ICON, 'Look at it as it was', `Look at ${sketch.title} as it was at ${when}`);
     look.addEventListener('click', () => {
-      this.host.lookAtASketchAsItWas(
+      this.host.drawingShown.lookAtASketchAsItWas(
         { ...version.sketch, title: sketch.title },
         `As it was at ${when}: put it back to edit it.`,
         'Edit the notes. This is a version kept of a sketch: put it back first.',
@@ -85,7 +85,7 @@ export class SketchVersionsSheet {
       if (this.host.runtime.sketches.restore(sketch.id, version) === null) {
         return;
       }
-      this.host.showTheSketchAgain(sketch.id);
+      this.host.sketchShown.showTheSketchAgain(sketch.id);
       this.host.sketchesList.renderSketches();
       this.list();
     });

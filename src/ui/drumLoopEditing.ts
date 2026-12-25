@@ -14,17 +14,13 @@ import type { AppView } from './AppView.js';
 /** What the loops of a sketch's drums ask of the view: the sketch drawn, where things are on it, and changing it. */
 export type TheViewOfTheLoops = Pick<
   AppView,
-  | 'changeTheSketchShowing'
+  | 'drawing'
+  | 'drawingShown'
   | 'el'
-  | 'headIsAtMs'
-  | 'makeRoomForWhatIsReached'
-  | 'rollHeads'
+  | 'rollPlayback'
   | 'runtime'
+  | 'sketchShown'
   | 'sliceOnTheRuler'
-  | 'theMomentUnder'
-  | 'theOtherRollShowing'
-  | 'theRollsGrid'
-  | 'theSketchAsDrawn'
 >;
 
 /**
@@ -51,15 +47,15 @@ export class DrumLoopEditing {
 
   /** The loops of the sketch drawn, while its drums are written and edited; none otherwise. */
   theLoopsShown(): readonly DrumLoop[] {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined || !sketch.drums || !sketch.editing ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined || !sketch.drums || !sketch.editing ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     return stored === null ? [] : theDrumLoopsOf(stored.events);
   }
 
   /** Draws the loops over the grid as they are, and the one being pulled where it has been pulled to. */
   showTheLoops(): void {
-    const box = this.host.rollHeads?.loops;
-    const roll = this.host.theOtherRollShowing?.roll;
+    const box = this.host.drawing.rollHeads?.loops;
+    const roll = this.host.drawingShown.theOtherRollShowing?.roll;
     if (box === undefined || roll === undefined) {
       return;
     }
@@ -108,14 +104,14 @@ export class DrumLoopEditing {
     if (held === null || held.pointerId !== event.pointerId) {
       return false;
     }
-    const roll = this.host.theOtherRollShowing?.roll;
-    const wanted = this.host.theMomentUnder(event.clientX);
+    const roll = this.host.drawingShown.theOtherRollShowing?.roll;
+    const wanted = this.host.drawing.theMomentUnder(event.clientX);
     if (roll !== undefined && wanted !== null) {
       const origin = rollBeganAtMs(roll);
       // From just before the first lap's end: that end is the nearest line it goes to, and none is short of it.
-      const at = theEndNearest(roll, this.host.theRollsGrid(), held.loop.lapMs - origin - 1, wanted) + origin;
+      const at = theEndNearest(roll, this.host.rollPlayback.theRollsGrid(), held.loop.lapMs - origin - 1, wanted) + origin;
       this.heldEnd = { ...held, untilMs: at };
-      this.host.makeRoomForWhatIsReached();
+      this.host.sketchShown.makeRoomForWhatIsReached();
       this.showTheLoops();
     }
     return true;
@@ -132,24 +128,24 @@ export class DrumLoopEditing {
       this.change((events) => takeWithTheDrumLoopUntil(events, held.loop.id, held.untilMs));
     }
     // The room it was given goes with it, past what is there now.
-    this.host.makeRoomForWhatIsReached();
+    this.host.sketchShown.makeRoomForWhatIsReached();
     this.showTheLoops();
     return true;
   }
 
   /** The loop the marker is in, if it is in one. */
   private theLoopAtTheHead(): DrumLoop | null {
-    const roll = this.host.theOtherRollShowing?.roll;
+    const roll = this.host.drawingShown.theOtherRollShowing?.roll;
     if (roll === undefined) {
       return null;
     }
-    const at = this.host.headIsAtMs() + rollBeganAtMs(roll);
+    const at = this.host.rollPlayback.headIsAtMs() + rollBeganAtMs(roll);
     return this.theLoopsShown().find((loop) => at >= loop.fromMs && at < loop.untilMs) ?? null;
   }
 
   /** The slice laid on the ruler as moments of the sketch, if one is. */
   private theSlice(): { readonly fromMs: number; readonly toMs: number } | null {
-    const roll = this.host.theOtherRollShowing?.roll;
+    const roll = this.host.drawingShown.theOtherRollShowing?.roll;
     const slice = this.host.sliceOnTheRuler.theSliceShown();
     return roll === undefined || slice === null
       ? null
@@ -174,8 +170,8 @@ export class DrumLoopEditing {
     const button = this.host.el.rollDrumLoop;
     const here = this.theLoopAtTheHead();
     const slice = this.theSlice();
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const fits = slice !== null && stored !== null && takeWithADrumLoop(stored.events, slice.fromMs, slice.toMs) !== null;
     const says =
       here !== null
@@ -197,9 +193,9 @@ export class DrumLoopEditing {
 
   /** Changes the drums as they are kept, one change put back as one. */
   private change(make: (events: readonly MidiFileEvent[]) => readonly MidiFileEvent[]): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
     const kept = sketch === undefined ? null : this.host.runtime.sketches.find(sketch.id);
-    const drawn = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const drawn = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (sketch === undefined || !sketch.drums || kept === null || drawn === null) {
       return;
     }
@@ -208,6 +204,6 @@ export class DrumLoopEditing {
       return;
     }
     // Handed over as the drawing has it: its drums as its notes.
-    this.host.changeTheSketchShowing(theNotesAndTheDrumsSwapped(changed), [...sketch.before, asItWas(drawn, sketch.chosen)]);
+    this.host.sketchShown.changeTheSketchShowing(theNotesAndTheDrumsSwapped(changed), [...sketch.before, asItWas(drawn, sketch.chosen)]);
   }
 }

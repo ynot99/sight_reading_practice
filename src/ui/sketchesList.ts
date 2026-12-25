@@ -16,6 +16,7 @@ export type TheViewOfTheSketches = Pick<
   AppView,
   | 'anIconButton'
   | 'doc'
+  | 'drawingShown'
   | 'driveSyncing'
   | 'el'
   | 'listen'
@@ -23,9 +24,8 @@ export type TheViewOfTheSketches = Pick<
   | 'sayInTheMiddle'
   | 'scoresListShown'
   | 'sheets'
-  | 'showTheSketch'
+  | 'sketchShown'
   | 'sketchVersionsSheet'
-  | 'theOtherRollShowing'
   | 'writtenDown'
 >;
 
@@ -160,17 +160,17 @@ export class SketchesList {
     if ((this.host.runtime.sketches.find(id)?.noteCount ?? 0) > 0) {
       await this.host.writtenDown.writeDownTheSketch(id, this.host.el.sheetScores);
     }
-    this.host.showTheSketch(id);
+    this.host.sketchShown.showTheSketch(id);
   }
 
   /** Puts a field in place of the name of the sketch on the drawing, its name in it to write over. */
   private beginRenamingTheSketch(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
     if (sketch === undefined || this.sketchBeingRenamed !== null) {
       return;
     }
     this.sketchBeingRenamed = sketch.id;
-    this.host.el.rollRename.value = this.host.theOtherRollShowing?.what ?? '';
+    this.host.el.rollRename.value = this.host.drawingShown.theOtherRollShowing?.what ?? '';
     this.host.el.rollTitle.hidden = true;
     this.host.el.rollRename.hidden = false;
     this.host.el.rollRename.focus();
@@ -197,12 +197,12 @@ export class SketchesList {
       return;
     }
     const renamed = this.host.runtime.sketches.rename(id, title);
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     if (renamed === null) {
       return;
     }
     if (showing?.sketch?.id === id) {
-      this.host.theOtherRollShowing = { ...showing, what: renamed.title };
+      this.host.drawingShown.theOtherRollShowing = { ...showing, what: renamed.title };
       this.host.el.rollTitle.textContent = renamed.title;
     }
   }
@@ -224,7 +224,7 @@ export class SketchesList {
       this.host.runtime.controller.settings.yourName,
     );
     this.renderSketches();
-    this.host.showTheSketch(sketch.id);
+    this.host.sketchShown.showTheSketch(sketch.id);
     return sketch;
   }
 
@@ -246,7 +246,7 @@ export class SketchesList {
       exercise.composer,
     );
     this.renderSketches();
-    this.host.showTheSketch(sketch.id);
+    this.host.sketchShown.showTheSketch(sketch.id);
   }
 
   /** Listens to a sketch begun, and to a name being written over the drawing. */
@@ -279,7 +279,7 @@ export class SketchesList {
         this.host.runtime.controller.settings.yourName,
       );
       this.renderSketches();
-      this.host.showTheSketch(sketch.id);
+      this.host.sketchShown.showTheSketch(sketch.id);
     });
   }
 }

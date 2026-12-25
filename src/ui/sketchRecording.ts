@@ -19,20 +19,13 @@ const EARLY_BY_AT_MOST_MS = 150;
  */
 export type TheViewOfTheRecording = Pick<
   AppView,
-  | 'changeTheSketchShowing'
-  | 'describeTheRoll'
-  | 'drawnScene'
+  | 'drawing'
+  | 'drawingShown'
   | 'el'
-  | 'headIsAtMs'
-  | 'holdTheRoll'
   | 'musicDrawn'
-  | 'paintTheRoll'
-  | 'rollAtMs'
-  | 'rollPlacedAtMs'
+  | 'rollPlayback'
   | 'runtime'
-  | 'theOtherRollShowing'
-  | 'theRoll'
-  | 'theSketchAsDrawn'
+  | 'sketchShown'
 >;
 
 /**
@@ -106,17 +99,17 @@ export class SketchRecording {
    * drum, and among the drums it would be a row of the kit by chance.
    */
   recordIntoTheSketch(): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
     const stored = sketch === undefined ? null : this.host.runtime.sketches.find(sketch.id);
     if (showing === null || sketch === undefined || !sketch.editing || stored === null) {
       return;
     }
     if (this.host.runtime.takePlayer.playing === RUN_ROLL_ID) {
-      this.host.holdTheRoll();
+      this.host.rollPlayback.holdTheRoll();
     }
     const origin = rollBeganAtMs(showing.roll);
-    const fromMs = this.host.headIsAtMs();
+    const fromMs = this.host.rollPlayback.headIsAtMs();
     const now = this.host.runtime.clock.now();
     // The beat where it goes in, which the count-in is counted at; a sketch
     // with no beat is recorded into at once.
@@ -190,7 +183,7 @@ export class SketchRecording {
    */
   private goOnRecording(): void {
     const recording = this.recording;
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     if (recording === null || roll === null) {
       return;
     }
@@ -217,8 +210,8 @@ export class SketchRecording {
         next = recording.clicks[recording.nextClick];
       }
     }
-    this.host.rollAtMs = atMs;
-    this.host.describeTheRoll();
+    this.host.rollPlayback.rollAtMs = atMs;
+    this.host.rollPlayback.describeTheRoll();
     this.showWhatIsBeingRecorded();
   }
 
@@ -230,9 +223,9 @@ export class SketchRecording {
    */
   private showWhatIsBeingRecorded(): void {
     const recording = this.recording;
-    const scene = this.host.drawnScene;
-    const showing = this.host.theOtherRollShowing;
-    const stored = recording === null ? null : this.host.theSketchAsDrawn(recording.sketchId);
+    const scene = this.host.drawing.drawnScene;
+    const showing = this.host.drawingShown.theOtherRollShowing;
+    const stored = recording === null ? null : this.host.sketchShown.theSketchAsDrawn(recording.sketchId);
     const now = this.host.runtime.clock.now() - (recording?.beginsAtMs ?? 0);
     this.notesShown =
       recording === null || scene === null || showing === null || stored === null
@@ -242,7 +235,7 @@ export class SketchRecording {
             fromMs: recording.fromMs + note.afterMs,
             untilMs: recording.fromMs + note.afterMs + note.lengthMs,
           }));
-    this.host.paintTheRoll();
+    this.host.drawing.paintTheRoll();
   }
 
   /**
@@ -270,22 +263,22 @@ export class SketchRecording {
       this.host.runtime.takePlayer.stop();
     }
     const stoppedAtMs = this.host.runtime.clock.now() - recording.beginsAtMs;
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = this.host.theSketchAsDrawn(recording.sketchId);
+    const stored = this.host.sketchShown.theSketchAsDrawn(recording.sketchId);
     this.sayWhetherItRecords();
     if (stoppedAtMs < 0 || showing === null || sketch === undefined || sketch.id !== recording.sketchId || stored === null) {
-      this.host.describeTheRoll();
+      this.host.rollPlayback.describeTheRoll();
       return;
     }
     const origin = rollBeganAtMs(showing.roll);
     const { events, pasted } = takeWithThePlayingRecorded(stored.events, recording.played, recording.fromMs + origin, stoppedAtMs);
-    this.host.rollPlacedAtMs = recording.fromMs;
-    this.host.rollAtMs = recording.fromMs + stoppedAtMs;
+    this.host.rollPlayback.rollPlacedAtMs = recording.fromMs;
+    this.host.rollPlayback.rollAtMs = recording.fromMs + stoppedAtMs;
     if (events !== stored.events) {
-      this.host.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], pasted);
+      this.host.sketchShown.changeTheSketchShowing(events, [...sketch.before, asItWas(stored, sketch.chosen)], pasted);
     }
-    this.host.describeTheRoll();
+    this.host.rollPlayback.describeTheRoll();
   }
 
   /** The record button pressed while it records - counting in or under way - and saying what a press would do. */

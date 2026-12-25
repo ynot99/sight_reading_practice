@@ -16,12 +16,11 @@ const SYSTEM_BAR_DARK = '#14181f';
  */
 export type TheViewOfTheColours = Pick<
   AppView,
-  | 'askWhereTheViewIs'
   | 'doc'
+  | 'drawing'
   | 'el'
   | 'fallingLane'
   | 'listen'
-  | 'rollInks'
   | 'runtime'
   | 'subscriptions'
   | 'syncControlsFromSettings'
@@ -54,7 +53,7 @@ export class ColoursOfThePage {
     }
     if (typeof view.ResizeObserver === 'function') {
       const watch = new view.ResizeObserver(() => {
-        this.host.askWhereTheViewIs();
+        this.host.drawing.askWhereTheViewIs();
       });
       watch.observe(this.host.el.rollBody);
       this.host.subscriptions.push(() => {
@@ -100,9 +99,9 @@ export class ColoursOfThePage {
    * theme has changed under it.
    */
   private paintInTheColoursNow(): void {
-    this.host.rollInks = null;
+    this.host.drawing.rollInks = null;
     this.host.fallingLane.forgetTheInks();
-    this.host.askWhereTheViewIs();
+    this.host.drawing.askWhereTheViewIs();
   }
 
   /** Listens to the theme, and watches the screen for what changes the colours by itself. */

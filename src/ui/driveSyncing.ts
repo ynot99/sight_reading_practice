@@ -65,15 +65,14 @@ export type TheViewOfTheSync = Pick<
   | 'anIconButton'
   | 'chordsBeside'
   | 'doc'
+  | 'drawingShown'
   | 'el'
   | 'isPlaying'
-  | 'lookAtASketchAsItWas'
   | 'runtime'
   | 'scoreShelf'
   | 'sheets'
-  | 'showTheSketchAgain'
+  | 'sketchShown'
   | 'sketchesList'
-  | 'theOtherRollShowing'
   | 'writtenDown'
 >;
 
@@ -175,7 +174,7 @@ export class DriveSyncing {
       // newer is taken, and shown, as the page opened on it from another
       // device's last sketch has to be.
       const open = (): string | null => {
-        const sketch = this.host.el.sheetRoll.hidden ? undefined : this.host.theOtherRollShowing?.sketch;
+        const sketch = this.host.el.sheetRoll.hidden ? undefined : this.host.drawingShown.theOtherRollShowing?.sketch;
         if (sketch === undefined) {
           return null;
         }
@@ -261,7 +260,7 @@ export class DriveSyncing {
    */
   private showTheSketchTakenUnderTheEditor(): void {
     if (this.sketchTakenUnderTheEditor !== null) {
-      this.host.showTheSketchAgain(this.sketchTakenUnderTheEditor);
+      this.host.sketchShown.showTheSketchAgain(this.sketchTakenUnderTheEditor);
     }
   }
 
@@ -516,7 +515,7 @@ export class DriveSyncing {
   private lookAtTheSketchOnTheDrive(sketch: StoredSketch): void {
     // The settings step aside for the picture asked for from them.
     this.host.el.sheetSettings.hidden = true;
-    this.host.lookAtASketchAsItWas(
+    this.host.drawingShown.lookAtASketchAsItWas(
       sketch,
       'On the drive: bring it here to edit it.',
       'Edit the notes. Only a sketch kept here is edited: bring this one here first.',

@@ -71,19 +71,14 @@ function describeReading(reading: {
 export type TheViewOfTheReadings = Pick<
   AppView,
   | 'doc'
-  | 'drawTheRollInto'
+  | 'drawing'
+  | 'drawingShown'
   | 'el'
   | 'listen'
   | 'replay'
-  | 'rollAtMs'
-  | 'rollScroller'
+  | 'rollPlayback'
   | 'runtime'
-  | 'sayWhatThePictureIsOf'
-  | 'sayWhatWouldBePractised'
   | 'sheets'
-  | 'showTheView'
-  | 'stopTheRoll'
-  | 'theOtherRollShowing'
 >;
 
 /**
@@ -504,20 +499,20 @@ export class ReadingsSheet {
     if (roll === undefined) {
       return;
     }
-    this.host.stopTheRoll();
-    this.host.theOtherRollShowing = {
+    this.host.rollPlayback.stopTheRoll();
+    this.host.drawingShown.theOtherRollShowing = {
       roll,
       what: describeReading(reading),
       why: 'A reading kept from before: its bars are not this score’s to practise.',
       ofTheOpenScore: this.host.replay.wasPlayedOnTheOpenScore(reading, roll),
     };
-    this.host.rollAtMs = 0;
-    this.host.rollScroller.to(0, 0);
-    this.host.drawTheRollInto();
+    this.host.rollPlayback.rollAtMs = 0;
+    this.host.drawing.rollScroller.to(0, 0);
+    this.host.drawing.drawTheRollInto();
     this.host.sheets.showTheSheet(this.host.el.sheetRoll);
-    this.host.showTheView();
-    this.host.sayWhatWouldBePractised();
-    this.host.sayWhatThePictureIsOf();
+    this.host.drawingShown.showTheView();
+    this.host.drawingShown.sayWhatWouldBePractised();
+    this.host.drawingShown.sayWhatThePictureIsOf();
   }
 
   /** Listens to how the list is ordered and narrowed, and to the sheet of one reading. */

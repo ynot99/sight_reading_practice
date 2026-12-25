@@ -33,18 +33,15 @@ export const A_SCALE_ARRIVES_MS = 700;
  */
 export type TheViewOfTheKeyMetreAndPace = Pick<
   AppView,
-  | 'changeTheSketchShowing'
   | 'chordsBeside'
   | 'chosenNotes'
-  | 'drawTheRollInto'
+  | 'drawing'
+  | 'drawingShown'
   | 'el'
   | 'listen'
   | 'runtime'
   | 'sayTheKeyIn'
-  | 'sayWhatCanBeChanged'
-  | 'theChosenMovedWith'
-  | 'theOtherRollShowing'
-  | 'theSketchAsDrawn'
+  | 'sketchShown'
 >;
 
 /**
@@ -72,7 +69,7 @@ export class KeyMetreAndPace {
    * written with. Its notes stay where they are, spelt in that key.
    */
   writeTheSketchInTheKeyChosen(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
     const scale = SCALE_NAMES.find((each) => each === this.host.el.rollScale.value);
     if (sketch === undefined || scale === undefined) {
       return;
@@ -84,7 +81,7 @@ export class KeyMetreAndPace {
     this.host.chosenNotes.sayHowLoudTheChosenAre();
     this.host.chordsBeside.nameTheChosenChord();
     this.host.chordsBeside.showTheChordsOfTheKey();
-    this.host.drawTheRollInto();
+    this.host.drawing.drawTheRollInto();
   }
 
   /**
@@ -102,14 +99,14 @@ export class KeyMetreAndPace {
    * its notes where they were. Kept with the sketch, as its key is.
    */
   countTheSketchIn(metre: string): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const [beatsInBar, beatType] = metre.split('/').map(Number);
     if (showing === null || stored === null || beatsInBar === undefined || beatType === undefined) {
       return;
     }
-    this.host.changeTheSketchShowing(
+    this.host.sketchShown.changeTheSketchShowing(
       stored.events,
       [...(sketch?.before ?? []), asItWas(stored, sketch?.chosen ?? [])],
       sketch?.chosen,
@@ -122,15 +119,15 @@ export class KeyMetreAndPace {
    * places in the bars and go faster or slower. One change, put back as one.
    */
   paceTheSketchAt(crotchetsPerMinute: number): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (sketch === undefined || stored === null) {
       return;
     }
     const paced = thePlayingAtAnotherPace(stored.events, stored.beats, crotchetsPerMinute);
     // The chosen notes are named by when they begin, which has moved with them.
-    const chosen = this.host.theChosenMovedWith(stored.events, paced.events, sketch.chosen);
-    this.host.changeTheSketchShowing(paced.events, [...sketch.before, asItWas(stored, sketch.chosen)], chosen, paced.beats);
+    const chosen = this.host.sketchShown.theChosenMovedWith(stored.events, paced.events, sketch.chosen);
+    this.host.sketchShown.changeTheSketchShowing(paced.events, [...sketch.before, asItWas(stored, sketch.chosen)], chosen, paced.beats);
   }
 
   /**
@@ -251,7 +248,7 @@ export class KeyMetreAndPace {
       if (Number.isFinite(asked) && asked > 0) {
         this.paceTheSketchAt(Math.min(FASTEST_SKETCH_BPM, Math.max(SLOWEST_SKETCH_BPM, asked)));
       } else {
-        this.host.sayWhatCanBeChanged();
+        this.host.sketchShown.sayWhatCanBeChanged();
       }
     });
   }

@@ -89,6 +89,6 @@ flowchart TD
 Where to begin reading:
 
 1. `src/application/SketchLibrary.ts` - what a sketch is, and how it is kept.
-2. `changeTheSketchShowing` in `src/ui/AppView.ts` - the door.
+2. `changeTheSketchShowing` in `src/ui/sketchShown.ts` - the door.
 3. `src/application/session/chordUnder.ts` - one whole rule in a small file:
    the button that writes a chord under the chosen notes.

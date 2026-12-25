@@ -159,31 +159,20 @@ export function theUsualLoudness(events: readonly MidiFileEvent[]): number {
  */
 export type TheViewOfTheChords = Pick<
   AppView,
-  | 'bringTheHeadIntoView'
-  | 'changeTheSketchShowing'
   | 'chordFinder'
   | 'circleDrawing'
   | 'circleKeys'
   | 'doc'
-  | 'draftTheKey'
-  | 'drawTheRollInto'
-  | 'drawnScene'
+  | 'drawing'
+  | 'drawingShown'
   | 'el'
-  | 'headIsAtMs'
   | 'keysOnThePage'
   | 'listen'
   | 'musicDrawn'
-  | 'paintTheRoll'
-  | 'putTheHeadAt'
+  | 'rollPlayback'
   | 'runtime'
   | 'sketchEditing'
-  | 'theKeysHeld'
-  | 'theKeysWrittenAtTheHead'
-  | 'theOtherRollShowing'
-  | 'thePointOnTheDrawing'
-  | 'theRoll'
-  | 'theRollsGrid'
-  | 'theSketchAsDrawn'
+  | 'sketchShown'
 >;
 
 /**
@@ -280,7 +269,7 @@ export class ChordsBeside {
    * edited.
    */
   nameTheChosenChord(): void {
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     const chosen = this.host.sketchEditing.theNotesChosen();
     // How long each sounds, off the drawing: a key still down when the run ended, to its end.
     const lengthOf = new Map<string, number>();
@@ -311,7 +300,7 @@ export class ChordsBeside {
    */
   nameTheChordHeld(): void {
     const spelling = this.host.musicDrawn.theKeyTheDrawingSpellsIn();
-    const chord = nameTheChord(this.host.theKeysHeld(), spelling?.fifths ?? null, spelling?.scale);
+    const chord = nameTheChord(this.host.drawing.theKeysHeld(), spelling?.fifths ?? null, spelling?.scale);
     this.host.el.rollChordHeldName.textContent = chord ?? '';
     this.host.el.rollChordHeld.hidden = chord === null || this.theChordsOfTheKeyAreOpen();
   }
@@ -346,8 +335,8 @@ export class ChordsBeside {
    * the chord pressed in that list.
    */
   showTheChordsOfTheKey(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const open = this.theChordsOfTheKeyAreOpen();
     const written = this.theChordsAreWritten();
     // There for any music whose keys are known; read only, but beside a sketch being edited.
@@ -439,16 +428,16 @@ export class ChordsBeside {
    * became chosen, to be broken another way after an undo or moved.
    */
   breakTheChosenChords(way: ArpeggioWay): void {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (showing === null || sketch === undefined || stored === null) {
       return;
     }
-    const lines = theMusicsBeats(showing.roll, this.host.theRollsGrid()).map((line) => line.atMs);
+    const lines = theMusicsBeats(showing.roll, this.host.rollPlayback.theRollsGrid()).map((line) => line.atMs);
     const broken = takeWithTheChordsBroken(stored.events, sketch.chosen, lines, way);
     if (broken !== null) {
-      this.host.changeTheSketchShowing(broken.events, [...sketch.before, asItWas(stored, sketch.chosen)], broken.keys);
+      this.host.sketchShown.changeTheSketchShowing(broken.events, [...sketch.before, asItWas(stored, sketch.chosen)], broken.keys);
     }
   }
 
@@ -462,8 +451,8 @@ export class ChordsBeside {
 
   /** Whether the chords open are written with as well as read: only beside a sketch being edited. */
   private theChordsAreWritten(): boolean {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    return sketch?.editing === true && this.host.theSketchAsDrawn(sketch.id) !== null;
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    return sketch?.editing === true && this.host.sketchShown.theSketchAsDrawn(sketch.id) !== null;
   }
 
   /**
@@ -472,7 +461,7 @@ export class ChordsBeside {
    * one, nothing goes.
    */
   forgetTheChordInTheDrawer(at: number): void {
-    const stored = this.host.theOtherRollShowing?.sketch === undefined ? null : this.host.theSketchAsDrawn(this.host.theOtherRollShowing.sketch.id);
+    const stored = this.host.drawingShown.theOtherRollShowing?.sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(this.host.drawingShown.theOtherRollShowing.sketch.id);
     const chord = stored === null ? undefined : this.theChordsInTheDrawer(this.host.musicDrawn.theKeyAtTheHead(stored))[at];
     if (chord === undefined) {
       return;
@@ -484,7 +473,7 @@ export class ChordsBeside {
   /** What the keep button keeps: the chord pressed in the list of all chords while that is open, the notes chosen otherwise. */
   private theKeysToKeep(): readonly number[] {
     const finder = this.host.chordFinder;
-    const keys = finder.open ? finder.chordMarked?.midis : this.host.theOtherRollShowing?.sketch?.chosen.map(({ midi }) => midi);
+    const keys = finder.open ? finder.chordMarked?.midis : this.host.drawingShown.theOtherRollShowing?.sketch?.chosen.map(({ midi }) => midi);
     return eachKeyOnce(keys ?? []);
   }
 
@@ -494,8 +483,8 @@ export class ChordsBeside {
    * are always there.
    */
   private whatKeepingWouldDo(): { readonly says: string; readonly idle: boolean; readonly lettingGo: boolean } {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const keys = this.theKeysToKeep();
     const finding = this.host.chordFinder.open;
     if (stored === null || keys.length < 2) {
@@ -557,16 +546,16 @@ export class ChordsBeside {
 
   /** Writes what a chord would make of the sketch, as `writeTheChordAtTheHead` says; what was written, or none. */
   private writeTheChordWritten(written: ChordWritten | null): ChordWritten | null {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (sketch === undefined || stored === null || written === null || !written.changes) {
       return null;
     }
-    this.host.changeTheSketchShowing(written.events, [...sketch.before, asItWas(stored, sketch.chosen)], written.chosen);
+    this.host.sketchShown.changeTheSketchShowing(written.events, [...sketch.before, asItWas(stored, sketch.chosen)], written.chosen);
     // Moved on, the cursor takes what is shown ahead with it: the chord still
     // pointed at is shown where it would go next, not where it has just gone.
     if (written.headAfterMs !== null) {
-      this.host.putTheHeadAt(written.headAfterMs);
+      this.host.rollPlayback.putTheHeadAt(written.headAfterMs);
       this.showTheChordAhead();
     }
     return written;
@@ -695,7 +684,7 @@ export class ChordsBeside {
       return this.chordsBeingForgotten ? null : this.theChordWrittenAtTheHead(at.inTheDrawer);
     }
     const keys = 'onTheCircle' in at ? theKeysAtThePlace(at.onTheCircle) : (this.theChordSounding()?.keys ?? null);
-    return keys === null ? null : this.host.theKeysWrittenAtTheHead(keys);
+    return keys === null ? null : this.host.sketchShown.theKeysWrittenAtTheHead(keys);
   }
 
   /**
@@ -731,7 +720,7 @@ export class ChordsBeside {
       return;
     }
     this.chordDraft = null;
-    this.soundTheChordWritten(this.writeTheChordWritten(this.host.theKeysWrittenAtTheHead(this.theKeysOfTheDraft(draft))));
+    this.soundTheChordWritten(this.writeTheChordWritten(this.host.sketchShown.theKeysWrittenAtTheHead(this.theKeysOfTheDraft(draft))));
     this.showTheCircle();
   }
 
@@ -771,12 +760,12 @@ export class ChordsBeside {
     if (draft !== null) {
       return this.theChordOfTheKeys(this.theKeysOfTheDraft(draft));
     }
-    const held = this.theChordOfTheKeys([...new Set(this.host.theKeysHeld())]);
+    const held = this.theChordOfTheKeys([...new Set(this.host.drawing.theKeysHeld())]);
     if (held !== null) {
       return held;
     }
-    const scene = this.host.drawnScene;
-    const chord = scene === null ? null : theChordAt(scene, this.host.headIsAtMs());
+    const scene = this.host.drawing.drawnScene;
+    const chord = scene === null ? null : theChordAt(scene, this.host.rollPlayback.headIsAtMs());
     return chord === null
       ? null
       : { name: chord.name, numeral: chord.numeral, root: chord.root, kind: chord.kind, keys: theKeysOfTheChord(chord.root, chord.kind) };
@@ -791,10 +780,10 @@ export class ChordsBeside {
    * answer, for writing it, hearing it and showing it ahead.
    */
   private theChordWrittenAtTheHead(at: number): ChordWritten | null {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     const chord = stored === null ? undefined : this.theChordsInTheDrawer(this.host.musicDrawn.theKeyAtTheHead(stored))[at];
-    return chord === undefined ? null : this.host.theKeysWrittenAtTheHead(chord.midis);
+    return chord === undefined ? null : this.host.sketchShown.theKeysWrittenAtTheHead(chord.midis);
   }
 
   /**
@@ -804,9 +793,9 @@ export class ChordsBeside {
    * choice each time it is asked, so it is never out of step with it.
    */
   theChordChosenInTheLane(): SceneChord | null {
-    const scene = this.host.drawnScene;
-    const roll = this.host.theRoll();
-    const sketch = this.host.theOtherRollShowing?.sketch;
+    const scene = this.host.drawing.drawnScene;
+    const roll = this.host.drawingShown.theRoll();
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
     const at = this.chordTappedAt;
     const chord = scene === null || at === null ? null : theChordAt(scene, at);
     if (chord === null || !chord.chosen || roll === null || sketch === undefined) {
@@ -826,9 +815,9 @@ export class ChordsBeside {
    * over it at once.
    */
   theChordWrittenOver(over: SceneChord, drawn: readonly number[]): ChordWritten | null {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
-    const roll = this.host.theRoll();
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
+    const roll = this.host.drawingShown.theRoll();
     const to = theChordTheNotesMake(drawn.map((midi) => ({ midi, lengthMs: 1 })));
     if (stored === null || roll === null || to === null) {
       return null;
@@ -906,7 +895,7 @@ export class ChordsBeside {
     if (!open || key === null) {
       return;
     }
-    const scene = this.host.drawnScene;
+    const scene = this.host.drawing.drawnScene;
     const chord = this.theChordSounding();
     const here = chord === null ? null : whereOnTheCircle(chord.root, chord.kind);
     const sounding = chord === null ? null : { name: chord.name, numeral: chord.numeral };
@@ -959,7 +948,7 @@ export class ChordsBeside {
     );
     // And the room they take given back to the circle: see `--circle-keys`.
     this.host.el.rollCircle.dataset['keys'] = String(onTheKeys);
-    const way = scene === null ? [] : theWayRoundTheCircle(scene.chords, this.host.headIsAtMs(), THE_WAY_ROUND_SHOWN);
+    const way = scene === null ? [] : theWayRoundTheCircle(scene.chords, this.host.rollPlayback.headIsAtMs(), THE_WAY_ROUND_SHOWN);
     const hints = this.theChordsOffered();
     const writes = this.theChordsAreWritten();
     const shows = JSON.stringify([key.fifths, key.scale, here, sounding, chord?.keys, draft, named, way, hints, writes]);
@@ -990,8 +979,8 @@ export class ChordsBeside {
    * it would be written over, and before the cursor otherwise.
    */
   private theChordBeforeTheNext(): SceneChord | null {
-    const scene = this.host.drawnScene;
-    const until = this.theChordChosenInTheLane()?.fromMs ?? this.host.headIsAtMs();
+    const scene = this.host.drawing.drawnScene;
+    const until = this.theChordChosenInTheLane()?.fromMs ?? this.host.rollPlayback.headIsAtMs();
     return scene?.chords.filter((chord) => chord.fromMs < until).at(-1) ?? null;
   }
 
@@ -1037,7 +1026,7 @@ export class ChordsBeside {
     this.host.el.rollChartOpen.setAttribute('aria-pressed', String(this.chartOpen));
     this.host.el.rollChartOpen.title = this.chartOpen ? 'Back to the notes' : 'The chart of the chords';
     this.host.el.rollChartOpen.setAttribute('aria-label', this.host.el.rollChartOpen.title);
-    const scene = this.host.drawnScene;
+    const scene = this.host.drawing.drawnScene;
     const open = withTheChords && this.chartOpen && scene !== null;
     this.host.el.rollChart.hidden = !open;
     if (!open) {
@@ -1049,7 +1038,7 @@ export class ChordsBeside {
       this.chartShows = shows;
       drawTheChart(this.host.el.rollChart, chart, theCurvesOfTheChords(scene.chords));
     }
-    showWhereOnTheChart(this.host.el.rollChart, this.host.headIsAtMs());
+    showWhereOnTheChart(this.host.el.rollChart, this.host.rollPlayback.headIsAtMs());
   }
 
   /** Points at a chord, or at none, and shows its notes where it would write them. */
@@ -1066,13 +1055,13 @@ export class ChordsBeside {
    */
   private showTheChordAhead(): void {
     const pointed = this.chordPointedAt;
-    const scene = this.host.drawnScene;
+    const scene = this.host.drawing.drawnScene;
     const written = pointed === null || scene === null ? null : this.theChordAskedForWritten(pointed);
     this.notesShownAhead =
       written === null || scene === null
         ? []
         : written.shown.map((key) => ({ row: scene.highest - key.midi, fromMs: key.fromMs, untilMs: key.untilMs }));
-    this.host.paintTheRoll();
+    this.host.drawing.paintTheRoll();
   }
 
   /**
@@ -1081,8 +1070,8 @@ export class ChordsBeside {
    * the chord begins, to be heard from there. Says whether there was one.
    */
   chooseTheChordTapped(event: MouseEvent): boolean {
-    const scene = this.host.drawnScene;
-    const at = this.host.thePointOnTheDrawing(event);
+    const scene = this.host.drawing.drawnScene;
+    const at = this.host.drawing.thePointOnTheDrawing(event);
     const chord = scene === null || at === null ? null : theChordAt(scene, at.atMs);
     return chord !== null && this.pressTheChordOfTheLane(chord, event.ctrlKey || event.metaKey || event.shiftKey);
   }
@@ -1097,11 +1086,11 @@ export class ChordsBeside {
     if (this.chooseTheChordOfTheLane(chord, adds)) {
       return true;
     }
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     if (roll === null) {
       return false;
     }
-    this.host.putTheHeadAt(chord.fromMs);
+    this.host.rollPlayback.putTheHeadAt(chord.fromMs);
     this.soundTheChordTapped(theNotesHeardInTheChord(roll, chord), chord.untilMs - chord.fromMs);
     return true;
   }
@@ -1113,8 +1102,8 @@ export class ChordsBeside {
    * or of the circle is written over it. Says whether it could.
    */
   private chooseTheChordOfTheLane(chord: SceneChord, adds: boolean): boolean {
-    const roll = this.host.theRoll();
-    const sketch = this.host.theOtherRollShowing?.sketch;
+    const roll = this.host.drawingShown.theRoll();
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
     if (roll === null || sketch?.editing !== true) {
       return false;
     }
@@ -1123,7 +1112,7 @@ export class ChordsBeside {
     this.host.sketchEditing.choose(adds ? [...sketch.chosen.filter((key) => !notes.some((note) => sameKey(note, key))), ...notes] : notes);
     this.chordTappedAt = chord.fromMs;
     this.showTheChordsOfTheKey();
-    this.host.putTheHeadAt(chord.fromMs);
+    this.host.rollPlayback.putTheHeadAt(chord.fromMs);
     this.soundTheChordTapped(heard, chord.untilMs - chord.fromMs);
     return true;
   }
@@ -1164,7 +1153,7 @@ export class ChordsBeside {
       this.chordsBeingForgotten = false;
       this.showTheChordsOfTheKey();
       // The lane under the notes naming the chords they make comes and goes with them.
-      this.host.drawTheRollInto();
+      this.host.drawing.drawTheRollInto();
     });
     // A goal for the next chord asked, or asked again to let it go.
     for (const button of this.host.el.rollGoals) {
@@ -1179,7 +1168,7 @@ export class ChordsBeside {
       this.showTheChart();
       // Back on the notes where the chart left the cursor.
       if (!this.chartOpen) {
-        this.host.bringTheHeadIntoView();
+        this.host.rollPlayback.bringTheHeadIntoView();
       }
     });
     // A chord of the chart is chosen as one tapped in the lane is - its
@@ -1194,12 +1183,12 @@ export class ChordsBeside {
       const chord =
         pressed === null || pressed === undefined
           ? undefined
-          : this.host.drawnScene?.chords.find((each) => each.fromMs === Number(pressed.dataset['from']));
+          : this.host.drawing.drawnScene?.chords.find((each) => each.fromMs === Number(pressed.dataset['from']));
       const at = curves === null || curves === undefined ? null : theMomentOnTheCurves(curves, mouse.clientX);
       if (chord !== undefined) {
         this.pressTheChordOfTheLane(chord, mouse.ctrlKey || mouse.metaKey || mouse.shiftKey);
       } else if (at !== null) {
-        this.host.putTheHeadAt(at);
+        this.host.rollPlayback.putTheHeadAt(at);
       }
     });
     this.host.listen(this.host.el.rollChordsList, 'click', (event) => {
@@ -1300,7 +1289,7 @@ export class ChordsBeside {
     this.host.listen(this.host.el.rollCircleKeys, 'click', (event) => {
       const key = (event.target as Element | null)?.closest<HTMLElement>('[data-midi]');
       if (key !== null && key !== undefined) {
-        this.host.draftTheKey(Number(key.dataset['midi']));
+        this.host.sketchShown.draftTheKey(Number(key.dataset['midi']));
       }
     });
     // And by a key's own keys, as a button is: the space bar here is the key's, not the music's.
@@ -1310,7 +1299,7 @@ export class ChordsBeside {
       if ((said === 'Enter' || said === ' ') && key !== null && key !== undefined) {
         event.preventDefault();
         event.stopPropagation();
-        this.host.draftTheKey(Number(key.dataset['midi']));
+        this.host.sketchShown.draftTheKey(Number(key.dataset['midi']));
       }
     });
     this.host.listen(this.host.el.rollCircleDraftYes, 'click', () => {

@@ -41,10 +41,10 @@ export type TheViewOfThePace = Pick<
   | 'places'
   | 'reload'
   | 'replay'
+  | 'rollPlayback'
   | 'runtime'
   | 'subscriptions'
   | 'syncControlsFromSettings'
-  | 'theRollsSpeed'
 >;
 
 /**
@@ -209,7 +209,7 @@ export class PaceAndSize {
     if (this.host.runtime.controller.replaying) {
       // There is no run to set a tempo for while one is shown again, so the
       // buttons say how fast it is played back.
-      this.host.el.focusTempo.value = `${String(Math.round(this.host.theRollsSpeed() * 100))}%`;
+      this.host.el.focusTempo.value = `${String(Math.round(this.host.rollPlayback.theRollsSpeed() * 100))}%`;
       this.host.el.focusTempo.title = 'How fast the run is played back';
       return;
     }

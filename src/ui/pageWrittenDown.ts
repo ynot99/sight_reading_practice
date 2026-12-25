@@ -26,7 +26,7 @@ export type TheViewOfThePageWrittenDown = Pick<
   | 'listen'
   | 'runtime'
   | 'sayInTheMiddle'
-  | 'showTheSketch'
+  | 'sketchShown'
   | 'sketchesList'
 >;
 
@@ -179,7 +179,7 @@ export class PageWrittenDown {
     this.host.listen(this.host.el.focusSketch, 'click', () => {
       const onThePage = this.theSketchOfThePage();
       if (onThePage !== null) {
-        this.host.showTheSketch(onThePage.sketch.id);
+        this.host.sketchShown.showTheSketch(onThePage.sketch.id);
         return;
       }
       // A take's page: the sketch begins in the bars the page was written

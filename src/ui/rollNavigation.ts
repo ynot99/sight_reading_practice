@@ -41,20 +41,11 @@ function theWheelsTurn(event: WheelEvent): number {
  */
 export type TheViewOfTheNavigation = Pick<
   AppView,
-  | 'applyTheZoom'
-  | 'askWhereTheViewIs'
   | 'doc'
-  | 'drawnScene'
+  | 'drawing'
+  | 'drawingShown'
   | 'el'
   | 'panned'
-  | 'rollCanvases'
-  | 'rollRowPx'
-  | 'rollScroller'
-  | 'showTheView'
-  | 'showTheWindow'
-  | 'theRowAsDrawn'
-  | 'theRunsHeights'
-  | 'theRunsWidths'
 >;
 
 /**
@@ -155,8 +146,8 @@ export class RollNavigation {
       pans && this.rollFingers.size === 1
         ? {
             pointerId: event.pointerId,
-            fromX: this.host.rollScroller.x,
-            fromY: this.host.rollScroller.y,
+            fromX: this.host.drawing.rollScroller.x,
+            fromY: this.host.drawing.rollScroller.y,
             clientX: event.clientX,
             clientY: event.clientY,
             trail: [{ atMs: event.timeStamp, x: event.clientX, y: event.clientY }],
@@ -201,7 +192,7 @@ export class RollNavigation {
    * the same gesture arriving smoothly. His: "по скролу робити зум".
    */
   scrollOrZoomTheRollByWheel(event: WheelEvent): void {
-    if (this.host.drawnScene === null) {
+    if (this.host.drawing.drawnScene === null) {
       return;
     }
     // Held down, the wheel zooms: the convention every drawing program and the
@@ -236,15 +227,15 @@ export class RollNavigation {
     // of the gesture comes with the frame it is drawn in.
     this.stopTheFling();
     const unit =
-      event.deltaMode === 1 ? LINE_PX : event.deltaMode === 2 ? this.host.rollScroller.viewWidePx : 1;
+      event.deltaMode === 1 ? LINE_PX : event.deltaMode === 2 ? this.host.drawing.rollScroller.viewWidePx : 1;
     const sideways = event.shiftKey && event.deltaX === 0;
     if (
-      this.host.rollScroller.by(
+      this.host.drawing.rollScroller.by(
         (sideways ? event.deltaY : event.deltaX) * unit,
         (sideways ? 0 : event.deltaY) * unit,
       )
     ) {
-      this.host.askWhereTheViewIs();
+      this.host.drawing.askWhereTheViewIs();
     }
   }
 
@@ -267,12 +258,12 @@ export class RollNavigation {
    * difference.
    */
   private zoomTheRowsByWheel(deltaPx: number, clientY: number | null): void {
-    const was = Math.round(this.host.theRowAsDrawn());
+    const was = Math.round(this.host.drawing.theRowAsDrawn());
     const now = zoomAfterWheel(was, deltaPx, LEAST_ROW, MOST_ROW);
     if (now !== was) {
       const held = this.theRowsHeldAt(clientY);
-      this.host.rollRowPx = now;
-      this.host.applyTheZoom();
+      this.host.drawing.rollRowPx = now;
+      this.host.drawing.applyTheZoom();
       this.holdTheRows(held);
     }
   }
@@ -285,8 +276,8 @@ export class RollNavigation {
    * Read before anything is written, as `holdTheZoomAround` reads its widths.
    */
   private theRowsHeldAt(clientY: number | null): RowsHeld {
-    const heights = this.host.theRunsHeights();
-    const top = clientY === null ? null : this.host.rollCanvases?.grid.getBoundingClientRect().top;
+    const heights = this.host.drawing.theRunsHeights();
+    const top = clientY === null ? null : this.host.drawing.rollCanvases?.grid.getBoundingClientRect().top;
     return {
       ...heights,
       atPx: top === null || top === undefined || clientY === null ? heights.viewTallPx / 2 : clientY - top,
@@ -301,9 +292,9 @@ export class RollNavigation {
    * row pushed what was in the middle down the view and out of it.
    */
   private holdTheRows(held: RowsHeld): void {
-    const to = scrollAfterZoom(held.scrolledDownPx, held.atPx, held.wholeTallPx, this.host.rollScroller.wholeTallPx);
-    if (this.host.rollScroller.to(this.host.rollScroller.x, to)) {
-      this.host.askWhereTheViewIs();
+    const to = scrollAfterZoom(held.scrolledDownPx, held.atPx, held.wholeTallPx, this.host.drawing.rollScroller.wholeTallPx);
+    if (this.host.drawing.rollScroller.to(this.host.drawing.rollScroller.x, to)) {
+      this.host.drawing.askWhereTheViewIs();
     }
   }
 
@@ -317,7 +308,7 @@ export class RollNavigation {
    * browser would zoom the whole page by.
    */
   zoomByAWheelOverAMap(event: WheelEvent, axis: 'along' | 'down'): void {
-    if (this.host.drawnScene === null) {
+    if (this.host.drawing.drawnScene === null) {
       return;
     }
     if (event.ctrlKey || event.metaKey) {
@@ -327,7 +318,7 @@ export class RollNavigation {
       this.zoomTheRowsByWheel(theWheelsTurn(event), null);
       return;
     }
-    const grid = this.host.rollCanvases?.grid.getBoundingClientRect();
+    const grid = this.host.drawing.rollCanvases?.grid.getBoundingClientRect();
     this.zoomAlongTheRunByWheel(
       theWheelsTurn(event),
       grid === undefined ? 0 : grid.left + grid.width / 2,
@@ -353,8 +344,8 @@ export class RollNavigation {
     if (pan.trail.length > 32) {
       pan.trail.splice(0, pan.trail.length - 32);
     }
-    if (this.host.rollScroller.to(pan.fromX - acrossPx, pan.fromY - downPx)) {
-      this.host.askWhereTheViewIs();
+    if (this.host.drawing.rollScroller.to(pan.fromX - acrossPx, pan.fromY - downPx)) {
+      this.host.drawing.askWhereTheViewIs();
     }
   }
 
@@ -368,7 +359,7 @@ export class RollNavigation {
       return;
     }
     const speed = speedOf(pan.trail, event.timeStamp);
-    this.host.rollScroller.fling(-speed.x, -speed.y);
+    this.host.drawing.rollScroller.fling(-speed.x, -speed.y);
     this.carryTheFling();
   }
 
@@ -384,18 +375,18 @@ export class RollNavigation {
     let last: number | null = null;
     const frame = (now: number): void => {
       // The first frame has no frame before it; call it one frame's worth.
-      const moved = this.host.rollScroller.step(last === null ? 16 : now - last);
+      const moved = this.host.drawing.rollScroller.step(last === null ? 16 : now - last);
       last = now;
       if (moved) {
-        this.host.showTheView();
+        this.host.drawingShown.showTheView();
       }
-      this.flingFrame = this.host.rollScroller.flinging ? view.requestAnimationFrame(frame) : null;
+      this.flingFrame = this.host.drawing.rollScroller.flinging ? view.requestAnimationFrame(frame) : null;
     };
-    this.flingFrame = this.host.rollScroller.flinging ? view.requestAnimationFrame(frame) : null;
+    this.flingFrame = this.host.drawing.rollScroller.flinging ? view.requestAnimationFrame(frame) : null;
   }
 
   stopTheFling(): void {
-    this.host.rollScroller.stop();
+    this.host.drawing.rollScroller.stop();
     const view = this.host.doc.defaultView;
     if (this.flingFrame !== null && view !== null) {
       view.cancelAnimationFrame(this.flingFrame);
@@ -413,18 +404,18 @@ export class RollNavigation {
   private holdTheZoomAround(clientX: number, was: number, now: number): void {
     // Everything read before anything is written. The width that follows from
     // the new zoom is arithmetic, so nothing has to be asked twice.
-    const widths = this.host.theRunsWidths();
-    const at = clientX - (this.host.rollCanvases?.grid.getBoundingClientRect().left ?? clientX + 1);
+    const widths = this.host.drawing.theRunsWidths();
+    const at = clientX - (this.host.drawing.rollCanvases?.grid.getBoundingClientRect().left ?? clientX + 1);
 
-    this.host.applyTheZoom();
+    this.host.drawing.applyTheZoom();
 
     const widened = (widths.wholeWidePx * now) / was;
     const to =
       widths.wholeWidePx > 0 && at >= 0
         ? scrollAfterZoom(widths.scrolledToPx, at, widths.wholeWidePx, widened)
         : widths.scrolledToPx;
-    this.host.rollScroller.to(to, this.host.rollScroller.y);
-    this.host.showTheWindow(theWindowOnTheRun(this.host.rollScroller.x, widths.viewWidePx, widened));
+    this.host.drawing.rollScroller.to(to, this.host.drawing.rollScroller.y);
+    this.host.drawing.showTheWindow(theWindowOnTheRun(this.host.drawing.rollScroller.x, widths.viewWidePx, widened));
   }
 
   /**
@@ -454,7 +445,7 @@ export class RollNavigation {
     this.pinchedFrom =
       span === null
         ? null
-        : { ...span, zoom: Number(this.host.el.rollZoom.value), row: this.host.theRowAsDrawn() };
+        : { ...span, zoom: Number(this.host.el.rollZoom.value), row: this.host.drawing.theRowAsDrawn() };
   }
 
   /**
@@ -480,16 +471,16 @@ export class RollNavigation {
     const asked = pinchedTo(from, now);
     const was = Number(this.host.el.rollZoom.value);
     const middle = this.theMiddleOfTheFingers();
-    const held = asked.row === this.host.rollRowPx ? null : this.theRowsHeldAt(middle.y);
+    const held = asked.row === this.host.drawing.rollRowPx ? null : this.theRowsHeldAt(middle.y);
     this.host.el.rollZoom.value = String(asked.zoom);
-    this.host.rollRowPx = asked.row;
+    this.host.drawing.rollRowPx = asked.row;
     // Held around the point between the fingers, for the same reason the wheel
     // is held around the pointer: a pinch aimed at a bar means that bar, and
     // one aimed at a pitch that pitch.
     if (asked.zoom !== was) {
       this.holdTheZoomAround(middle.x, was, asked.zoom);
     } else {
-      this.host.applyTheZoom();
+      this.host.drawing.applyTheZoom();
     }
     if (held !== null) {
       this.holdTheRows(held);

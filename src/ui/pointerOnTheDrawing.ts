@@ -10,22 +10,17 @@ export type TheViewUnderThePointer = Pick<
   AppView,
   | 'changesAtABeat'
   | 'chordsBeside'
+  | 'drawing'
+  | 'drawingShown'
   | 'drumLoops'
   | 'el'
-  | 'followThePointerPastTheDrawing'
-  | 'isOnTheChords'
-  | 'isOnThePedal'
-  | 'isOnTheRuler'
   | 'keysOnTheStrip'
   | 'listen'
   | 'panned'
-  | 'putTheHeadWhereItWasTapped'
   | 'rollNavigation'
+  | 'rollPlayback'
   | 'sketchEditing'
   | 'sliceOnTheRuler'
-  | 'theKeyUnder'
-  | 'theMomentUnder'
-  | 'theOtherRollShowing'
 >;
 
 /**
@@ -162,7 +157,7 @@ export class PointerOnTheDrawing {
       // Two on the ruler of a sketch being edited ask about the beat there,
       // as the flag's button asks about the one the marker is on - which
       // the first of them put there.
-      if (onTheRuler && this.host.sketchEditing.isASecondTap(mouse, null) && this.host.theOtherRollShowing?.sketch?.editing === true) {
+      if (onTheRuler && this.host.sketchEditing.isASecondTap(mouse, null) && this.host.drawingShown.theOtherRollShowing?.sketch?.editing === true) {
         this.host.changesAtABeat.askForAChangeAtTheHead();
         return;
       }
@@ -171,11 +166,11 @@ export class PointerOnTheDrawing {
       }
       // The lane of chords is not the notes: a tap there puts the marker, as
       // the ruler's does.
-      if (!onTheRuler && !onTheChords && this.host.theOtherRollShowing?.sketch?.editing === true) {
+      if (!onTheRuler && !onTheChords && this.host.drawingShown.theOtherRollShowing?.sketch?.editing === true) {
         this.host.sketchEditing.chooseTheKeyTapped(event, pressedWith);
         return;
       }
-      this.host.putTheHeadWhereItWasTapped(event);
+      this.host.rollPlayback.putTheHeadWhereItWasTapped(event);
     });
   }
 
@@ -184,12 +179,12 @@ export class PointerOnTheDrawing {
     // The menu a right click opens is taken on a note being edited: there it
     // takes the note out, as the trash would.
     this.host.listen(this.host.el.rollBody, 'contextmenu', (event) => {
-      if (this.host.isOnTheChords(event)) {
+      if (this.host.drawing.isOnTheChords(event)) {
         return;
       }
       // And on a press of the pedal, the press.
-      if (this.host.theOtherRollShowing?.sketch?.editing === true && this.host.isOnThePedal(event)) {
-        const at = this.host.theMomentUnder((event as MouseEvent).clientX);
+      if (this.host.drawingShown.theOtherRollShowing?.sketch?.editing === true && this.host.drawing.isOnThePedal(event)) {
+        const at = this.host.drawing.theMomentUnder((event as MouseEvent).clientX);
         const press = at === null ? null : this.host.sketchEditing.thePedalPressAt(at);
         if (press !== null) {
           event.preventDefault();
@@ -197,7 +192,7 @@ export class PointerOnTheDrawing {
         }
         return;
       }
-      const key = this.host.theOtherRollShowing?.sketch?.editing === true ? this.host.theKeyUnder(event as MouseEvent) : null;
+      const key = this.host.drawingShown.theOtherRollShowing?.sketch?.editing === true ? this.host.drawing.theKeyUnder(event as MouseEvent) : null;
       if (key !== null) {
         event.preventDefault();
         this.host.sketchEditing.deleteTheKey(key);
@@ -230,12 +225,12 @@ export class PointerOnTheDrawing {
         return;
       }
       this.host.sliceOnTheRuler.sliceLaidByThePress = false;
-      this.host.followThePointerPastTheDrawing(event);
-      if (event.button === 0 && this.host.isOnTheRuler(event) && this.host.sliceOnTheRuler.takeHoldOfAnEndOfTheSlice(event)) {
+      this.host.drawing.followThePointerPastTheDrawing(event);
+      if (event.button === 0 && this.host.drawing.isOnTheRuler(event) && this.host.sliceOnTheRuler.takeHoldOfAnEndOfTheSlice(event)) {
         event.preventDefault();
         return;
       }
-      if (event.button === 0 && this.host.isOnTheRuler(event)) {
+      if (event.button === 0 && this.host.drawing.isOnTheRuler(event)) {
         this.host.sliceOnTheRuler.watchForASliceHold(event);
       }
       // The end of a loop of drums, pulled to repeat it.
@@ -250,7 +245,7 @@ export class PointerOnTheDrawing {
           this.host.sketchEditing.takeHoldOfThePedal(event) ||
           // A note is read off where the pointer is, which over the lane of
           // chords is a row under the edge of the grid: nothing there is a note.
-          (!this.host.isOnTheChords(event) && (this.host.sketchEditing.cutTheKeyUnder(event) || this.host.sketchEditing.takeHoldOfAKey(event) || this.host.sketchEditing.beginABox(event))))
+          (!this.host.drawing.isOnTheChords(event) && (this.host.sketchEditing.cutTheKeyUnder(event) || this.host.sketchEditing.takeHoldOfAKey(event) || this.host.sketchEditing.beginABox(event))))
       ) {
         return;
       }
@@ -266,7 +261,7 @@ export class PointerOnTheDrawing {
       // empty space; listening, a mouse points at it, as it always has. A
       // second finger makes a pan a pinch.
       const editingWithThePencil =
-        this.host.theOtherRollShowing?.sketch?.editing === true && this.host.theOtherRollShowing.sketch.tool === 'pencil';
+        this.host.drawingShown.theOtherRollShowing?.sketch?.editing === true && this.host.drawingShown.theOtherRollShowing.sketch.tool === 'pencil';
       this.host.rollNavigation.fingerDown(event, event.pointerType !== 'mouse' || moves || editingWithThePencil);
     });
   }

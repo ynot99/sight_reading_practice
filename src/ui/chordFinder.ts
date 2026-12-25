@@ -16,7 +16,7 @@ import type { AppView } from './AppView.js';
  */
 export type TheViewOfTheFinder = Pick<
   AppView,
-  'changeTheSketchShowing' | 'chordsBeside' | 'doc' | 'el' | 'listen' | 'runtime' | 'theOtherRollShowing' | 'theSketchAsDrawn'
+  'chordsBeside' | 'doc' | 'drawingShown' | 'el' | 'listen' | 'runtime' | 'sketchShown'
 >;
 
 /**
@@ -155,8 +155,8 @@ export class ChordFinder {
    * is nothing done to the notes.
    */
   private hearTheChord(chord: ChordFound): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const velocity = theUsualLoudness((sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id))?.events ?? []);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const velocity = theUsualLoudness((sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id))?.events ?? []);
     this.chordMarked = chord;
     this.host.chordsBeside.soundTheChordTapped(
       chord.midis.map((midi) => ({ midi, velocity })),
@@ -174,8 +174,8 @@ export class ChordFinder {
    * where it is there already, only heard.
    */
   private writeTheChordMarked(): void {
-    const sketch = this.host.theOtherRollShowing?.sketch;
-    const stored = sketch === undefined ? null : this.host.theSketchAsDrawn(sketch.id);
+    const sketch = this.host.drawingShown.theOtherRollShowing?.sketch;
+    const stored = sketch === undefined ? null : this.host.sketchShown.theSketchAsDrawn(sketch.id);
     if (sketch === undefined || stored === null || this.chordMarked === null) {
       return;
     }
@@ -192,7 +192,7 @@ export class ChordFinder {
     }
     if (under.events !== null) {
       this.chordsPut.set(sketch.id, [...putBefore, under.put]);
-      this.host.changeTheSketchShowing(under.events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
+      this.host.sketchShown.changeTheSketchShowing(under.events, [...sketch.before, asItWas(stored, sketch.chosen)], sketch.chosen);
     }
     this.host.chordsBeside.soundTheChordTapped(
       under.midis.map((midi) => ({ midi, velocity: under.velocity })),

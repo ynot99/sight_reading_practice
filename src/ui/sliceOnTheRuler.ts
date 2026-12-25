@@ -24,24 +24,15 @@ const BAR_LINES_ONLY: GridChoice = { beats: false, parts: 1 };
  */
 export type TheViewOfTheSlice = Pick<
   AppView,
-  | 'clickAheadOfTheRoll'
-  | 'clicksHandedOver'
+  | 'drawing'
+  | 'drawingShown'
   | 'drumLoops'
   | 'el'
-  | 'makeRoomForWhatIsReached'
-  | 'rollHeads'
   | 'rollNavigation'
+  | 'rollPlayback'
   | 'runtime'
-  | 'sayWhatWouldBePractised'
+  | 'sketchShown'
   | 'syncControlsFromSettings'
-  | 'takeBackTheRollsClicks'
-  | 'theBarOnThePageAt'
-  | 'theMomentOfTheBarOnThePage'
-  | 'theMomentUnder'
-  | 'theOtherRollShowing'
-  | 'theRoll'
-  | 'theRollsGrid'
-  | 'theSketchShownOnThePage'
 >;
 
 /**
@@ -117,7 +108,7 @@ export class SliceOnTheRuler {
 
   /** Which drawing is shown, as a slice laid on it is kept by: a sketch, a recording, or whatever else by what it is. */
   private theDrawingsName(): string {
-    const showing = this.host.theOtherRollShowing;
+    const showing = this.host.drawingShown.theOtherRollShowing;
     if (showing === null) {
       return 'the run just played';
     }
@@ -140,8 +131,8 @@ export class SliceOnTheRuler {
 
   /** Whether the drawing shown is of the music on the page: see `theBarOnThePageAt`. */
   private theDrawingIsOfThePage(): boolean {
-    const showing = this.host.theOtherRollShowing;
-    return showing === null || showing.ofTheOpenScore || this.host.theSketchShownOnThePage() !== null;
+    const showing = this.host.drawingShown.theOtherRollShowing;
+    return showing === null || showing.ofTheOpenScore || this.host.drawingShown.theSketchShownOnThePage() !== null;
   }
 
   /**
@@ -176,12 +167,12 @@ export class SliceOnTheRuler {
    * where that bar is its last. None where the drawing has none of them.
    */
   private theBarsOfThePageInTheDrawing(fromBar: number, toBar: number): { readonly fromMs: number; readonly toMs: number } | null {
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     if (roll === null) {
       return null;
     }
-    const fromMs = this.host.theMomentOfTheBarOnThePage(fromBar - 1);
-    const toMs = this.host.theMomentOfTheBarOnThePage(toBar) ?? rollEndedAtMs(roll) - rollBeganAtMs(roll);
+    const fromMs = this.host.drawingShown.theMomentOfTheBarOnThePage(fromBar - 1);
+    const toMs = this.host.drawingShown.theMomentOfTheBarOnThePage(toBar) ?? rollEndedAtMs(roll) - rollBeganAtMs(roll);
     return fromMs === null || toMs <= fromMs ? null : { fromMs, toMs };
   }
 
@@ -200,8 +191,8 @@ export class SliceOnTheRuler {
     if (this.theDrawingIsOfThePage()) {
       // The passage, in the bars it takes in: the page and its markers say so at once.
       const controller = this.host.runtime.controller;
-      const from = slice === null ? null : this.host.theBarOnThePageAt(slice.fromMs + SLICE_EDGE_MS);
-      const to = slice === null ? null : this.host.theBarOnThePageAt(slice.toMs - SLICE_EDGE_MS);
+      const from = slice === null ? null : this.host.drawingShown.theBarOnThePageAt(slice.fromMs + SLICE_EDGE_MS);
+      const to = slice === null ? null : this.host.drawingShown.theBarOnThePageAt(slice.toMs - SLICE_EDGE_MS);
       if (slice === null) {
         this.wholePieceGoneRound = null;
         controller.updateSettings({ rangeFromBar: null, rangeToBar: null });
@@ -214,11 +205,11 @@ export class SliceOnTheRuler {
         }
       }
       this.host.syncControlsFromSettings();
-      this.host.sayWhatWouldBePractised();
+      this.host.drawingShown.sayWhatWouldBePractised();
     } else {
       this.rollSlice = slice === null ? null : { of: this.theDrawingsName(), fromMs: slice.fromMs, toMs: slice.toMs };
       // A sketch has room past it, wherever it now ends.
-      this.host.makeRoomForWhatIsReached();
+      this.host.sketchShown.makeRoomForWhatIsReached();
     }
     this.followTheSlice();
   }
@@ -231,18 +222,18 @@ export class SliceOnTheRuler {
   followTheSlice(): void {
     this.showTheSlice();
     const player = this.host.runtime.takePlayer;
-    const roll = this.host.theRoll();
+    const roll = this.host.drawingShown.theRoll();
     if (player.playing === RUN_ROLL_ID && roll !== null) {
       player.setLoop(this.theSliceGoneRoundFrom(player.positionMs));
-      this.host.takeBackTheRollsClicks();
-      this.host.clicksHandedOver(clicksBefore(roll, player.positionMs, this.host.theRollsGrid()));
-      this.host.clickAheadOfTheRoll();
+      this.host.rollPlayback.takeBackTheRollsClicks();
+      this.host.rollPlayback.clicksHandedOver(clicksBefore(roll, player.positionMs, this.host.rollPlayback.theRollsGrid()));
+      this.host.rollPlayback.clickAheadOfTheRoll();
     }
   }
 
   /** Places the band over the ruler where the slice is, or hides it. */
   showTheSlice(): void {
-    const band = this.host.rollHeads?.slice;
+    const band = this.host.drawing.rollHeads?.slice;
     const slice = this.theSliceShown();
     if (band === undefined) {
       return;
@@ -263,7 +254,7 @@ export class SliceOnTheRuler {
    */
   theGripOnTheSlice(clientX: number): 'start' | 'end' | null {
     const slice = this.theSliceShown();
-    const at = this.host.theMomentUnder(clientX);
+    const at = this.host.drawing.theMomentUnder(clientX);
     if (slice === null || at === null) {
       return null;
     }
@@ -304,8 +295,8 @@ export class SliceOnTheRuler {
     if (held === null || held.pointerId !== event.pointerId) {
       return false;
     }
-    const roll = this.host.theRoll();
-    const at = this.host.theMomentUnder(event.clientX);
+    const roll = this.host.drawingShown.theRoll();
+    const at = this.host.drawing.theMomentUnder(event.clientX);
     if (roll !== null && at !== null) {
       const began = rollBeganAtMs(roll);
       const lines = [...theMusicsBeats(roll, BAR_LINES_ONLY).map((line) => line.atMs - began), theFurthestASliceGoes(roll)];
@@ -353,8 +344,8 @@ export class SliceOnTheRuler {
    * then drags. The finger is the slice's from now on, not the drawing's.
    */
   private holdTheRuler(hold: NonNullable<SliceOnTheRuler['sliceHold']>): void {
-    const roll = this.host.theRoll();
-    const at = this.host.theMomentUnder(hold.clientX);
+    const roll = this.host.drawingShown.theRoll();
+    const at = this.host.drawing.theMomentUnder(hold.clientX);
     if (roll === null || at === null || this.sliceHold !== hold) {
       return;
     }
@@ -386,8 +377,8 @@ export class SliceOnTheRuler {
       }
       return false;
     }
-    const roll = this.host.theRoll();
-    const at = this.host.theMomentUnder(event.clientX);
+    const roll = this.host.drawingShown.theRoll();
+    const at = this.host.drawing.theMomentUnder(event.clientX);
     if (hold.anchorMs !== null && roll !== null && at !== null) {
       const slice = theBarsAcross(roll, hold.anchorMs, at);
       const shown = this.theSliceShown();
@@ -429,8 +420,8 @@ export class SliceOnTheRuler {
    * ends with it - the other end kept where it still can be.
    */
   sliceByAClick(event: MouseEvent): void {
-    const roll = this.host.theRoll();
-    const at = this.host.theMomentUnder(event.clientX);
+    const roll = this.host.drawingShown.theRoll();
+    const at = this.host.drawing.theMomentUnder(event.clientX);
     if (roll === null || at === null) {
       return;
     }

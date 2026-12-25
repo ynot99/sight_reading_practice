@@ -30,3 +30,6 @@ export const RUN_ROLL_ID = 'the run just played';
  * stopping does not leave one sounding after the picture has gone quiet.
  */
 export const ROLL_CLICK_LEAD_MS = 100;
+
+/** What the player is sounding while a run is shown again on the notes. */
+export const RUN_REPLAY_ID = 'a run shown again on the page';

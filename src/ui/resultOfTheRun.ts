@@ -112,7 +112,7 @@ export type TheViewOfTheResult = Pick<
   | 'isPlaying'
   | 'ladder'
   | 'listen'
-  | 'offerTheRoll'
+  | 'replay'
   | 'runtime'
   | 'solfege'
   | 'somethingIsPlaying'
@@ -304,7 +304,7 @@ export class ResultOfTheRun {
       this.drawTheProfileOf(report);
     }
     this.drawTheHitErrorsOf(report);
-    this.host.offerTheRoll();
+    this.host.replay.offerTheRoll();
     for (const [label, value] of rows) {
       const row = this.host.doc.createElement('div');
       row.className = 'result__row';

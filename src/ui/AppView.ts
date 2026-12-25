@@ -1,5 +1,4 @@
 import type { AppRuntime } from '../composition/createApp.js';
-import { type PlayedWith } from '../application/modes/challengeModes.js';
 import { DYNAMIC_LEVELS, type DynamicLevel } from '../domain/model/Exercise.js';
 import type { KeyFrom } from '../domain/harmony/chordsAlong.js';
 import {
@@ -11,14 +10,7 @@ import {
   type ScaleName,
 } from '../domain/harmony/scales.js';
 import { clockTime, describeTheScrubBar, momentOfTheScrubBar, type ScrubBar } from './scrubBar.js';
-import {
-  theTakeOnTheKeys,
-  theTakesKeysAt,
-  theTakesPedalAt,
-  theTakesPedalBetween,
-  theTakesPressesBetween,
-  type TakeOnTheKeys,
-} from '../application/takeOnTheKeys.js';
+import { theTakeOnTheKeys, theTakesKeysAt, theTakesPedalAt, type TakeOnTheKeys } from '../application/takeOnTheKeys.js';
 import type { PracticeSession } from '../application/session/PracticeSession.js';
 import type { SessionStatus } from '../application/session/SessionState.js';
 import type { PositionEvent } from '../application/session/SessionEvents.js';
@@ -62,57 +54,22 @@ import {
 } from '../application/SketchLibrary.js';
 import { theKeysOfTheScore } from '../application/keysOfTheScore.js';
 import { RULER_DIVISIONS, type RulerDivision } from '../application/rhythmRuler.js';
-import { PLAYBACK_GOES_ON, PiecesInTurn, type PlaybackGoesOn } from '../application/PiecesInTurn.js';
-import { scoresInOrder, WHAT_OPENS, type ScoreOrder, type WhatOpens } from '../application/ScoreLibrary.js';
+import { WHAT_OPENS, type ScoreOrder, type WhatOpens } from '../application/ScoreLibrary.js';
 import { PAGE_TURNS, type PageTurns } from '../application/ports/IScoreRenderer.js';
 import { CLICK_SILENCES, COUNT_IN_WHEN, type ClickSilence, type CountInWhen } from '../application/ports/IMetronome.js';
 import {
-  KEYS_SHOWN,
   METRONOME_TAPS,
   DARK_SYSTEM_THEMES,
   PLAYED_NOTE_DISPLAYS,
   THEMES,
   type DarkSystemTheme,
-  type KeysShown,
   type MetronomeTap,
   type PlayedNoteDisplay,
   type Theme,
 } from '../application/PracticeController.js';
 import { HOLD_MS } from '../shared/holding.js';
-import { pieceOfKey, type PracticeReading } from '../application/PracticeHistory.js';
-import {
-  drawTheKeyboard,
-  keepInView,
-  lightTheKeys,
-  MIDDLE_C,
-  scrollToShow,
-  whereTheKeysAre,
-  type KeyLight,
-  type KeyPlace,
-  type ReplayKeyboard,
-} from './replayKeys.js';
-import {
-  FALLING_AHEAD_MS,
-  paintTheLane,
-  paintTheFallingPedal,
-  theFallingBarLines,
-  theFallingNotes,
-  theFallingPedal,
-  theFallingRuling,
-  theRisingClick,
-  theRisingNotes,
-  theRisingPedal,
-  type LanePedal,
-  theLaneInks,
-  type LaneRuling,
-  type LaneBarLine,
-  type LaneNote,
-  type LaneInks,
-} from './fallingNotes.js';
-import type { StoredScoreSummary } from '../application/ports/IScoreStore.js';
-import { replayFits } from '../application/runReplay.js';
-import type { ClosingCue } from '../application/ports/IScoreRenderer.js';
-import { barLines, barNumberOf, measureIndexAt, pedalHeldUntil, type Exercise } from '../domain/model/Exercise.js';
+import { keepInView, lightTheKeys, MIDDLE_C, type KeyLight } from './replayKeys.js';
+import { barLines, barNumberOf, measureIndexAt, type Exercise } from '../domain/model/Exercise.js';
 import type { ImportedScore, ImportWarning } from '../domain/notation/MusicXmlParser.js';
 import {
   SketchEditing,
@@ -134,6 +91,11 @@ import { KeyMetreAndPace } from './keyMetreAndPace.js';
 import { PointerOnTheDrawing } from './pointerOnTheDrawing.js';
 import { SliceOnTheRuler } from './sliceOnTheRuler.js';
 import { KeysOnTheStrip } from './keysOnTheStrip.js';
+import { OtherHandsMarker } from './otherHandsMarker.js';
+import { ListeningToThePiece } from './listeningToThePiece.js';
+import { ReplayOfTheRun } from './replayOfTheRun.js';
+import { FallingLane } from './fallingLane.js';
+import { KeysOnThePage } from './keysOnThePage.js';
 import { BackupAndLogs } from './backupAndLogs.js';
 import { SettingsSheet } from './settingsSheet.js';
 import { PressDelay } from './pressDelay.js';
@@ -150,7 +112,7 @@ import { countOf, howMuchIsWritten, whyAScoreWasRefused } from './inWords.js';
 import { sayWhetherIdle } from './dom.js';
 import { ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
 
-import { expectedFor, notesStruckAt, soundsFor, theStavesHoldingTheKeysAt } from '../domain/timeline/Timeline.js';
+import { expectedFor, notesStruckAt, soundsFor } from '../domain/timeline/Timeline.js';
 import {
   clicksBefore,
   clicksUpTo,
@@ -269,8 +231,6 @@ const TEMPO_REDRAW_DELAY_MS = 350;
 function repeatGapMs(count: number): number {
   return Math.max(30, 150 - 12 * (count - 1));
 }
-/** What the player is sounding while a run is shown again on the notes. */
-const RUN_REPLAY_ID = 'a run shown again on the page';
 
 /**
  * How often the keep pill's counter is redrawn while a take is open.
@@ -292,9 +252,9 @@ import { DrivesNewerCopy } from './drivesNewerCopy.js';
 import { reportToTheConsole } from './reportToTheConsole.js';
 import { SketchVersionsSheet } from './sketchVersionsSheet.js';
 import { keepTheTrail, timeTheStart, traceTheStart } from '../shared/timeTheStart.js';
-import { noteAFrame, noteTheFramesStopped } from '../shared/playbackTimings.js';
 import { CLICK_LABELS, CLICK_WHEN_LABELS } from './clickInWords.js';
 import { SAMPLE_LOADING_HINTS } from './soundInWords.js';
+import { LEFT_HAND_STAFF, RIGHT_HAND_STAFF, handsAfterToggling, handsPlaying, nextHand } from './handsPlaying.js';
 
 /** The viewer's Back button as a rewind, and as a stop. */
 const REWIND_ICON = 'M6 6h2v12H6zM9.5 12l8.5 6V6z';
@@ -360,21 +320,6 @@ const CLICK_NOTES_LABELS: Readonly<Record<ClickNotesOf, string>> = {
 function readClickNotesOf(value: string): ClickNotesOf {
   return CLICK_NOTES_OF.includes(value as ClickNotesOf) ? (value as ClickNotesOf) : 'my-hand';
 }
-
-/** What a playback goes on to, as its button says it. */
-const GOES_ON_SAID: Readonly<Record<PlaybackGoesOn, string>> = {
-  this: 'Only this piece',
-  list: 'The shelf in its order',
-  random: 'The shelf shuffled',
-};
-
-/** The button's picture for each: a note, a list playing, and the shuffle. */
-const GOES_ON_DRAWN: Readonly<Record<PlaybackGoesOn, string>> = {
-  this: 'M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z',
-  list: 'M4 10h12v2H4zm0-4h12v2H4zm0 8h8v2H4zm10 0v6l5-3z',
-  random:
-    'M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z',
-};
 
 const RULER_LABELS: Readonly<Record<RulerDivision, string>> = {
   off: 'None',
@@ -496,14 +441,6 @@ const METRONOME_TAP_DESCRIPTIONS: Readonly<Record<MetronomeTap, string>> = {
 function readMetronomeTap(value: string): MetronomeTap {
   return METRONOME_TAPS.includes(value as MetronomeTap) ? (value as MetronomeTap) : 'opens-its-sheet';
 }
-
-/**
- * How long before a note's beat the cursors begin to close on it, and how long
- * they stay met on it after: long enough to be seen coming and seen to meet,
- * short enough that a run of quick notes is not a crowd of them.
- */
-const CLOSING_LEAD_MS = 1_000;
-const CLOSING_MET_MS = 120;
 
 /** The opening a stored or typed value names, falling back to generating. */
 function readWhatOpens(value: string): WhatOpens {
@@ -675,56 +612,6 @@ const ZOOM_STEP_PERCENT = 5;
 const MIN_ZOOM_PERCENT = 40;
 const MAX_ZOOM_PERCENT = 220;
 
-/** Which stave is which hand, as the score numbers them. */
-const RIGHT_HAND_STAFF = 1;
-const LEFT_HAND_STAFF = 2;
-
-/**
- * Which staves the run is asking for, as a set rather than as one answer.
- *
- * The setting holds one of three: both hands, or the number of the single
- * staff being read. Two switches need to know which of *them* are on, which
- * is the same fact said the other way round.
- */
-function handsPlaying(handStaff: number | null): number[] {
-  return handStaff === null ? [RIGHT_HAND_STAFF, LEFT_HAND_STAFF] : [handStaff];
-}
-
-/**
- * The setting after one staff's switch has been pressed.
- *
- * Turning off the last hand still standing is read as "put them both back":
- * a run that asks for nothing is not a thing anyone means, and refusing the
- * press outright would leave a switch that sometimes does nothing with no
- * way of saying why.
- */
-function handsAfterToggling(handStaff: number | null, staffNumber: number): number | null {
-  const playing = new Set(handsPlaying(handStaff));
-  if (playing.has(staffNumber)) {
-    playing.delete(staffNumber);
-  } else {
-    playing.add(staffNumber);
-  }
-  if (playing.size !== 1) {
-    return null;
-  }
-  return [...playing][0] ?? null;
-}
-
-/**
- * The next answer to "which hand", cycling through all three.
- *
- * Both, then the left alone, then the right alone: one press narrows, and a
- * third gives the music back. A single button can carry that where three
- * would take a row the bar does not have.
- */
-function nextHand(current: number | null): number | null {
-  if (current === null) {
-    return LEFT_HAND_STAFF;
-  }
-  return current === LEFT_HAND_STAFF ? RIGHT_HAND_STAFF : null;
-}
-
 /** How far the handle must travel before a drag is a drag and not a tap. */
 const DRAWER_DRAG_PX = 24;
 
@@ -807,13 +694,6 @@ function parseKeyValue(value: string): KeySignature {
   return new KeySignature(Number.parseInt(fifths ?? '0', 10), mode === 'minor' ? 'minor' : 'major');
 }
 
-/** What the keyboard's button says each of its answers is. */
-const KEYS_SHOWN_SAID: Readonly<Record<KeysShown, string>> = {
-  'falling-notes': 'Falling notes and keyboard',
-  keys: 'Keyboard only',
-  none: 'The score only',
-};
-
 /**
  * Vanilla DOM presentation layer.
  *
@@ -835,7 +715,7 @@ export class AppView {
   /** Which take the transport is showing, playing or not. */
   private selectedTakeId: string | null = null;
   /** The take being watched on the keys, and its presses; see `watchTheTakeOnTheKeys`. */
-  private takeOnTheKeys: { readonly id: string; readonly keys: TakeOnTheKeys } | null = null;
+  takeOnTheKeys: { readonly id: string; readonly keys: TakeOnTheKeys } | null = null;
   /** Follows a sounding take, so the slider says where it has got to. */
   private takeTick: ReturnType<typeof setInterval> | null = null;
   private rollTick: ReturnType<typeof setInterval> | null = null;
@@ -852,28 +732,12 @@ export class AppView {
   rollKeysStrip: HTMLElement | null = null;
   /** Where the view stands on the drawing: see `RollScroller`. */
   readonly rollScroller = new RollScroller();
-  /** The keys a run is shown again over. See `showTheReplaysKeys`. */
-  private readonly replayKeyboard: ReplayKeyboard;
   /** The circle of fifths beside a sketch's chords. See `showTheCircle`. */
   readonly circleDrawing: SVGSVGElement;
   /** The octave of keys under it, by their pitch. */
   readonly circleKeys: ReadonlyMap<number, HTMLElement>;
-  /** The frame the notes over the keys are painted on next, while any fall. */
-  private fallingFrame: number | null = null;
   /** The frame the keys under a take or a run shown again are next lit in, while it sounds. */
   private keysFrame: number | null = null;
-  /** The frame the closing cursors are next drawn in, while they are. */
-  private closingFrame: number | null = null;
-  /** Where each key stands along the row, until the row changes size. */
-  private keyPlaces: ReadonlyMap<number, KeyPlace> | null = null;
-  /**
-   * Whether the keys are wider than their screen, so a finger sliding along
-   * them moves the row rather than playing. Taken as so until measured, which
-   * is how the keys behaved before a slide could play.
-   */
-  private keysScroll = true;
-  /** The lane's colours, read again each time notes begin to fall. */
-  private laneInks: LaneInks | null = null;
   /**
    * Where the marker was last put on the drawing, which Back returns the head
    * to; the beginning until it is put anywhere.
@@ -881,8 +745,6 @@ export class AppView {
   rollPlacedAtMs = 0;
   /** Which of the scores sheet's two lists it shows; see `showTheList`. */
   private scoresListShown: 'scores' | 'sketches' | 'solfege' = 'scores';
-  /** Whether the keys on the screen were free play's, when last shown: see `applyKeyboardVisibility`. */
-  private keysWereInFreePlay = false;
   /** How tall a row is, and the ruler and the pedal lane, as last measured. */
   rollLook = { rowPx: 13, rulerTallPx: 0, chordsTallPx: 0, pedalTallPx: 0 };
   /** The colours it is painted in, read off the stylesheet once and again when those change. */
@@ -897,35 +759,8 @@ export class AppView {
   private rollClicksOfTheNextLap = 0;
   /** Where the marker stood as the drawing was shown, so shutting it carries the marker only where it was put: see `closeTheRoll`. */
   private headWhereShown: number | null = null;
-  /**
-   * A run being shown again on the notes, and where the showing has got to.
-   * See `replayTheRun`.
-   */
-  private replayRoll: RunRoll | null = null;
-  /** How long the run shown again lasts, to its last event: where its slider ends. */
-  private replayLengthMs = 0;
-  private replayTick: ReturnType<typeof setInterval> | null = null;
-  /** Moves the slider under a performance along with it, while it plays. */
-  private listenTick: ReturnType<typeof setInterval> | null = null;
-  /**
-   * Whether the performance was playing when the slider under it was taken
-   * hold of: held for the drag, it plays on from where it is let go.
-   */
-  private playsOnAfterTheDrag = false;
-  /** The pieces a playback goes through; see `theTurnOfPieces`. */
-  private piecesInTurn: PiecesInTurn | null = null;
-  /**
-   * Counts the ways a playback was asked to go on to another piece, and the
-   * stops. One that finds the count moved on by the time its piece is open
-   * has been overtaken - by a stop, or by a later press - and plays nothing.
-   */
-  private goingOn = 0;
-  /** Whether a piece is being opened to be played; Stop is for that too. */
-  private openingToPlay = false;
-  private replayAtMs = 0;
-  private replayClicksSent = 0;
   /** Puts the speed in the row or the drawer, as fits now. See `bindNarrowLayout`. */
-  private placeTheSpeed: () => void = () => {};
+  placeTheSpeed: () => void = () => {};
   /**
    * How tall a row of pitch is drawn, in pixels.
    *
@@ -1061,20 +896,10 @@ export class AppView {
 
   /** How far down the notes of a sketch were looked at, while its drums are written: see `writeTheDrums`. */
   private notesLookedAtFrom: number | null = null;
-  /**
-   * Where the hand the reader is not playing will be, and when.
-   *
-   * Oldest first. The run says this ahead of time - the same numbers the sound
-   * is scheduled on - because the run itself has no clock to wait on: it is
-   * driven by the reader's keys and by a pulse that only exists when they have
-   * asked for a click. The view has one, so the walking is done here.
-   */
-  private theOtherHandsWalk: { readonly stepIndex: number; readonly atMs: number }[] = [];
-  private theOtherHandsStep: ReturnType<typeof setTimeout> | null = null;
   /** Pending redraw of the keep pill: the counter, and the silence closing. */
   private silenceWatch: ReturnType<typeof setTimeout> | null = null;
   /** Whether the reader has already been given this page. */
-  private hasLooked = false;
+  hasLooked = false;
 
   readonly el: {
     app: HTMLElement;
@@ -1585,6 +1410,11 @@ export class AppView {
   readonly pointerOnTheDrawing = new PointerOnTheDrawing(this);
   readonly sliceOnTheRuler = new SliceOnTheRuler(this);
   readonly keysOnTheStrip = new KeysOnTheStrip(this);
+  readonly otherHandsMarker = new OtherHandsMarker(this);
+  readonly listening = new ListeningToThePiece(this);
+  readonly replay = new ReplayOfTheRun(this);
+  readonly fallingLane = new FallingLane(this);
+  readonly keysOnThePage = new KeysOnThePage(this);
   readonly backup = new BackupAndLogs(this);
   readonly settingsSheet = new SettingsSheet(this);
   readonly pressDelay = new PressDelay(this);
@@ -2100,7 +1930,6 @@ export class AppView {
       audioFeedback: requireElement(doc, 'audio-feedback'),
       computerKeyboard: requireElement(doc, 'computer-keyboard'),
     };
-    this.replayKeyboard = drawTheKeyboard(this.el.replayKeys);
     this.circleDrawing = drawTheCircle(doc);
     // Over the keys, which stand under it.
     this.el.rollCircleKeys.before(this.circleDrawing);
@@ -2247,23 +2076,13 @@ export class AppView {
       clearInterval(this.rollTick);
       this.rollTick = null;
     }
-    if (this.replayTick !== null) {
-      clearInterval(this.replayTick);
-      this.replayTick = null;
-    }
-    if (this.listenTick !== null) {
-      clearInterval(this.listenTick);
-      this.listenTick = null;
-    }
+    this.replay.letGo();
+    this.listening.letGo();
     this.forgetTheMapFrame();
-    this.stopTheNotesFalling();
+    this.fallingLane.letGo();
     if (this.keysFrame !== null) {
       this.doc.defaultView?.cancelAnimationFrame(this.keysFrame);
       this.keysFrame = null;
-    }
-    if (this.closingFrame !== null) {
-      this.doc.defaultView?.cancelAnimationFrame(this.closingFrame);
-      this.closingFrame = null;
     }
     this.rollNavigation.stopTheFling();
     this.driveSyncing.dispose();
@@ -2275,7 +2094,7 @@ export class AppView {
       clearTimeout(this.silenceWatch);
       this.silenceWatch = null;
     }
-    this.stopTheOtherHandsMarker();
+    this.otherHandsMarker.stopTheOtherHandsMarker();
     // Given back before the page goes, or they are swallowed from whatever the
     // reader plays next by a view that is no longer there to answer them.
     this.runtime.mediaKeys.sounding(null);
@@ -2423,178 +2242,6 @@ export class AppView {
     await this.runtime.scores.keepTheClick(kept.id, pattern, Date.now());
   }
 
-  /** Holds the performance where it has got to, to be picked up from there. */
-  private holdThePerformance(): void {
-    this.runtime.controller.pauseListening();
-    // Held music has no next beat until it is picked up again.
-    this.metronomeOnThePage.forgetTheBeats();
-    lightTheKeys(this.replayKeyboard, new Map(), false);
-    this.showThePerformance();
-  }
-
-  /**
-   * Picks a held performance up from where it was held. The page is shown it
-   * by the performance saying it has started, as a fresh one is.
-   */
-  private resumeThePerformance(): void {
-    this.runtime.controller.resumeListening();
-  }
-
-  /**
-   * Plays the exercise, or stops it if it is already playing.
-   *
-   * Listening and a run share the pulse and the cursor, so the controller
-   * makes them mutually exclusive; the button only has to say which of the two
-   * it is offering.
-   */
-  private async toggleListening(): Promise<void> {
-    const { controller } = this.runtime;
-    // Pressing it again holds the music rather than throwing it away. It is
-    // the same button that started the performance, and pressing a play
-    // button a second time does not mean "back to the top" anywhere else -
-    // it used to here, so listening to a phrase twice meant sitting through
-    // everything in front of it again. Stop is what ends a performance.
-    if (controller.isListening) {
-      this.holdThePerformance();
-      return;
-    }
-    if (controller.isListeningPaused) {
-      this.resumeThePerformance();
-      return;
-    }
-    await this.beginThePerformance();
-  }
-
-  private async beginThePerformance(): Promise<void> {
-    // The recordings download on first use, and playback fires a whole piece
-    // at once: without waiting, its opening seconds come out on the synthesised
-    // fallback and the instrument appears to change halfway through.
-    await this.runtime.samples?.load();
-    // Hearing it played is studying it, and the cursor would otherwise walk
-    // across a blank page. Asking to hear it is the reader spending their
-    // look, not a way around it.
-    this.hasLooked = true;
-    this.applyScoreCover();
-    // The last run's verdict is over the music the performance is about to
-    // walk through, which the reader asked to watch.
-    this.result.showVerdict(false);
-    this.runtime.controller.listen();
-    this.showThePerformance();
-  }
-
-  /**
-   * The pieces a playback goes through, from the one open now.
-   *
-   * Taken from the shelf, in the order it is read in, the first time it is
-   * asked for and again only when it no longer answers: the way asked for is
-   * a shuffle where it was not, or the other way round, or the piece open is
-   * not the one it stands at - the reader opened another.
-   */
-  private theTurnOfPieces(): PiecesInTurn {
-    const settings = this.runtime.controller.settings;
-    const isShuffled = settings.playbackGoesOn === 'random';
-    const open = this.runtime.controller.openedExercise?.title ?? null;
-    const turn = this.piecesInTurn;
-    if (turn !== null && turn.shuffled === isShuffled && open !== null && turn.playing?.title === open) {
-      return turn;
-    }
-    const shelf = scoresInOrder(this.runtime.scores.list(), settings.scoreOrder).map(({ id, title }) => ({
-      id,
-      title,
-    }));
-    this.piecesInTurn = PiecesInTurn.fromTheShelf(shelf, open, isShuffled, Math.random);
-    return this.piecesInTurn;
-  }
-
-  /**
-   * Opens the next piece, or the one before, and plays it.
-   *
-   * What is playing is stopped first - where there is a piece to go to, and
-   * not otherwise: a press that goes nowhere leaves the music playing.
-   * Opening a long score takes seconds, and a stop, or another press,
-   * meanwhile is the reader's later word: the piece opened then is left on
-   * the stand, unplayed.
-   */
-  private async goOnToAnotherPiece(direction: 1 | -1): Promise<void> {
-    const { controller } = this.runtime;
-    const turn = this.theTurnOfPieces();
-    const piece = direction > 0 ? turn.next() : turn.previous();
-    if (piece === null) {
-      return;
-    }
-    if (controller.isListening || controller.isListeningPaused) {
-      this.stopEverything();
-    }
-    this.goingOn += 1;
-    const asked = this.goingOn;
-    this.openingToPlay = true;
-    this.describeStopping();
-    try {
-      await this.scoreShelf.openKeptScore(piece.id, piece.title, false);
-    } finally {
-      if (asked === this.goingOn) {
-        this.openingToPlay = false;
-        this.describeStopping();
-      }
-    }
-    if (asked !== this.goingOn || controller.session !== null || controller.isListening) {
-      return;
-    }
-    await this.beginThePerformance();
-  }
-
-  /** Says on its button what a playback goes on to, and what a press makes it. */
-  private describeWhatPlaysNext(): void {
-    const goesOn = this.runtime.controller.settings.playbackGoesOn;
-    const next = PLAYBACK_GOES_ON[(PLAYBACK_GOES_ON.indexOf(goesOn) + 1) % PLAYBACK_GOES_ON.length] ?? 'this';
-    const said = `${GOES_ON_SAID[goesOn]}. Press for ${GOES_ON_SAID[next].toLowerCase()}.`;
-    this.el.listenGoesOn.dataset['goesOn'] = goesOn;
-    this.el.listenGoesOn.title = said;
-    this.el.listenGoesOn.setAttribute('aria-label', said);
-    this.el.listenGoesOnIcon.setAttribute('d', GOES_ON_DRAWN[goesOn]);
-    // A sketch or a take written down is on no shelf, and a playback of it
-    // plays it alone: none of the three has anything to say there.
-    const alone = this.runtime.controller.theScoreOpenStandsAlone;
-    for (const button of [this.el.listenPrevious, this.el.listenGoesOn, this.el.listenNext]) {
-      button.hidden = alone;
-    }
-    // The two either side go through the shelf, the way the platform's keys
-    // do, and have nowhere to go while nothing is kept: dimmed, and said so.
-    const empty = this.runtime.scores.isEmpty;
-    for (const [button, said] of [
-      [this.el.listenPrevious, 'The piece before'],
-      [this.el.listenNext, 'The next piece'],
-    ] as const) {
-      if (empty) {
-        button.dataset['idle'] = 'true';
-        button.title = `${said}. Nothing is kept on the shelf to go to.`;
-      } else {
-        delete button.dataset['idle'];
-        button.title = said;
-      }
-      button.setAttribute('aria-label', button.title);
-    }
-  }
-
-  /**
-   * Whether the repeat is pressed, and - in a playback going on to other
-   * pieces, where it has nothing to say - dimmed, with the reason.
-   */
-  private describeTheRepeat(): void {
-    const { controller } = this.runtime;
-    const settings = controller.settings;
-    this.el.focusRepeat.setAttribute('aria-pressed', String(settings.repeatRange));
-    const listening = controller.isListening || controller.isListeningPaused;
-    if (listening && controller.playbackGoesOnFromHere !== 'this') {
-      this.el.focusRepeat.dataset['idle'] = 'true';
-      this.el.focusRepeat.title = 'Play the passage again and again. Not while the playback goes on to other pieces.';
-    } else {
-      delete this.el.focusRepeat.dataset['idle'];
-      this.el.focusRepeat.title = 'Play the passage again and again';
-    }
-    this.el.focusRepeat.setAttribute('aria-label', this.el.focusRepeat.title);
-  }
-
   /**
    * Shows the top of the next page only while there is music moving.
    *
@@ -2635,118 +2282,6 @@ export class AppView {
         timeTheStart('page painted');
       });
     });
-  }
-
-  /**
-   * Redraws everything a performance moves.
-   *
-   * It had a button of its own with three labels - listen, pause listening,
-   * resume listening - which was a second transport beside the one the bar
-   * already had. Listening is a frame now, so Start is what starts it and
-   * Start is what says so; what is left here is the chrome that follows any
-   * music going, whoever is making it.
-   */
-  private showThePerformance(): void {
-    const controller = this.runtime.controller;
-    this.applyPlayingChrome();
-    this.describeTheRepeat();
-    this.describeWhatPlaysNext();
-    this.updateButtons(controller.session?.status ?? 'idle');
-    this.describeStopping();
-    this.sayWhatIsSounding();
-    this.followThePerformance();
-  }
-
-  /**
-   * Hands the platform's transport keys to a performance, and takes them back.
-   *
-   * Said from the one place every change to a performance already goes
-   * through, so the panel on a lock screen cannot come to disagree with the
-   * button on the page - the two would drift the first time a way of stopping
-   * was added to one of them.
-   *
-   * Only a performance, and never a run. A reader mid-run who presses pause on
-   * their headphones means the thing they are listening to elsewhere; the run
-   * in front of them is not media, and stopping it from another application
-   * would be a practice thrown away by a key press meant for something else.
-   *
-   * Only resuming, too, and never starting. These keys are pressed by somebody
-   * who is not looking at this page, and a fresh performance beginning in a tab
-   * they have forgotten is not what Play means to them.
-   */
-  private sayWhatIsSounding(): void {
-    const { controller } = this.runtime;
-    const playing = controller.isListening;
-    if (!playing && !controller.isListeningPaused) {
-      this.runtime.mediaKeys.sounding(null);
-      return;
-    }
-    this.runtime.mediaKeys.sounding({
-      title: controller.currentExercise?.title ?? 'Sight reading',
-      playing,
-      // The same roads as the button on the page, each asking first whether
-      // there is anything for it to do: a key pressed after the music moved
-      // on must neither hold what is held nor start what has ended.
-      play: () => {
-        if (this.runtime.controller.isListeningPaused) {
-          this.resumeThePerformance();
-        }
-      },
-      pause: () => {
-        if (this.runtime.controller.isListening) {
-          this.holdThePerformance();
-        }
-      },
-      stop: () => {
-        this.stopEverything();
-      },
-      placeNow: () => this.runtime.controller.performancePlace,
-      seekTo: (positionMs) => {
-        this.runtime.controller.movePerformanceTo(positionMs);
-        // A held one moved says so here; a playing one says so as it starts.
-        this.showThePerformance();
-      },
-      // Through the shelf whatever the playback goes on to: a key for the next
-      // piece is pressed to hear another piece, and one that did nothing
-      // while the button said "only this piece" would seem broken.
-      next: this.runtime.scores.isEmpty ? null : () => void this.goOnToAnotherPiece(1),
-      previous: this.runtime.scores.isEmpty ? null : () => void this.goOnToAnotherPiece(-1),
-    });
-  }
-
-  /**
-   * Whether there is anything for Stop to stop.
-   *
-   * Asked of all three things it can end rather than of the session alone: a
-   * greyed-out Stop while a performance plays says the button is not for
-   * this, which was never true - it was only ever not wired to it.
-   */
-  private describeStopping(): void {
-    this.el.focusStop.disabled = !this.anythingToStop;
-  }
-
-  /**
-   * Whether there is anything going that Stop would end.
-   *
-   * Asked in one place because two things ask it: the button, which greys
-   * itself out when there is not, and the key beside it, which has to choose
-   * between stopping and rewinding. Kept apart they would answer differently
-   * the first time a phase was added to one and not the other - and a look is
-   * exactly such a phase, which the desk's Stop knew about and the music's did
-   * not.
-   */
-  private get anythingToStop(): boolean {
-    const status = this.runtime.controller.session?.status;
-    return (
-      status === 'running' ||
-      status === 'counting-in' ||
-      status === 'paused' ||
-      this.isPreviewing ||
-      this.runtime.controller.isListening ||
-      this.runtime.controller.isListeningPaused ||
-      this.runtime.controller.replaying ||
-      this.openingToPlay
-    );
   }
 
   private populateSelects(): void {
@@ -3400,7 +2935,7 @@ export class AppView {
     // In the row over a replay, however narrow: the drawer goes with the rest
     // of the bar then, and how fast to watch is the replay's own question.
     this.placeTheSpeed = (): void => {
-      if (narrow.matches && this.replayRoll === null) {
+      if (narrow.matches && this.replay.replayRoll === null) {
         this.el.focusDrawer.prepend(this.el.focusSpeed);
       } else {
         this.el.focusRow.insertBefore(this.el.focusSpeed, this.el.focusMetronome);
@@ -3429,26 +2964,7 @@ export class AppView {
       this.stopEverything();
     });
 
-    this.listen(this.el.focusKeyboard, 'click', () => {
-      // On round the three, in the order they are listed.
-      const at = KEYS_SHOWN.indexOf(controller.settings.keysShown);
-      controller.updateSettings({ keysShown: KEYS_SHOWN[(at + 1) % KEYS_SHOWN.length] ?? 'falling-notes' });
-      this.syncControlsFromSettings();
-    });
-
-    // Hidden at once, the column being let go of; let fall again, it is
-    // painted with the next frame of music, as the notes are.
-    this.listen(this.replayKeyboard.pedalToggle, 'click', () => {
-      controller.updateSettings({ pedalFalls: !controller.settings.pedalFalls });
-      this.syncControlsFromSettings();
-    });
-
-    this.bindTheKeysOnTheScreen();
-
-    this.listen(this.replayKeyboard.sliderToggle, 'click', () => {
-      controller.updateSettings({ sliderShown: !controller.settings.sliderShown });
-      this.syncControlsFromSettings();
-    });
+    this.keysOnThePage.listen();
 
     this.listen(this.el.focusReplay, 'click', () => {
       this.replayRun();
@@ -3557,14 +3073,14 @@ export class AppView {
     }
     // A run being shown again has the transport until it is stopped.
     if (controller.replaying) {
-      this.toggleTheReplay();
+      this.replay.toggleTheReplay();
       return;
     }
     // His: Start replaces playback. In the listening frame there is no
     // session to ask about - the performance is the run - so the one button
     // hands over to the one that has always driven it.
     if (controller.machinePlays) {
-      void this.toggleListening();
+      void this.listening.toggleListening();
       return;
     }
     const status = controller.session?.status;
@@ -3620,7 +3136,7 @@ export class AppView {
     // reader says they have seen enough, and a phase they cannot leave is a
     // trap.
     this.applyPlayingChrome();
-    this.describeStopping();
+    this.listening.describeStopping();
   }
 
   /**
@@ -3640,8 +3156,8 @@ export class AppView {
   private replayRun(): void {
     // Over a replay, the replay again: a run begun here would take the page
     // from under the one being watched.
-    if (this.replayRoll !== null) {
-      this.replayFromTheTop();
+    if (this.replay.replayRoll !== null) {
+      this.replay.replayFromTheTop();
       return;
     }
     this.stopEverything();
@@ -3656,7 +3172,7 @@ export class AppView {
    * and the countdown only delays the beginning. Covering it is what makes
    * the number the whole time the reader gets with the music.
    */
-  private applyScoreCover(): void {
+  applyScoreCover(): void {
     const seconds = this.runtime.controller.settings.previewSeconds;
     const covered = seconds > 0 && !this.hasLooked;
     this.el.scoreCover.hidden = !covered;
@@ -3748,19 +3264,18 @@ export class AppView {
    * out. The desk's Stop knew about the look; the one beside the music did
    * not, which is exactly the wrong way round.
    */
-  private stopEverything(): void {
+  stopEverything(): void {
     const controller = this.runtime.controller;
-    this.goingOn += 1;
-    this.openingToPlay = false;
+    this.listening.callOffGoingOn();
     this.metronomeOnThePage.forgetTheBeats();
     this.cancelPreview();
-    this.endTheReplay();
+    this.replay.endTheReplay();
     controller.stop();
     // A performance ends too, whichever frame Stop was pressed in - and this
     // is a no-op where there is none, which is cheaper than a branch that
     // has to be kept in step with what Stop already did.
     controller.stopListening();
-    this.showThePerformance();
+    this.listening.showThePerformance();
   }
 
   /** Ends a look in progress, whether it ran out or the reader stopped it. */
@@ -4012,7 +3527,7 @@ export class AppView {
         // stay the browser's and only space is taken.
         if (event.code === 'Space') {
           event.preventDefault();
-          if (this.anythingToStop) {
+          if (this.listening.anythingToStop) {
             this.stopEverything();
           } else {
             this.rewindToTheStart();
@@ -4083,7 +3598,7 @@ export class AppView {
    */
   private nudgeTempo(deltaPercent: number): void {
     if (this.runtime.controller.replaying) {
-      this.changeTheReplaySpeed(deltaPercent > 0 ? 1 : -1);
+      this.replay.changeTheReplaySpeed(deltaPercent > 0 ? 1 : -1);
       return;
     }
     // In free play the buttons are the click's tempo: there is no piece being
@@ -4171,7 +3686,7 @@ export class AppView {
     this.el.focusZoom.value = `${Math.round(this.runtime.controller.settings.zoom * 100)}%`;
   }
 
-  private describeTempo(): void {
+  describeTempo(): void {
     if (this.runtime.controller.replaying) {
       // There is no run to set a tempo for while one is shown again, so the
       // buttons say how fast it is played back.
@@ -4334,7 +3849,7 @@ export class AppView {
         this.result.showVerdict(false);
         // Its place is a step of the piece it walked, and on another piece
         // the same number is some other step that nothing is playing.
-        this.stopTheOtherHandsMarker();
+        this.otherHandsMarker.stopTheOtherHandsMarker();
         // The places marked out belong to the piece, so they are drawn again
         // whenever the piece changes - however it was opened.
         this.places.renderPassages();
@@ -4353,7 +3868,7 @@ export class AppView {
         this.applyScoreCover();
         // A performance does not survive its own score being replaced, so the
         // button that offers to stop one has to stop saying so.
-        this.showThePerformance();
+        this.listening.showThePerformance();
         // A score opened or a page generated: the corner is about the second.
         this.ladder.showTheRung();
         // Another score on the page is no sketch's.
@@ -4375,7 +3890,7 @@ export class AppView {
     this.subscriptions.push(
       controller.events.on('sessionCreated', () => {
         // A run takes the pulse from a playback, so the button has to admit it.
-        this.showThePerformance();
+        this.listening.showThePerformance();
         this.markWhenPainted();
         // Every way of starting a run arrives here - the button, the repeat
         // coming round, a drill - so the verdict on the last one is put away
@@ -4395,13 +3910,13 @@ export class AppView {
 
     this.subscriptions.push(
       controller.events.on('otherHandReached', ({ stepIndex, atMs }) => {
-        this.walkTheOtherHandTo(stepIndex, atMs);
+        this.otherHandsMarker.walkTheOtherHandTo(stepIndex, atMs);
       }),
     );
 
     this.subscriptions.push(
       controller.events.on('otherHandOvertaken', ({ atMs }) => {
-        this.forgetTheOtherHandsWalkFrom(atMs);
+        this.otherHandsMarker.forgetTheOtherHandsWalkFrom(atMs);
       }),
     );
 
@@ -4426,13 +3941,13 @@ export class AppView {
 
     this.subscriptions.push(
       controller.events.on('replayEnded', () => {
-        this.letGoOfTheReplay();
+        this.replay.letGoOfTheReplay();
       }),
     );
 
     this.subscriptions.push(
       controller.events.on('freePlayed', () => {
-        this.showTheFreePlay();
+        this.keysOnThePage.showTheFreePlay();
       }),
     );
 
@@ -4454,7 +3969,7 @@ export class AppView {
         // Asked rather than assumed: this fires on the way into starting a
         // run as well as on the way out of one, and the answer differs.
         this.updateButtons(controller.session?.status ?? 'idle');
-        this.showThePerformance();
+        this.listening.showThePerformance();
       }),
     );
 
@@ -4473,7 +3988,7 @@ export class AppView {
       controller.playbackEvents.on('started', ({ stepIndex }) => {
         // Up before it is scrolled: a keyboard not shown has no width to
         // scroll across.
-        this.applyKeyboardVisibility();
+        this.keysOnThePage.applyKeyboardVisibility();
         // The first notes it will sound, from where it begins: a passage deep
         // in the piece was shown the keys of its first bar.
         const hand = controller.settings.handStaff;
@@ -4482,22 +3997,19 @@ export class AppView {
           .find((step) => expectedFor(step, hand).length > 0);
         const notes = firstStruck === undefined ? [] : expectedFor(firstStruck, hand);
         const initialLowest = notes.length > 0 ? Math.min(...notes) : MIDDLE_C;
-        const scrolled = scrollToShow(this.replayKeyboard, initialLowest);
-        if (scrolled !== null) {
-          this.replayKeyboard.scroller.scrollLeft = scrolled;
-        }
-        this.showThePerformance();
+        this.keysOnThePage.standAt(initialLowest);
+        this.listening.showThePerformance();
         this.markWhenPainted();
       }),
     );
 
     this.subscriptions.push(
       controller.playbackEvents.on('stepReached', ({ stepIndex }) => {
-        this.showThePlaybackKeys(stepIndex);
+        this.keysOnThePage.showThePlaybackKeys(stepIndex);
         // Where it stands, told again at every step: a panel outside the
         // page carries the position on by itself, and a lap going round, a
         // change of tempo or a skip is where it would come to disagree.
-        this.sayWhatIsSounding();
+        this.listening.sayWhatIsSounding();
       }),
     );
 
@@ -4524,12 +4036,7 @@ export class AppView {
       // On to the next piece, where the playback goes on: deferred, for the
       // reason the lap above is.
       controller.playbackEvents.on('finished', () => {
-        const asked = this.goingOn;
-        setTimeout(() => {
-          if (asked === this.goingOn && controller.playbackGoesOnFromHere !== 'this') {
-            void this.goOnToAnotherPiece(1);
-          }
-        }, 0);
+        this.listening.goOnAsSet();
       }),
     );
 
@@ -4543,7 +4050,7 @@ export class AppView {
         // The beats it had promised go with it: they were promises about a
         // performance that is over.
         this.metronomeOnThePage.forgetTheBeats();
-        this.showThePerformance();
+        this.listening.showThePerformance();
       }),
     );
 
@@ -4596,7 +4103,7 @@ export class AppView {
       session.events.on('statusChanged', ({ status }) => {
         this.updateButtons(status);
         this.keepDrainingWhileWaiting(status === 'running');
-        this.letTheCursorsClose();
+        this.fallingLane.letTheCursorsClose();
         // Begun, the run of answers found starts again; over, it says the most there were.
         this.solfege.sayHowManyInARow();
         if (status === 'completed' || status === 'aborted') {
@@ -4608,7 +4115,7 @@ export class AppView {
           this.solfege.showTheQuestion();
         }
         if (status === 'completed' || status === 'aborted') {
-          this.stopTheOtherHandsMarker();
+          this.otherHandsMarker.stopTheOtherHandsMarker();
         }
         // Playing a piece is the plainest way of saying it is the one being
         // worked on - and the only way to say it about a score the program
@@ -4750,8 +4257,8 @@ export class AppView {
       // there, not setting up the next one; and while the music is played,
       // or held, to hear it from there - at once, the playback going on.
       this.runtime.renderer.onBarHeld((measureIndex) => {
-        if (this.replayRoll !== null) {
-          this.replayFromBar(measureIndex);
+        if (this.replay.replayRoll !== null) {
+          this.replay.replayFromBar(measureIndex);
           return;
         }
         if (this.runtime.controller.movePerformanceToBar(measureIndex)) {
@@ -5089,8 +4596,8 @@ export class AppView {
     // Here as well as on a new engraving: the repeat button changes what the
     // markers say without changing what is on the page.
     this.places.showPassageMarkers();
-    this.describeTheRepeat();
-    this.describeWhatPlaysNext();
+    this.listening.describeTheRepeat();
+    this.listening.describeWhatPlaysNext();
     this.el.preview.value = String(settings.previewSeconds);
     this.el.previewValue.value = String(settings.previewSeconds);
     this.el.countIn.value = String(settings.countInBars);
@@ -5157,7 +4664,7 @@ export class AppView {
     this.el.markListening.checked = settings.markWhileListening;
     this.modesSheet.showTheModes();
     this.showTheListening();
-    this.applyKeyboardVisibility();
+    this.keysOnThePage.applyKeyboardVisibility();
     this.modesSheet.dimWhatHasNothingToSay();
     this.el.showPlaybackNotes.checked = settings.showPlaybackNotes;
     this.el.rollScrollPlayback.checked = settings.rollScrollPlayback;
@@ -5452,9 +4959,6 @@ export class AppView {
       this.endRenamingTheSketch(true);
     });
     this.repaintTheRollWhenTheScreenChanges();
-    this.measureTheKeysAgainWhenTheyMove();
-    this.sayWhetherTheKeysScroll();
-    this.sayHowTallTheBarIs();
     this.listen(this.el.rollOptionsClose, 'click', () => {
       this.el.sheetRollOptions.hidden = true;
     });
@@ -5825,53 +5329,9 @@ export class AppView {
       this.describeTakeTransport();
     });
 
-    this.listen(this.el.listenGoesOn, 'click', () => {
-      const controller = this.runtime.controller;
-      const goesOn = controller.settings.playbackGoesOn;
-      const next = PLAYBACK_GOES_ON[(PLAYBACK_GOES_ON.indexOf(goesOn) + 1) % PLAYBACK_GOES_ON.length] ?? 'this';
-      controller.updateSettings({ playbackGoesOn: next });
-      this.describeWhatPlaysNext();
-      this.describeTheRepeat();
-    });
+    this.listening.listen();
 
-    this.listen(this.el.listenPrevious, 'click', () => {
-      void this.goOnToAnotherPiece(-1);
-    });
-    this.listen(this.el.listenNext, 'click', () => {
-      void this.goOnToAnotherPiece(1);
-    });
-
-    // Held while it is dragged and played on where it is let go, rather than
-    // started again at every step of the drag: each start is a performance
-    // begun, with its count-in where one is set.
-    this.listen(this.el.listenScrub, 'input', () => {
-      const controller = this.runtime.controller;
-      const place = controller.performancePlace;
-      if (place === null) {
-        return;
-      }
-      // Read before holding: holding draws the slider where the music was.
-      const to = momentOfTheScrubBar(this.performanceScrubBar, place.durationMs);
-      if (controller.isListening) {
-        this.playsOnAfterTheDrag = true;
-        this.holdThePerformance();
-      }
-      controller.movePerformanceTo(to);
-      this.showThePerformance();
-    });
-    this.listen(this.el.listenScrub, 'change', () => {
-      if (!this.playsOnAfterTheDrag) {
-        return;
-      }
-      this.playsOnAfterTheDrag = false;
-      if (this.runtime.controller.isListeningPaused) {
-        this.resumeThePerformance();
-      }
-    });
-
-    this.listen(this.el.replayScrub, 'input', () => {
-      this.putTheReplayAt(momentOfTheScrubBar(this.replayScrubBar, this.replayLengthMs));
-    });
+    this.replay.listen();
 
     // Shut with the sheet: a take going on playing behind a closed list is a
     // sound with nothing on the page to stop it.
@@ -5906,13 +5366,13 @@ export class AppView {
       return;
     }
     const player = this.runtime.takePlayer;
-    this.endTheReplay();
+    this.replay.endTheReplay();
     this.el.sheetTakes.hidden = true;
     this.takeOnTheKeys = { id, keys: theTakeOnTheKeys(take.events, take.durationMs) };
     this.doc.body.dataset['takeOnKeys'] = 'true';
     this.el.takeOnKeys.append(this.el.takeTransport);
     this.el.takeOnKeys.hidden = false;
-    this.applyKeyboardVisibility();
+    this.keysOnThePage.applyKeyboardVisibility();
     // Going at once, from where the list had it - asking to watch it is asking
     // to see it played.
     const from = player.positionMs < player.durationMs ? player.positionMs : 0;
@@ -5923,7 +5383,7 @@ export class AppView {
    * Puts the take away from the keys and gives the list its transport back.
    * Whatever is playing goes on: the list is where it can be stopped.
    */
-  private letGoOfTheTakeOnTheKeys(): void {
+  letGoOfTheTakeOnTheKeys(): void {
     if (this.takeOnTheKeys === null) {
       return;
     }
@@ -5931,8 +5391,8 @@ export class AppView {
     delete this.doc.body.dataset['takeOnKeys'];
     this.el.sheetTakes.querySelector('.sheet__panel')?.append(this.el.takeTransport);
     this.el.takeOnKeys.hidden = true;
-    lightTheKeys(this.replayKeyboard, new Map(), false);
-    this.applyKeyboardVisibility();
+    this.keysOnThePage.putOut();
+    this.keysOnThePage.applyKeyboardVisibility();
     this.describeTakeTransport();
   }
 
@@ -5947,11 +5407,11 @@ export class AppView {
     }
     this.lightTheTakesKeys();
     this.letTheKeysFollow();
-    this.sayWhetherNotesFall();
-    if (this.notesAreFalling) {
-      this.letTheNotesFall();
+    this.fallingLane.sayWhetherNotesFall();
+    if (this.fallingLane.notesAreFalling) {
+      this.fallingLane.letTheNotesFall();
     } else if (!this.el.replayKeys.hidden && this.runtime.controller.settings.keysShown === 'falling-notes') {
-      this.paintTheFallingNotes();
+      this.fallingLane.paintTheFallingNotes();
     }
   }
 
@@ -5964,12 +5424,12 @@ export class AppView {
     const at = this.runtime.takePlayer.positionMs;
     const down = theTakesKeysAt(watched.keys, at);
     lightTheKeys(
-      this.replayKeyboard,
+      this.keysOnThePage.replayKeyboard,
       new Map<number, KeyLight>(down.map((midi) => [midi, 'heard'])),
       theTakesPedalAt(watched.keys, at),
     );
     if (down.length > 0) {
-      keepInView(this.replayKeyboard, Math.min(...down));
+      keepInView(this.keysOnThePage.replayKeyboard, Math.min(...down));
     }
   }
 
@@ -5983,7 +5443,7 @@ export class AppView {
    * onto it, which are drawn every frame. Each frame asks the player again,
    * so the keys stop with the music however it was stopped.
    */
-  private letTheKeysFollow(): void {
+  letTheKeysFollow(): void {
     const view = this.doc.defaultView;
     if (
       !this.keysFollowThePlayer ||
@@ -6001,7 +5461,7 @@ export class AppView {
       if (this.takeOnTheKeys !== null) {
         this.lightTheTakesKeys();
       } else {
-        this.showTheReplaysKeys(this.runtime.takePlayer.positionMs);
+        this.replay.showTheReplaysKeys(this.runtime.takePlayer.positionMs);
       }
       this.keysFrame = view.requestAnimationFrame(frame);
     };
@@ -6013,7 +5473,7 @@ export class AppView {
     const watched = this.takeOnTheKeys;
     return (
       (watched !== null && this.runtime.takePlayer.playing === watched.id) ||
-      (watched === null && this.replayIsSounding)
+      (watched === null && this.replay.replayIsSounding)
     );
   }
 
@@ -6057,43 +5517,6 @@ export class AppView {
   /** The takes' slider and the times either side of it. */
   private get takeScrubBar(): ScrubBar {
     return { position: this.el.takePosition, scrub: this.el.takeScrub, duration: this.el.takeDuration };
-  }
-
-  /** The slider through a run shown again. */
-  private get replayScrubBar(): ScrubBar {
-    return { position: this.el.replayPosition, scrub: this.el.replayScrub, duration: this.el.replayDuration };
-  }
-
-  /** The slider through a performance. */
-  private get performanceScrubBar(): ScrubBar {
-    return { position: this.el.listenPosition, scrub: this.el.listenScrub, duration: this.el.listenDuration };
-  }
-
-  /**
-   * Says where the performance stands, of how long, and keeps saying it while
-   * it plays: it moves between the steps that are all the page is told of.
-   */
-  private followThePerformance(): void {
-    const controller = this.runtime.controller;
-    const place = controller.performancePlace;
-    if (place !== null) {
-      describeTheScrubBar(this.performanceScrubBar, place.positionMs, place.durationMs);
-    }
-    if (controller.isListening && this.listenTick === null) {
-      this.listenTick = setInterval(() => {
-        this.followThePerformance();
-      }, TAKE_TICK_MS);
-    } else if (!controller.isListening && this.listenTick !== null) {
-      clearInterval(this.listenTick);
-      this.listenTick = null;
-    }
-  }
-
-  /** Says where the run shown again stands, of how long. */
-  private describeTheReplaysBar(): void {
-    const player = this.runtime.takePlayer;
-    const at = this.replayIsSounding ? player.positionMs : this.replayAtMs;
-    describeTheScrubBar(this.replayScrubBar, at, this.replayLengthMs);
   }
 
   private describeTakeTransport(): void {
@@ -6503,7 +5926,7 @@ export class AppView {
     return status === 'running' || status === 'counting-in' || status === 'paused';
   }
 
-  private updateButtons(status: SessionStatus): void {
+  updateButtons(status: SessionStatus): void {
     // A performance counts as a run here. It is what Start starts in the
     // listening frame, so it is what Start has to say next about - the
     // button used to have a twin beside it saying this for the performance
@@ -6511,13 +5934,13 @@ export class AppView {
     const controller = this.runtime.controller;
     // And a replay, which is not a session either: held part way through it
     // is held, and ready at its start it is ready.
-    const replaySounding = this.replayIsSounding;
+    const replaySounding = this.replay.replayIsSounding;
     const running =
       status === 'running' || status === 'counting-in' || controller.isListening || replaySounding;
     const paused =
       status === 'paused' ||
       controller.isListeningPaused ||
-      (controller.replaying && !replaySounding && this.replayAtMs > 0);
+      (controller.replaying && !replaySounding && this.replay.replayAtMs > 0);
     // What is being practised is settled before a run and not during one: a
     // run is graded, and a passage moved halfway through makes the report a
     // report of nothing in particular. The markers stay on the page saying
@@ -6538,7 +5961,7 @@ export class AppView {
     const named = controller.isAnsweredByName;
     sayWhetherIdle(this.el.focusPlay, named ? 'Start: this page is answered with the buttons above, not played' : label, named);
     this.el.focusPlayIcon.setAttribute('d', running ? PAUSE_ICON : PLAY_ICON);
-    this.describeStopping();
+    this.listening.describeStopping();
     this.applyPlayingChrome();
   }
 
@@ -6583,7 +6006,7 @@ export class AppView {
    * One attribute, and the stylesheet does the rest - nothing here measures
    * or moves anything.
    */
-  private applyPlayingChrome(): void {
+  applyPlayingChrome(): void {
     // A performance counts as playing. It is not a session, so the bar used
     // to keep all its chrome over music that was going - and Stop, which now
     // stands only while there is something to stop, would have been the one
@@ -6596,7 +6019,7 @@ export class AppView {
     // можеш і пілюлю з last run теж ховати?".
     this.result.offerTheLastReading();
     this.el.focusBar.dataset['playing'] = String(playing);
-    this.applyKeyboardVisibility();
+    this.keysOnThePage.applyKeyboardVisibility();
     // His: hold the screen while there is a run, and let it go when there is
     // not - including while one is paused, because a reader who has stopped to
     // work something out is still at the keyboard. Asked here because this is
@@ -6626,1014 +6049,12 @@ export class AppView {
   }
 
   /**
-   * The way in to the picture of the run, where there is a run to picture.
-   *
-   * A button rather than the drawing itself: the report is read at a glance
-   * with a verdict on it, and a grid of every note played is the opposite of a
-   * glance. His: "додати кнопку в кінці у статистиці щоб відчинити цей діалог
-   * з MIDI viewer".
-   */
-  offerTheRoll(): void {
-    const roll = this.runtime.controller.lastRoll;
-    if (roll === null || roll.presses.length === 0) {
-      return;
-    }
-    const open = this.doc.createElement('button');
-    open.type = 'button';
-    open.id = 'run-roll-open';
-    open.className = 'button button--ghost result__roll';
-    open.textContent = 'See what you played';
-    this.listen(open, 'click', () => {
-      this.showTheRoll();
-    });
-    this.el.result.append(open);
-    // And the way to see it again on the notes, beside the picture of it. His:
-    // "See replay щоб перейти у ноти та побачити гру на самих нотах".
-    if (!this.runtime.controller.canReplay(roll)) {
-      return;
-    }
-    const replay = this.doc.createElement('button');
-    replay.type = 'button';
-    replay.id = 'run-replay';
-    replay.className = 'button button--ghost result__roll';
-    replay.textContent = 'See replay';
-    this.listen(replay, 'click', () => {
-      const controller = this.runtime.controller;
-      this.replayTheRun(roll, controller.lastPlayedWith ?? { modeId: controller.settings.modeId, modes: [] });
-    });
-    this.el.result.append(replay);
-  }
-
-  /**
-   * Whether a kept reading can be shown again on the notes.
-   *
-   * Where it kept what was played, and of a piece that is open or kept on this
-   * device - and, where that piece is the one open, where the reading still fits
-   * it as it is now. A generated exercise is another one every time, so there is
-   * nothing to show one of its readings on.
-   */
-  canReplayTheReading(reading: PracticeReading): boolean {
-    const roll = reading.roll;
-    if (roll === undefined) {
-      return false;
-    }
-    const piece = pieceOfKey(reading.key);
-    // A level is filed under what it was generated from, and it is generated
-    // afresh: the one open now is not the one the reading was of.
-    if (!piece.startsWith('score:')) {
-      return false;
-    }
-    if (piece === this.runtime.controller.pieceKey) {
-      return this.runtime.controller.canReplay(roll);
-    }
-    return this.keptScoreFor(piece) !== null;
-  }
-
-  /**
-   * Whether a kept reading was played on the score open now, as it is now.
-   *
-   * The same question a replay asks before it puts a reading on the notes. A
-   * generated exercise is another one every time it is made, so a reading of
-   * one was never played on the one open.
-   */
-  wasPlayedOnTheOpenScore(reading: PracticeReading, roll: RunRoll): boolean {
-    const piece = pieceOfKey(reading.key);
-    const timeline = this.runtime.controller.currentTimeline;
-    return (
-      piece.startsWith('score:') &&
-      piece === this.runtime.controller.pieceKey &&
-      timeline !== null &&
-      replayFits(roll, timeline)
-    );
-  }
-
-  /** The kept score a reading's piece is, by the title it was filed under. */
-  private keptScoreFor(piece: string): StoredScoreSummary | null {
-    if (!piece.startsWith('score:')) {
-      return null;
-    }
-    const title = piece.slice('score:'.length);
-    return this.runtime.scores.list().find((score) => score.title === title) ?? null;
-  }
-
-  /**
-   * Shows a kept reading again on the notes, opening its piece first where
-   * another is open.
-   */
-  async replayTheReading(reading: PracticeReading): Promise<void> {
-    const roll = reading.roll;
-    if (roll === undefined) {
-      return;
-    }
-    this.readings.shutTheReading();
-    this.el.sheetReadings.hidden = true;
-    const piece = pieceOfKey(reading.key);
-    if (piece !== this.runtime.controller.pieceKey) {
-      const kept = this.keptScoreFor(piece);
-      if (kept === null) {
-        return;
-      }
-      await this.scoreShelf.openKeptScore(kept.id, kept.title);
-    }
-    this.replayTheRun(roll, {
-      modeId: reading.modeId ?? this.runtime.controller.settings.modeId,
-      // A reading kept before the squares were written down says only its frame.
-      modes: reading.modes ?? [],
-    });
-  }
-
-  /**
-   * Puts a run on the notes again, and plays it.
-   *
-   * The page takes it over: the marks come off, the marker goes to where the
-   * music began, and the transport is the replay's - Start plays and holds it,
-   * Stop ends it and leaves the run's marks where they were made, and the tempo
-   * buttons say how fast it is played back.
-   */
-  private replayTheRun(roll: RunRoll, playedWith: PlayedWith): void {
-    this.result.showVerdict(false);
-    this.endTheReplay();
-    // The player is the run's now.
-    this.letGoOfTheTakeOnTheKeys();
-    if (!this.runtime.controller.beginReplay(roll, playedWith)) {
-      this.sayInTheMiddle(
-        'This run was played on the piece as it was then, and does not fit it as it is now.',
-      );
-      return;
-    }
-    this.replayRoll = roll;
-    this.replayAtMs = 0;
-    this.replayLengthMs = rollAsEvents(roll).reduce((longest, event) => Math.max(longest, event.atMs), 0);
-    this.el.replayOnKeys.hidden = false;
-    this.describeTheReplaysBar();
-    this.replayClicksSent = 0;
-    this.placeTheSpeed();
-    this.doc.body.dataset['replaying'] = 'true';
-    this.modesSheet.showTheModes();
-    this.applyKeyboardVisibility();
-    this.showTheReplaysKeys(0);
-    const scrolled = scrollToShow(this.replayKeyboard, roll.presses[0]?.midi ?? MIDDLE_C);
-    if (scrolled !== null) {
-      this.replayKeyboard.scroller.scrollLeft = scrolled;
-    }
-    this.describeTempo();
-    // Going at once: pressing "See replay" was asking to see it, and a replay
-    // standing at its first note is one more press before that. His: "коли я
-    // починаю "see replay" - я думаю що варто запускати replay автоматично".
-    this.toggleTheReplay();
-  }
-
-  /**
-   * The keys down and the pedal, a moment into the replay.
-   *
-   * Where the screen is too narrow for the whole keyboard, a key lit out of
-   * sight brings the row round to it: a key pressed off the edge is a press
-   * nobody sees.
-   */
-  private showTheReplaysKeys(atMs: number): void {
-    const state = this.runtime.controller.replayKeysAt(atMs);
-    if (state === null) {
-      return;
-    }
-    lightTheKeys(this.replayKeyboard, state.keys, state.pedal);
-    if (state.keys.size > 0) {
-      keepInView(this.replayKeyboard, Math.min(...state.keys.keys()));
-    }
-  }
-
-  /** Whether the replay is sounding now, rather than held or ready. */
-  private get replayIsSounding(): boolean {
-    return this.replayRoll !== null && this.runtime.takePlayer.playing === RUN_REPLAY_ID;
-  }
-
-  /** Start, over a replay: plays it from where it was held, or holds it. */
-  private toggleTheReplay(): void {
-    const roll = this.replayRoll;
-    if (roll === null) {
-      return;
-    }
-    const player = this.runtime.takePlayer;
-    if (player.playing === RUN_REPLAY_ID) {
-      this.holdTheReplay();
-      return;
-    }
-    const from = this.replayAtMs;
-    player.setSpeed(this.theRollsSpeed());
-    // As it was heard: a run tapped in rhythm only, on the drum its keys were.
-    const through = this.runtime.controller.replayWasTapped ? this.runtime.hitSound : undefined;
-    player.play(RUN_REPLAY_ID, rollAsEvents(roll), from, null, through);
-    // Those due at once handed over at once, as the notes are: see `clickAheadOfTheRoll`.
-    this.replayClicksSent = this.clickTheRunsBeats(roll, clicksBefore(roll, from, this.theRollsGrid()), from);
-    this.runtime.controller.replayAt(from);
-    this.showTheReplaysKeys(from);
-    this.letTheKeysFollow();
-    if (this.replayTick === null) {
-      this.replayTick = setInterval(() => {
-        this.followTheReplay();
-      }, TAKE_TICK_MS);
-    }
-    this.showThePerformance();
-  }
-
-  /** Moves the page along with the sound: the marks made by now, and the marker. */
-  private followTheReplay(): void {
-    const roll = this.replayRoll;
-    const player = this.runtime.takePlayer;
-    if (roll === null) {
-      return;
-    }
-    player.pump();
-    if (player.playing !== RUN_REPLAY_ID) {
-      // Something else took the player over.
-      this.holdTheReplay();
-      return;
-    }
-    const at = player.positionMs;
-    this.replayAtMs = at;
-    this.replayClicksSent = this.clickTheRunsBeats(roll, this.replayClicksSent, at);
-    this.runtime.controller.replayAt(at);
-    this.showTheReplaysKeys(at);
-    this.describeTheReplaysBar();
-    // Over when it has played out, as a run is: the page comes back with the
-    // whole run on it. His: "щоб не треба було додивлюватись до кінця" - Stop
-    // is the way out before then.
-    if (player.finished) {
-      this.endTheReplay();
-    }
-  }
-
-  /**
-   * Puts the replay at the moment the run reached a bar, playing on from
-   * there if it was playing and held there if it was held.
-   *
-   * A hold on a bar is otherwise the reader placing where the next run starts
-   * and the ends of its passage. While a run is shown again the reader is
-   * looking for a stretch of it, so those are left as they are; and a replay
-   * that could only be watched from its beginning made a stretch in the middle
-   * of a long run a wait.
-   */
-  private replayFromBar(measureIndex: number): void {
-    const controller = this.runtime.controller;
-    const at = controller.replayMomentOfBar(measureIndex);
-    if (at === null) {
-      // By its place in the playing, which is the number printed over it.
-      this.sayInTheMiddle(`The run did not get to bar ${String(measureIndex + 1)}.`);
-      return;
-    }
-    this.putTheReplayAt(at);
-  }
-
-  /**
-   * Puts the replay at a moment of the run, playing on from there if it was
-   * playing and held there if it was held: the marks made by then on the
-   * page, the marker, the keys down, the notes falling, and the slider.
-   */
-  private putTheReplayAt(at: number): void {
-    if (this.replayRoll === null) {
-      return;
-    }
-    const controller = this.runtime.controller;
-    const going = this.replayIsSounding;
-    this.holdTheReplay();
-    this.replayAtMs = at;
-    if (going) {
-      this.toggleTheReplay();
-      return;
-    }
-    controller.replayAt(at);
-    this.showTheReplaysKeys(at);
-    // Held, the lane stands still, so it is shown once at the new moment.
-    if (!this.el.replayKeys.hidden && controller.settings.keysShown === 'falling-notes') {
-      this.paintTheFallingNotes();
-    }
-    this.describeTheReplaysBar();
-    // Held at its start it is ready, and anywhere past it held: the bar says which.
-    this.showThePerformance();
-  }
-
-  /** Play it again, over a replay: the replay from its beginning. */
-  private replayFromTheTop(): void {
-    this.holdTheReplay();
-    this.replayAtMs = 0;
-    this.toggleTheReplay();
-  }
-
-  /** Holds a replay where it is, to be played on from there. */
-  private holdTheReplay(): void {
-    const player = this.runtime.takePlayer;
-    if (player.playing === RUN_REPLAY_ID) {
-      this.replayAtMs = player.positionMs;
-      player.pause();
-    }
-    if (this.replayTick !== null) {
-      clearInterval(this.replayTick);
-      this.replayTick = null;
-      // Handed over ahead of the sound, as its notes are.
-      this.runtime.metronomeClick.takeBackTheClicks();
-    }
-    this.describeTheReplaysBar();
-    this.showThePerformance();
-  }
-
-  /** Ends a replay, leaving the run's marks on the page where they were made. */
-  private endTheReplay(): void {
-    // Which the controller says, and `letGoOfTheReplay` hears.
-    this.runtime.controller.endReplay();
-    this.letGoOfTheReplay();
-  }
-
-  /**
-   * Takes down what was put up for a replay: its sound, the keyboard under it
-   * and the bar raised over that.
-   *
-   * On the controller saying the replay is over, and not on Stop alone:
-   * another piece opened or a run begun ends one as well. See `replayEnded`.
-   */
-  private letGoOfTheReplay(): void {
-    if (this.replayRoll === null) {
-      return;
-    }
-    this.holdTheReplay();
-    this.replayRoll = null;
-    this.el.replayOnKeys.hidden = true;
-    this.placeTheSpeed();
-    lightTheKeys(this.replayKeyboard, new Map(), false);
-    delete this.doc.body.dataset['replaying'];
-    this.modesSheet.showTheModes();
-    this.applyKeyboardVisibility();
-    this.showThePerformance();
-    this.describeTempo();
-  }
-
-  /**
-   * The keyboard docked under the page and the notes falling onto it, as the
-   * music and the reader's choice have them now.
-   *
-   * Up while a run is shown again or the music is played back, as much of it
-   * as the reader has asked for, and put out when neither is going. Worked
-   * out from the controller every time, never from what the page last said,
-   * so whatever ends a performance takes the keyboard away the next time the
-   * page is brought up to date - not only Stop and the music's own end.
-   */
-  private applyKeyboardVisibility(): void {
-    const controller = this.runtime.controller;
-    const shows = controller.settings.keysShown;
-    const show = shows !== 'none';
-    // What is over the page now, and what a press brings: the button goes
-    // round three, and a picture of three is not enough to say which comes
-    // next.
-    const next = KEYS_SHOWN[(KEYS_SHOWN.indexOf(shows) + 1) % KEYS_SHOWN.length] ?? 'falling-notes';
-    const title = `${KEYS_SHOWN_SAID[shows]}. Press for ${KEYS_SHOWN_SAID[next].toLowerCase()}.`;
-    this.el.focusKeyboard.dataset['shows'] = shows;
-    this.el.focusKeyboard.title = title;
-    this.el.focusKeyboard.setAttribute('aria-label', title);
-    this.el.replayKeys.dataset['shows'] = shows;
-    this.describeThePedalToggle();
-
-    const inReplay = this.replayRoll !== null;
-    const inPlayback = controller.isListening || controller.isListeningPaused;
-    const inFreePlay = this.inFreePlay;
-    const active = inReplay || inPlayback || inFreePlay || this.takeOnTheKeys !== null;
-    // Said on the page for the stylesheet, which lifts the bar over the keys.
-    if (inPlayback) {
-      this.doc.body.dataset['listening'] = 'true';
-    } else {
-      delete this.doc.body.dataset['listening'];
-    }
-    this.el.listenOnKeys.hidden = !inPlayback;
-    // And which, in free play, puts away what there is nothing to do with:
-    // no run to start or rewind, and nothing to repeat or play faster.
-    if (inFreePlay) {
-      this.doc.body.dataset['freePlay'] = 'true';
-    } else {
-      delete this.doc.body.dataset['freePlay'];
-    }
-    if (!active) {
-      lightTheKeys(this.replayKeyboard, new Map(), false);
-    }
-    if (!inFreePlay) {
-      this.el.freeChord.hidden = true;
-    }
-    // A key held on the screen as free play ended is let go of with it - as
-    // it ends, and only then: asked whenever this is, the key Tap holds was
-    // let go of as the run its press began came in, its note cut short.
-    if (this.keysWereInFreePlay && !inFreePlay) {
-      this.runtime.screenKeys.releaseAll();
-    }
-    this.keysWereInFreePlay = inFreePlay;
-    if (!active || shows !== 'falling-notes') {
-      // Nothing is falling, and the picture of what was is let go of with
-      // the memory it holds - the height of the screen of it. Painting sizes
-      // it again.
-      this.replayKeyboard.lane.width = 0;
-      this.replayKeyboard.pedalLane.width = 0;
-    }
-    if (!controller.settings.pedalFalls) {
-      this.replayKeyboard.pedalLane.width = 0;
-    }
-
-    if (active && show) {
-      this.el.replayKeys.hidden = false;
-      delete this.doc.body.dataset['keysHidden'];
-    } else if (active && !show) {
-      this.el.replayKeys.hidden = true;
-      this.doc.body.dataset['keysHidden'] = 'true';
-    } else {
-      this.el.replayKeys.hidden = true;
-      delete this.doc.body.dataset['keysHidden'];
-    }
-    this.sayWhetherNotesFall();
-    this.placeTheSlider();
-    this.letTheNotesFall();
-  }
-
-  /**
-   * Plays the keys drawn on the screen, where the reader plays freely.
-   *
-   * Each finger or the pointer is on one key at a time, from going down on
-   * it to coming up. Slid along the keys it plays each one it comes to and
-   * lets go of the one it left - the mouse always, a finger only where the
-   * whole keyboard is on the screen. Where the row is wider than the screen
-   * a finger's slide moves the row along instead, and the key it went down
-   * on is let go of as the slide begins, the browser cancelling it. Anywhere
-   * else the keys only show what is played, and touching them does nothing.
-   */
-  private bindTheKeysOnTheScreen(): void {
-    const keys = this.runtime.screenKeys;
-    const row = this.replayKeyboard.row;
-    const fingers = new Map<number, { readonly midi: number | null; readonly slides: boolean }>();
-    const keyAt = (under: Element | null): number | null => {
-      const key = under?.closest<HTMLElement>('[data-midi]') ?? null;
-      const midi = Number(key?.dataset['midi']);
-      return key !== null && row.contains(key) && Number.isInteger(midi) ? midi : null;
-    };
-    // A key one finger has left may still be under another.
-    const leave = (midi: number | null): void => {
-      if (midi !== null && ![...fingers.values()].some((finger) => finger.midi === midi)) {
-        keys.release(midi);
-      }
-    };
-    this.listen(row, 'pointerdown', (event) => {
-      if (!(event instanceof PointerEvent) || !this.inFreePlay) {
-        return;
-      }
-      const midi = keyAt(event.target instanceof Element ? event.target : null);
-      if (midi === null) {
-        return;
-      }
-      fingers.set(event.pointerId, { midi, slides: event.pointerType === 'mouse' || !this.keysScroll });
-      keys.press(midi);
-    });
-    this.listen(this.doc, 'pointermove', (event) => {
-      const finger = event instanceof PointerEvent ? fingers.get(event.pointerId) : undefined;
-      if (!(event instanceof PointerEvent) || finger === undefined || !finger.slides || !this.inFreePlay) {
-        return;
-      }
-      // Asked of the point and not of the event: a finger's events keep
-      // going to the key it went down on, wherever it has slid since.
-      const midi = keyAt(this.doc.elementFromPoint(event.clientX, event.clientY));
-      if (midi === finger.midi) {
-        return;
-      }
-      fingers.set(event.pointerId, { midi, slides: true });
-      leave(finger.midi);
-      if (midi !== null) {
-        keys.press(midi);
-      }
-    });
-    for (const type of ['pointerup', 'pointercancel'] as const) {
-      this.listen(this.doc, type, (event) => {
-        const finger = event instanceof PointerEvent ? fingers.get(event.pointerId) : undefined;
-        if (!(event instanceof PointerEvent) || finger === undefined) {
-          return;
-        }
-        fingers.delete(event.pointerId);
-        leave(finger.midi);
-      });
-    }
-  }
-
-  /**
-   * Says whether the slider through a take, a run shown again or a
-   * performance stands under the keys, as the switch under the pedal's mark has it - and always where
-   * the keys are put away, there being nowhere else to reach it from then.
-   */
-  private placeTheSlider(): void {
-    const settings = this.runtime.controller.settings;
-    const toggle = this.replayKeyboard.sliderToggle;
-    const said = settings.sliderShown ? 'Hide the slider' : 'Show the slider under the keys';
-    toggle.setAttribute('aria-pressed', String(settings.sliderShown));
-    toggle.title = said;
-    toggle.setAttribute('aria-label', said);
-    const controller = this.runtime.controller;
-    if (
-      this.takeOnTheKeys === null &&
-      this.replayRoll === null &&
-      !controller.isListening &&
-      !controller.isListeningPaused
-    ) {
-      delete this.doc.body.dataset['slider'];
-      return;
-    }
-    // Put away, it stays away with the keys put away too, so the score can
-    // be all there is; the keyboard brought back brings its switch.
-    this.doc.body.dataset['slider'] = settings.sliderShown ? 'shown' : 'put-away';
-  }
-
-  /**
-   * Says on the page for the stylesheet whether notes are moving, which lets
-   * them be seen through the bar while they go behind it. Only while they
-   * move: held, the bar is what the reader is about to press.
-   */
-  private sayWhetherNotesFall(): void {
-    if (this.notesAreFalling) {
-      this.doc.body.dataset['notesFalling'] = 'true';
-    } else {
-      delete this.doc.body.dataset['notesFalling'];
-    }
-  }
-
-  /**
-   * Whether the reader is playing freely: the frame chosen, and nothing else
-   * using the keyboard - a run shown again or a performance - which, started
-   * from another frame, is still going.
-   */
-  private get inFreePlay(): boolean {
-    const controller = this.runtime.controller;
-    return (
-      controller.playsFreely &&
-      this.replayRoll === null &&
-      this.takeOnTheKeys === null &&
-      !controller.isListening &&
-      !controller.isListeningPaused
-    );
-  }
-
-  /** Lights the keys down in free play, and the pedal, as heard: nobody judged them. */
-  lightTheFreePlay(): void {
-    const controller = this.runtime.controller;
-    // And the chord they make, while they make one, where it is asked for.
-    // Only here: during a run the name would be the score read out for the
-    // reader.
-    const named = controller.settings.circleNamesTheChord;
-    const chord = named ? controller.freePlayChord : null;
-    this.el.freeChord.textContent = chord ?? '';
-    this.el.freeChord.hidden = chord === null;
-    this.chordsBeside.showWhetherTheChordIsNamed();
-    const down = controller.freePlayKeysDown;
-    lightTheKeys(
-      this.replayKeyboard,
-      new Map<number, KeyLight>(down.map((midi) => [midi, 'heard'])),
-      controller.freePlayPedalDown,
-    );
-    if (down.length > 0) {
-      keepInView(this.replayKeyboard, Math.min(...down));
-    }
-  }
-
-  /**
-   * A key or the pedal went down or came up in free play: lights what is
-   * down now, and sets the notes rising if they were standing still.
-   */
-  private showTheFreePlay(): void {
-    if (!this.inFreePlay) {
-      return;
-    }
-    this.lightTheFreePlay();
-    this.sayWhetherNotesFall();
-    this.letTheNotesFall();
-  }
-
-  /**
-   * The moment the lane over the keyboard stands at, and how much it shows
-   * ahead of it.
-   *
-   * A playback's on the page's clock. A replay's on its own - and at the speed
-   * it is played at, so the lane always holds the same few seconds of screen
-   * time and a replay slowed down falls as slowly as it sounds.
-   */
-  private get laneClock(): { readonly nowMs: number; readonly aheadMs: number } {
-    // A take watched on the keys is on its own clock, as a replay is.
-    if (this.takeOnTheKeys !== null) {
-      const player = this.runtime.takePlayer;
-      return { nowMs: player.positionMs, aheadMs: FALLING_AHEAD_MS * player.speed };
-    }
-    if (this.replayRoll !== null) {
-      const player = this.runtime.takePlayer;
-      return {
-        nowMs: player.playing === RUN_REPLAY_ID ? player.positionMs : this.replayAtMs,
-        aheadMs: FALLING_AHEAD_MS * player.speed,
-      };
-    }
-    return { nowMs: this.runtime.clock.now(), aheadMs: FALLING_AHEAD_MS };
-  }
-
-  /**
-   * The notes over the keyboard at this moment: the next few seconds of a
-   * playback, or of the run being shown again.
-   *
-   * A playback's are the notes the player will sound, lit as heard - the
-   * left hand's in its own ink. A replay's are the run's presses, in the
-   * colours they were judged.
-   */
-  get fallingScene(): readonly LaneNote[] {
-    const controller = this.runtime.controller;
-    const { nowMs, aheadMs } = this.laneClock;
-    if (this.inFreePlay) {
-      // What has been played rises instead, as heard: nobody judged it.
-      return theRisingNotes(
-        controller
-          .freePlayBetween(nowMs - aheadMs, nowMs)
-          .map((note) => ({ ...note, shade: 'heard' as const })),
-        nowMs,
-        aheadMs,
-      );
-    }
-    const until = nowMs + aheadMs;
-    const watched = this.takeOnTheKeys;
-    if (watched !== null) {
-      // As heard: a recording, and nobody judged it.
-      return theFallingNotes(
-        theTakesPressesBetween(watched.keys, nowMs, until).map((note) => ({ ...note, shade: 'heard' as const })),
-        nowMs,
-        aheadMs,
-      );
-    }
-    return theFallingNotes(
-      this.replayRoll !== null
-        ? controller.replayPressesBetween(nowMs, until)
-        : controller
-            .playbackKeysDownBetween(nowMs, until)
-            .map((note) => ({ ...note, shade: note.staffNumber === LEFT_HAND_STAFF ? ('heard-left' as const) : ('heard' as const) })),
-      nowMs,
-      aheadMs,
-    );
-  }
-
-  /**
-   * The bar lines falling with the notes, each with the number printed over
-   * its bar on the page: a playback's where the player begins each bar, a
-   * replay's where the run reached it.
-   */
-  get fallingBarLines(): readonly LaneBarLine[] {
-    const controller = this.runtime.controller;
-    const { nowMs, aheadMs } = this.laneClock;
-    if (this.inFreePlay) {
-      return theRisingClick(controller.freeClickBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs).barLines;
-    }
-    const until = nowMs + aheadMs;
-    const bars =
-      this.replayRoll !== null
-        ? controller.replayBarsBetween(nowMs, until)
-        : controller.playbackBarsBetween(nowMs, until);
-    return theFallingBarLines(
-      // Numbered by their places in the playing, as the page numbers them.
-      bars.map((bar) => ({ label: String(bar.measureIndex + 1), atMs: bar.atMs })),
-      nowMs,
-      aheadMs,
-    );
-  }
-
-  /**
-   * The ruler's beats and their divisions falling with the notes, in the grid
-   * the page is ruled in: a playback's where the player reaches them, a
-   * replay's where the run did.
-   */
-  get fallingRuling(): readonly LaneRuling[] {
-    const controller = this.runtime.controller;
-    const { nowMs, aheadMs } = this.laneClock;
-    if (this.inFreePlay) {
-      // The click's beats, rising with what was played against them.
-      return theRisingClick(controller.freeClickBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs).ruling;
-    }
-    const until = nowMs + aheadMs;
-    return theFallingRuling(
-      this.replayRoll !== null
-        ? controller.replayRulingBetween(nowMs, until)
-        : controller.playbackRulingBetween(nowMs, until),
-      nowMs,
-      aheadMs,
-    );
-  }
-
-  /**
-   * The pedal falling onto its mark: a playback's as the player holds it, a
-   * replay's as the run did.
-   */
-  get fallingPedal(): readonly LanePedal[] {
-    const controller = this.runtime.controller;
-    const { nowMs, aheadMs } = this.laneClock;
-    if (this.inFreePlay) {
-      return theRisingPedal(controller.freePlayPedalBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs);
-    }
-    if (this.takeOnTheKeys !== null) {
-      return theFallingPedal(theTakesPedalBetween(this.takeOnTheKeys.keys, nowMs, nowMs + aheadMs), nowMs, aheadMs);
-    }
-    const until = nowMs + aheadMs;
-    return theFallingPedal(
-      this.replayRoll !== null
-        ? controller.replayPedalBetween(nowMs, until)
-        : controller.playbackPedalBetween(nowMs, until),
-      nowMs,
-      aheadMs,
-    );
-  }
-
-  /**
-   * Whether notes are moving now, rather than held, put away or gone: falling
-   * under a performance or a replay, or rising in free play for as long as
-   * anything played is still in the lane - or the click is going, or a beat
-   * of it is, since its beats rise with the notes.
-   */
-  private get notesAreFalling(): boolean {
-    const controller = this.runtime.controller;
-    const since = this.runtime.clock.now() - FALLING_AHEAD_MS;
-    const rising =
-      this.inFreePlay && (controller.freePlayedSince(since) || controller.freeClickHeardSince(since));
-    const takeSounding =
-      this.takeOnTheKeys !== null && this.runtime.takePlayer.playing === this.takeOnTheKeys.id;
-    return (
-      !this.el.replayKeys.hidden &&
-      controller.settings.keysShown === 'falling-notes' &&
-      (controller.isListening || this.replayIsSounding || rising || takeSounding)
-    );
-  }
-
-  /**
-   * Keeps the notes over the keyboard moving while music goes under it, and
-   * stops them where it stops.
-   *
-   * A frame at a time, and only then. Each frame asks whether anything is
-   * still falling, of the controller rather than of whatever last told the
-   * page, so the lane stops with the music however the music was stopped.
-   * Held, the lane keeps the picture it had, as the page keeps its marks; and
-   * nothing is painted while nothing moves, which on a tablet is battery.
-   */
-  private letTheNotesFall(): void {
-    const view = this.doc.defaultView;
-    if (
-      !this.notesAreFalling ||
-      this.fallingFrame !== null ||
-      view === null ||
-      typeof view.requestAnimationFrame !== 'function'
-    ) {
-      return;
-    }
-    // Read again, since the ground may have turned dark since the last time.
-    this.laneInks = null;
-    const frame = (): void => {
-      this.fallingFrame = null;
-      if (!this.notesAreFalling) {
-        // Held: the time until the notes fall again is no stall.
-        noteTheFramesStopped();
-        // Played freely, the last note has risen out of the lane: it is
-        // painted once more, empty, and the bar stops letting it through.
-        if (this.inFreePlay) {
-          this.paintTheFallingNotes();
-          this.sayWhetherNotesFall();
-        }
-        return;
-      }
-      this.paintTheFallingNotes();
-      noteAFrame();
-      this.fallingFrame = view.requestAnimationFrame(frame);
-    };
-    this.fallingFrame = view.requestAnimationFrame(frame);
-  }
-
-  /**
-   * The cursors closing on the notes coming, as they stand now: each from
-   * where it begins a second before its beat, to meeting on it, and met for a
-   * moment after.
-   */
-  get closingCues(): readonly ClosingCue[] {
-    const now = this.runtime.clock.now();
-    return this.runtime.controller
-      .notesClosingBetween(now - CLOSING_MET_MS, now + CLOSING_LEAD_MS)
-      .map((notes) => ({
-        stepIndex: notes.stepIndex,
-        closing: Math.min(1, Math.max(0, 1 - (notes.atMs - now) / CLOSING_LEAD_MS)),
-      }));
-  }
-
-  /**
-   * Keeps the cursors closing while a run goes and they are asked for - and
-   * while it is counted in, so the first note is seen coming - and takes them
-   * off the page where it stops. A frame at a time, each asking the
-   * controller again, so however a run stops the cursors stop with it.
-   */
-  private letTheCursorsClose(): void {
-    const view = this.doc.defaultView;
-    if (this.closingFrame !== null || view === null || typeof view.requestAnimationFrame !== 'function') {
-      return;
-    }
-    const frame = (): void => {
-      this.closingFrame = null;
-      const controller = this.runtime.controller;
-      const status = controller.session?.status;
-      if (!controller.settings.closingCursors || (status !== 'running' && status !== 'counting-in')) {
-        this.runtime.renderer.showClosing([]);
-        return;
-      }
-      this.runtime.renderer.showClosing(this.closingCues);
-      this.closingFrame = view.requestAnimationFrame(frame);
-    };
-    this.closingFrame = view.requestAnimationFrame(frame);
-  }
-
-  private stopTheNotesFalling(): void {
-    noteTheFramesStopped();
-    if (this.fallingFrame !== null) {
-      this.doc.defaultView?.cancelAnimationFrame(this.fallingFrame);
-      this.fallingFrame = null;
-    }
-  }
-
-  private paintTheFallingNotes(): void {
-    this.keyPlaces ??= whereTheKeysAre(this.replayKeyboard);
-    this.laneInks ??= theLaneInks(this.el.replayKeys);
-    paintTheLane(
-      this.replayKeyboard.lane,
-      { notes: this.fallingScene, barLines: this.fallingBarLines, ruling: this.fallingRuling },
-      this.keyPlaces,
-      this.laneInks,
-      this.doc.defaultView?.devicePixelRatio ?? 1,
-    );
-    if (this.runtime.controller.settings.pedalFalls) {
-      paintTheFallingPedal(
-        this.replayKeyboard.pedalLane,
-        this.fallingPedal,
-        this.laneInks,
-        this.doc.defaultView?.devicePixelRatio ?? 1,
-      );
-    }
-  }
-
-  /**
-   * Says on the pedal's mark whether the pedal falls onto it, and what a
-   * press of it does - dimmed, with the reason, where nothing falls at all.
-   */
-  private describeThePedalToggle(): void {
-    const settings = this.runtime.controller.settings;
-    const toggle = this.replayKeyboard.pedalToggle;
-    const falls = settings.pedalFalls;
-    toggle.dataset['falls'] = String(falls);
-    toggle.setAttribute('aria-pressed', String(falls));
-    const said = falls ? 'The pedal falls onto its mark. Press to hide it.' : 'The pedal is hidden. Press to let it fall.';
-    if (settings.keysShown === 'falling-notes') {
-      delete toggle.dataset['idle'];
-      toggle.title = said;
-    } else {
-      // Not refused: what it is set to is kept for when the notes fall again.
-      toggle.dataset['idle'] = 'true';
-      toggle.title = `${said} Nothing falls while the keyboard is shown alone.`;
-    }
-    toggle.setAttribute('aria-label', toggle.title);
-  }
-
-  /**
-   * Tells the stylesheet how tall the transport bar is, whenever that changes.
-   *
-   * The bar is fixed to the foot of the window and out of the flow. Its height
-   * depends on the width, since on a narrow screen the pills join it as rows,
-   * and on whether the drawer is open, so the stylesheet has no way to know
-   * it. What stands over the page keeps clear of the bar by this number. The
-   * position is still the stylesheet's to work out; only the height is told.
-   */
-  private sayHowTallTheBarIs(): void {
-    const view = this.doc.defaultView;
-    if (view === null || typeof view.ResizeObserver !== 'function') {
-      return;
-    }
-    const watch = new view.ResizeObserver(() => {
-      this.doc.documentElement.style.setProperty(
-        '--focus-bar-height',
-        `${String(this.el.focusBar.offsetHeight)}px`,
-      );
-    });
-    watch.observe(this.el.focusBar);
-    this.subscriptions.push(() => {
-      watch.disconnect();
-    });
-  }
-
-  /**
-   * Says whether the keys are wider than their screen, each time either
-   * changes size: the browser has to be told before a finger lands whether a
-   * slide along the keys plays them or moves the row, and only the laid-out
-   * page knows whether there is anywhere to move it.
-   */
-  private sayWhetherTheKeysScroll(): void {
-    const view = this.doc.defaultView;
-    if (view === null || typeof view.ResizeObserver !== 'function') {
-      return;
-    }
-    const { scroller, row } = this.replayKeyboard;
-    const watch = new view.ResizeObserver(() => {
-      this.keysScroll = scroller.scrollWidth > scroller.clientWidth;
-      row.dataset['scrolls'] = String(this.keysScroll);
-    });
-    watch.observe(scroller);
-    watch.observe(row);
-    this.subscriptions.push(() => {
-      watch.disconnect();
-    });
-  }
-
-  /**
-   * Asks the keys where they stand again when the row changes size: shown,
-   * hidden, or a screen turned on its side.
-   */
-  private measureTheKeysAgainWhenTheyMove(): void {
-    const view = this.doc.defaultView;
-    if (view === null || typeof view.ResizeObserver !== 'function') {
-      return;
-    }
-    const watch = new view.ResizeObserver(() => {
-      this.keyPlaces = null;
-    });
-    watch.observe(this.replayKeyboard.row);
-    this.subscriptions.push(() => {
-      watch.disconnect();
-    });
-  }
-
-  /**
-   * Lights the keys held down at this step of the playback, and scrolls the
-   * ones struck there into view if needed.
-   *
-   * Every key the music holds, not only the step's own: a bass note under a
-   * moving melody is down the whole time, and lit with the step's notes alone
-   * it went dark at the melody's next note. Asked again at each step rather
-   * than timed out, so the keys keep to the player's clock and a pause has
-   * nothing to cancel. A note that ends between two steps - a staccato, a voice
-   * falling silent - goes dark at the next step rather than at its own end.
-   */
-  private showThePlaybackKeys(stepIndex: number): void {
-    const controller = this.runtime.controller;
-    const timeline = controller.currentTimeline;
-    const step = timeline?.at(stepIndex) ?? null;
-    if (timeline === null || step === null) {
-      return;
-    }
-    const hand = controller.settings.handStaff;
-    const held = theStavesHoldingTheKeysAt(timeline, step.onsetTicks, hand);
-    const pedalDown = pedalHeldUntil(timeline.exercise, step.onsetTicks) !== null;
-    // As heard: the machine is playing, and nobody's press was judged - a key
-    // only the left hand holds in that hand's ink, as its notes fall.
-    lightTheKeys(
-      this.replayKeyboard,
-      new Map<number, KeyLight>(
-        [...held].map(([midi, staves]) => [
-          midi,
-          staves.size === 1 && staves.has(LEFT_HAND_STAFF) ? 'heard-left' : 'heard',
-        ]),
-      ),
-      pedalDown,
-    );
-
-    const struck = expectedFor(step, hand);
-    if (struck.length > 0) {
-      keepInView(this.replayKeyboard, Math.min(...struck));
-    }
-  }
-
-  /**
-   * The tempo buttons, over a replay: the next speed it can be played back at.
-   *
-   * The same speeds the picture of a run is played at, and the same setting -
-   * one question, how fast to hear a run back, whichever way it is shown.
-   */
-  private changeTheReplaySpeed(step: number): void {
-    const speeds = [...this.el.rollSpeed.options].map((option) => option.value);
-    const at = speeds.indexOf(this.el.rollSpeed.value);
-    const next = speeds[Math.min(speeds.length - 1, Math.max(0, at + step))];
-    if (next === undefined || next === this.el.rollSpeed.value) {
-      return;
-    }
-    this.el.rollSpeed.value = next;
-    const roll = this.replayRoll;
-    const player = this.runtime.takePlayer;
-    if (roll !== null && player.playing === RUN_REPLAY_ID) {
-      player.setSpeed(this.theRollsSpeed());
-      // Placed at the old speed, so taken back and handed over again.
-      this.runtime.metronomeClick.takeBackTheClicks();
-      this.replayClicksSent = this.clickTheRunsBeats(
-        roll,
-        clicksBefore(roll, player.positionMs, this.theRollsGrid()),
-        player.positionMs,
-      );
-    }
-    this.describeTempo();
-  }
-
-  /**
    * Draws the last run into its sheet and puts it up.
    *
    * Built on opening rather than kept: a roll is a few thousand elements, and
    * the reader who never presses the button should not be paying for them.
    */
-  private showTheRoll(): void {
+  showTheRoll(): void {
     this.theOtherRollShowing = null;
     // A different run is a different thing to keep.
     this.el.rollKeep.disabled = false;
@@ -8105,80 +6526,6 @@ export class AppView {
     if (to !== null) {
       scrolled.to(to, scrolled.y);
     }
-  }
-
-  /**
-   * Remembers where the other hand will be, and starts it walking there.
-   *
-   * A place already reached is taken at once: the reader's own step is
-   * announced for the moment they played it, which is now.
-   */
-  private walkTheOtherHandTo(stepIndex: number, atMs: number): void {
-    this.theOtherHandsWalk.push({ stepIndex, atMs });
-    this.theOtherHandsWalk.sort((left, right) => left.atMs - right.atMs);
-    this.moveTheOtherHandsMarker();
-  }
-
-  /**
-   * Moves the marker to everywhere the other hand has already got to, and sets
-   * one timer for the next place it has not.
-   *
-   * One timer and not one per step: a phrase of the other hand is a dozen
-   * notes, and a dozen timers is a dozen chances to be left running.
-   */
-  private moveTheOtherHandsMarker(): void {
-    if (this.theOtherHandsStep !== null) {
-      clearTimeout(this.theOtherHandsStep);
-      this.theOtherHandsStep = null;
-    }
-    const now = this.runtime.clock.now();
-    let reached: number | null = null;
-    while (this.theOtherHandsWalk.length > 0 && (this.theOtherHandsWalk[0]?.atMs ?? 0) <= now) {
-      reached = this.theOtherHandsWalk.shift()?.stepIndex ?? reached;
-    }
-    if (reached !== null) {
-      this.runtime.renderer.otherHand.moveTo(reached);
-      this.runtime.renderer.otherHand.show();
-    }
-    const next = this.theOtherHandsWalk[0];
-    if (next === undefined) {
-      return;
-    }
-    this.theOtherHandsStep = setTimeout(
-      () => {
-        this.theOtherHandsStep = null;
-        this.moveTheOtherHandsMarker();
-      },
-      Math.max(0, next.atMs - now),
-    );
-  }
-
-  /**
-   * Lets go of the places the other hand was still to walk to.
-   *
-   * The reader came in ahead of them, and the music they were in has gone with
-   * its sound. Walked to after the reader's own entry, the marker went back to
-   * bars already left: a second walk running behind the first.
-   */
-  private forgetTheOtherHandsWalkFrom(atMs: number): void {
-    this.theOtherHandsWalk = this.theOtherHandsWalk.filter((place) => place.atMs <= atMs);
-    this.moveTheOtherHandsMarker();
-  }
-
-  /**
-   * Takes the second marker off the page, and the rest of its walk with it.
-   *
-   * When the run is over, however it ended, and when another piece is opened.
-   * Left up, it stood where the accompaniment had got to, and over that same
-   * step of the next piece - played with both hands, nothing moved it again.
-   */
-  private stopTheOtherHandsMarker(): void {
-    if (this.theOtherHandsStep !== null) {
-      clearTimeout(this.theOtherHandsStep);
-      this.theOtherHandsStep = null;
-    }
-    this.theOtherHandsWalk = [];
-    this.runtime.renderer.otherHand.hide();
   }
 
   /**
@@ -9437,7 +7784,7 @@ export class AppView {
    */
   private paintInTheColoursNow(): void {
     this.rollInks = null;
-    this.laneInks = null;
+    this.fallingLane.forgetTheInks();
     this.askWhereTheViewIs();
   }
 
@@ -9886,7 +8233,7 @@ export class AppView {
    * Asked by both ways a run is heard back - its picture and the notes - on the
    * one setting that says whether a run is heard back with its beat.
    */
-  private clickTheRunsBeats(roll: RunRoll, sent: number, positionMs: number, beforeMs = Number.POSITIVE_INFINITY): number {
+  clickTheRunsBeats(roll: RunRoll, sent: number, positionMs: number, beforeMs = Number.POSITIVE_INFINITY): number {
     if (!this.el.rollClick.checked) {
       return sent;
     }
@@ -10062,7 +8409,7 @@ export class AppView {
   }
 
   /** How fast the reader has asked to hear the run, as a multiple of its own time. */
-  private theRollsSpeed(): number {
+  theRollsSpeed(): number {
     const percent = Number(this.el.rollSpeed.value);
     return Number.isFinite(percent) && percent > 0 ? percent / 100 : 1;
   }

@@ -71,12 +71,11 @@ function describeReading(reading: {
 export type TheViewOfTheReadings = Pick<
   AppView,
   | 'askToDelete'
-  | 'canReplayTheReading'
   | 'doc'
   | 'drawTheRollInto'
   | 'el'
   | 'listen'
-  | 'replayTheReading'
+  | 'replay'
   | 'rollAtMs'
   | 'rollScroller'
   | 'runtime'
@@ -86,7 +85,6 @@ export type TheViewOfTheReadings = Pick<
   | 'showTheView'
   | 'stopTheRoll'
   | 'theOtherRollShowing'
-  | 'wasPlayedOnTheOpenScore'
 >;
 
 /**
@@ -367,7 +365,7 @@ export class ReadingsSheet {
     this.host.el.readingTitle.textContent = pieceRead(reading.key);
     this.host.el.readingWhat.replaceChildren(...this.drawTheReading(reading));
     this.host.el.readingRoll.hidden = reading.roll === undefined;
-    this.host.el.readingReplay.hidden = !this.host.canReplayTheReading(reading);
+    this.host.el.readingReplay.hidden = !this.host.replay.canReplayTheReading(reading);
     this.host.showTheSheet(this.host.el.sheetReading);
   }
 
@@ -512,7 +510,7 @@ export class ReadingsSheet {
       roll,
       what: describeReading(reading),
       why: 'A reading kept from before: its bars are not this score’s to practise.',
-      ofTheOpenScore: this.host.wasPlayedOnTheOpenScore(reading, roll),
+      ofTheOpenScore: this.host.replay.wasPlayedOnTheOpenScore(reading, roll),
     };
     this.host.rollAtMs = 0;
     this.host.rollScroller.to(0, 0);
@@ -549,7 +547,7 @@ export class ReadingsSheet {
 
     this.host.listen(this.host.el.readingReplay, 'click', () => {
       if (this.theReadingShowing !== null) {
-        void this.host.replayTheReading(this.theReadingShowing);
+        void this.host.replay.replayTheReading(this.theReadingShowing);
       }
     });
 

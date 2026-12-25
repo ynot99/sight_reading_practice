@@ -170,7 +170,7 @@ export type TheViewOfTheChords = Pick<
   | 'drawnScene'
   | 'el'
   | 'headIsAtMs'
-  | 'lightTheFreePlay'
+  | 'keysOnThePage'
   | 'listen'
   | 'paintTheRoll'
   | 'putTheHeadAt'
@@ -1295,7 +1295,7 @@ export class ChordsBeside {
     });
     this.host.listen(this.host.el.focusChordNames, 'click', () => {
       this.host.runtime.controller.updateSettings({ circleNamesTheChord: !this.host.runtime.controller.settings.circleNamesTheChord });
-      this.host.lightTheFreePlay();
+      this.host.keysOnThePage.lightTheFreePlay();
     });
     this.host.listen(this.host.el.rollCircleNames, 'click', () => {
       this.host.runtime.controller.updateSettings({ circleNamesTheChord: !this.host.runtime.controller.settings.circleNamesTheChord });

@@ -1068,7 +1068,7 @@ describe('AppView', () => {
     // first beat on its key, the next two coming down onto theirs, and the
     // bass's whole note under all of them. Lit as heard, as the keys are -
     // the bass, written for the left hand, in that hand's own ink.
-    const scene = view.fallingScene
+    const scene = view.fallingLane.fallingScene
       .map((bar) => [bar.midi, bar.shade, Number(bar.top.toFixed(3)), Number(bar.bottom.toFixed(3))])
       .sort((left, right) => Number(left[0]) - Number(right[0]));
     expect(scene).toEqual([
@@ -1088,14 +1088,14 @@ describe('AppView', () => {
     // the instrument, and in the left hand's ink as well.
     metronome.advanceSubdivisions(2);
     expect(
-      view.fallingScene.filter((bar) => bar.midi === p('G2').midi || bar.midi === p('D3').midi).map((bar) => bar.shade),
+      view.fallingLane.fallingScene.filter((bar) => bar.midi === p('G2').midi || bar.midi === p('D3').midi).map((bar) => bar.shade),
     ).toEqual(['heard-left', 'heard-left']);
 
     lane.width = 300;
     element<HTMLButtonElement>('focus-stop').click();
 
     // Nothing falling, and the picture of what was let go of.
-    expect(view.fallingScene).toEqual([]);
+    expect(view.fallingLane.fallingScene).toEqual([]);
     expect(lane.width).toBe(0);
   });
 
@@ -1141,7 +1141,7 @@ describe('AppView', () => {
     expect(lit.map((key) => [key.dataset['midi'], key.dataset['shade']])).toEqual([['64', 'heard']]);
     // Three seconds of what was played over the keys: middle C let go of
     // three quarters of a second ago, the E held since then.
-    const scene = view.fallingScene.map((bar) => [
+    const scene = view.fallingLane.fallingScene.map((bar) => [
       bar.midi,
       bar.shade,
       Number(bar.top.toFixed(3)),
@@ -1151,8 +1151,8 @@ describe('AppView', () => {
       [60, 'heard', 0.25, 0.75],
       [64, 'heard', 0.75, 1],
     ]);
-    expect(view.fallingBarLines).toEqual([]);
-    expect(view.fallingRuling).toEqual([]);
+    expect(view.fallingLane.fallingBarLines).toEqual([]);
+    expect(view.fallingLane.fallingRuling).toEqual([]);
 
     // The chord held, named at the top while it is held.
     const chord = element<HTMLOutputElement>('free-chord');
@@ -1569,7 +1569,7 @@ describe('AppView', () => {
     await runtime.controller.openScore(twoBarExercise({ tempoBpm: 60 }));
     await pressListen(runtime.controller);
     const lines = (): [string, number][] =>
-      view.fallingBarLines.map((line) => [line.label, Number(line.at.toFixed(3))]);
+      view.fallingLane.fallingBarLines.map((line) => [line.label, Number(line.at.toFixed(3))]);
 
     // The first bar begins as the music does, on the keys; the second is
     // four seconds off, past the lane's three.
@@ -1581,7 +1581,7 @@ describe('AppView', () => {
     expect(lines()).toEqual([['2', 0.333]]);
 
     element<HTMLButtonElement>('focus-stop').click();
-    expect(view.fallingBarLines).toEqual([]);
+    expect(view.fallingLane.fallingBarLines).toEqual([]);
   });
 
   it('rules the beats and their divisions at the sides of the lane, in the grid the page is ruled in, or else the click\'s', async () => {
@@ -1589,7 +1589,7 @@ describe('AppView', () => {
     await view.initialize();
     await runtime.controller.openScore(twoBarExercise({ tempoBpm: 60 }));
     const ruling = (): [string, number][] =>
-      view.fallingRuling.map((line) => [line.weight, Number(line.at.toFixed(3))]);
+      view.fallingLane.fallingRuling.map((line) => [line.weight, Number(line.at.toFixed(3))]);
 
     // The page not ruled, the lane is ruled where the click falls: on the beat.
     await pressListen(runtime.controller);
@@ -1606,7 +1606,7 @@ describe('AppView', () => {
     await pressListen(runtime.controller);
     metronome.advanceSubdivisions(1);
     // The bar lines asked of the same performance first, as a frame asks.
-    expect(view.fallingBarLines.map((line) => line.label)).toEqual(['1']);
+    expect(view.fallingLane.fallingBarLines.map((line) => line.label)).toEqual(['1']);
     expect(ruling()).toEqual([
       ['division', 0.833],
       ['beat', 0.667],
@@ -1616,7 +1616,7 @@ describe('AppView', () => {
     ]);
 
     element<HTMLButtonElement>('focus-stop').click();
-    expect(view.fallingRuling).toEqual([]);
+    expect(view.fallingLane.fallingRuling).toEqual([]);
   });
 
   it('lets the pedal fall onto its mark as the playback holds it', async () => {
@@ -1640,13 +1640,13 @@ describe('AppView', () => {
 
     // Two presses over the lane's three seconds: the first on the mark now,
     // the second coming down onto it two seconds off.
-    expect(view.fallingPedal.map((press) => [Number(press.lift.toFixed(3)), Number(press.foot.toFixed(3))])).toEqual([
+    expect(view.fallingLane.fallingPedal.map((press) => [Number(press.lift.toFixed(3)), Number(press.foot.toFixed(3))])).toEqual([
       [0.333, 1],
       [-0.333, 0.333],
     ]);
 
     element<HTMLButtonElement>('focus-stop').click();
-    expect(view.fallingPedal).toEqual([]);
+    expect(view.fallingLane.fallingPedal).toEqual([]);
     expect(column?.width).toBe(0);
   });
 
@@ -15825,7 +15825,7 @@ describe('AppView', () => {
           expect(lit.sort()).toEqual([...(rig.runtime.controller.lastRoll?.presses.map((press) => press.midi) ?? [])].sort());
           expect(keys.querySelector<HTMLElement>('.replay-keys__pedal')?.dataset['down']).toBe('true');
           // And down past its mark from there on, never having been let up.
-          expect(rig.view.fallingPedal.map((press) => [press.lift, press.foot > 1])).toEqual([
+          expect(rig.view.fallingLane.fallingPedal.map((press) => [press.lift, press.foot > 1])).toEqual([
             [Number.NEGATIVE_INFINITY, true],
           ]);
         } finally {
@@ -15885,7 +15885,7 @@ describe('AppView', () => {
         // At its own speed, both chords of the run are within the lane's three
         // seconds, the second a second further up it - each in the colour its
         // key is lit in once it is down.
-        const scene = view.fallingScene;
+        const scene = view.fallingLane.fallingScene;
         expect(scene.map((bar) => bar.midi).sort()).toEqual(presses.map((press) => press.midi).sort());
         for (const bar of scene) {
           const press = presses.find((one) => one.midi === bar.midi);
@@ -15901,7 +15901,7 @@ describe('AppView', () => {
         element<HTMLButtonElement>('focus-play').click();
 
         const first = presses.filter((press) => press.downAtMs - began === 1_000).map((press) => press.midi);
-        expect(view.fallingScene.map((bar) => bar.midi).sort()).toEqual(first.sort());
+        expect(view.fallingLane.fallingScene.map((bar) => bar.midi).sort()).toEqual(first.sort());
 
         element<HTMLButtonElement>('focus-stop').click();
       });
@@ -15923,8 +15923,8 @@ describe('AppView', () => {
 
         element<HTMLButtonElement>('run-replay').click();
 
-        expect(view.fallingRuling.map((line) => line.weight)).toContain('beat');
-        expect(view.fallingRuling).toEqual(
+        expect(view.fallingLane.fallingRuling.map((line) => line.weight)).toContain('beat');
+        expect(view.fallingLane.fallingRuling).toEqual(
           theFallingRuling(
             runtime.controller.replayRulingBetween(0, 3_000),
             0,
@@ -15941,7 +15941,7 @@ describe('AppView', () => {
 
         const reached = runtime.controller.replayMomentOfBar(0);
         expect(reached).not.toBeNull();
-        expect(view.fallingBarLines.map((line) => [line.label, Number(line.at.toFixed(3))])).toEqual([
+        expect(view.fallingLane.fallingBarLines.map((line) => [line.label, Number(line.at.toFixed(3))])).toEqual([
           ['1', Number((1 - (reached ?? 0) / 3_000).toFixed(3))],
         ]);
 
@@ -22340,7 +22340,7 @@ describe('AppView', () => {
       expect(lit()).toEqual([['60', 'heard']]);
       // Three seconds of the take falling: middle C on its key, the E a second off.
       const scene = (): (string | number)[][] =>
-        rig.view.fallingScene.map((bar) => [bar.midi, bar.shade, Number(bar.top.toFixed(3)), Number(bar.bottom.toFixed(3))]);
+        rig.view.fallingLane.fallingScene.map((bar) => [bar.midi, bar.shade, Number(bar.top.toFixed(3)), Number(bar.bottom.toFixed(3))]);
       expect(scene()).toEqual([
         [60, 'heard', 0.667, 1],
         [64, 'heard', 0.333, 0.667],
@@ -25248,13 +25248,13 @@ describe('AppView', () => {
       // Each beat heard ruled across the lane, rising as time goes: the one
       // just heard, the first of a bar, a bar line at the keys, and the beats
       // before it higher up.
-      expect(view.fallingBarLines.at(-1)).toEqual({ label: '', at: 1 });
+      expect(view.fallingLane.fallingBarLines.at(-1)).toEqual({ label: '', at: 1 });
       // And the lane moving to carry them, though nothing has been played.
       expect(document.body.dataset['notesFalling']).toBe('true');
-      expect(view.fallingRuling.length).toBeGreaterThan(0);
-      expect(view.fallingRuling.every((line) => line.weight === 'beat' && line.at < 1)).toBe(true);
+      expect(view.fallingLane.fallingRuling.length).toBeGreaterThan(0);
+      expect(view.fallingLane.fallingRuling.every((line) => line.weight === 'beat' && line.at < 1)).toBe(true);
       clock.advance(1_000);
-      expect(view.fallingBarLines.at(-1)?.at).toBeLessThan(1);
+      expect(view.fallingLane.fallingBarLines.at(-1)?.at).toBeLessThan(1);
       element<HTMLButtonElement>('metronome-on').click();
       expect(metronome.isRunning).toBe(false);
       expect(lit()).toEqual([]);

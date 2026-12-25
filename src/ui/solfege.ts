@@ -89,12 +89,11 @@ const INTERVAL_WAY_NAMES: Readonly<Record<IntervalWay, string>> = {
  */
 export type TheViewOfTheSolfege = Pick<
   AppView,
-  | 'beginAt'
   | 'doc'
   | 'el'
   | 'listen'
   | 'pickUpTheFile'
-  | 'placedOnBar'
+  | 'places'
   | 'runtime'
   | 'showTheModes'
 >;
@@ -506,8 +505,8 @@ export class Solfege {
       this.host.el.scoreAnswersParts.replaceChildren();
       return;
     }
-    if (this.host.placedOnBar !== question.measureIndex) {
-      this.host.beginAt(question.measureIndex);
+    if (this.host.places.placedOnBar !== question.measureIndex) {
+      this.host.places.beginAt(question.measureIndex);
     }
     // Heard, as it is asked: once, and again only when asked again.
     if (this.questionHeard !== question && exercise.namedByEar === true) {

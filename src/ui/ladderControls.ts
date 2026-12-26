@@ -1,6 +1,6 @@
-import { LADDER_RUNS_TO_MOVE } from '../application/PracticeController.js';
 import { drawTheLadderTrack, marksOfThePlace, type PlaceOnTheLadder } from './ladderTrack.js';
 import type { AppView } from './AppView.js';
+import { LADDER_RUNS_TO_MOVE } from '../application/controller/ladderMoves.js';
 
 /** "a, b and c". */
 function listedInWords(items: readonly string[]): string {
@@ -44,7 +44,7 @@ export class LadderControls {
    * promotion, which arrives with a report the reader is still looking at.
    */
   private moveLadder(offset: number): void {
-    if (this.host.runtime.controller.moveLadder(offset) === null) {
+    if (this.host.runtime.controller.ladder.move(offset) === null) {
       return;
     }
     this.host.syncControlsFromSettings();
@@ -70,7 +70,7 @@ export class LadderControls {
         button.setAttribute('aria-label', grade.label);
         this.host.listen(button, 'click', () => {
           const first = ladder.firstOf(grade.id);
-          if (first === null || controller.selectLadderStep(first.id) === null) {
+          if (first === null || controller.ladder.standOn(first.id) === null) {
             return;
           }
           this.host.syncControlsFromSettings();
@@ -84,7 +84,7 @@ export class LadderControls {
   /** Names the rung, or says plainly that the reader has left the route. */
   describeLadder(): void {
     const { controller, ladder } = this.host.runtime;
-    const step = controller.ladderStep;
+    const step = controller.ladder.step;
     const gradeId = step?.grade ?? null;
     for (const button of this.host.el.grades.querySelectorAll<HTMLElement>('.grades__grade')) {
       button.setAttribute('aria-pressed', String(button.dataset['grade'] === gradeId));
@@ -121,7 +121,7 @@ export class LadderControls {
    */
   placeOnTheLadder(): PlaceOnTheLadder | null {
     const { controller, ladder } = this.host.runtime;
-    const step = controller.ladderStep;
+    const step = controller.ladder.step;
     if (step === null) {
       return null;
     }

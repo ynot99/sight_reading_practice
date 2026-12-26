@@ -3283,7 +3283,7 @@ describe('being reminded to rest', () => {
     playFor(rig, 20);
 
     expect(said).toBe(0);
-    expect(rig.controller.sittingMs).toBe(20 * 60_000);
+    expect(rig.controller.rests.sittingMs).toBe(20 * 60_000);
   });
 
   it('says so once the time is up and nothing is playing', async () => {
@@ -3326,9 +3326,9 @@ describe('being reminded to rest', () => {
     await rig.controller.loadNewExercise();
     playFor(rig, 31);
 
-    rig.controller.restTaken();
+    rig.controller.rests.taken();
 
-    expect(rig.controller.sittingMs).toBe(0);
+    expect(rig.controller.rests.sittingMs).toBe(0);
   });
 
   it('lets the music go round again once the rest has been put off', async () => {
@@ -3340,11 +3340,11 @@ describe('being reminded to rest', () => {
     const rig = createController(true, undefined, { restEveryMinutes: 30 });
     await rig.controller.loadNewExercise();
     playFor(rig, 31);
-    expect(rig.controller.restIsOwed).toBe(true);
+    expect(rig.controller.rests.isOwed).toBe(true);
 
-    rig.controller.restPutOff();
+    rig.controller.rests.putOff();
 
-    expect(rig.controller.restIsOwed).toBe(false);
+    expect(rig.controller.rests.isOwed).toBe(false);
   });
 
   it('asks again a few minutes after being put off', async () => {
@@ -3359,7 +3359,7 @@ describe('being reminded to rest', () => {
     playFor(rig, 31);
     expect(said).toHaveLength(1);
 
-    rig.controller.restPutOff();
+    rig.controller.rests.putOff();
     // Not at once, and not never.
     rig.midi.noteOn(60, 32 * 60_000);
     expect(said).toHaveLength(1);
@@ -3381,7 +3381,7 @@ describe('being reminded to rest', () => {
     });
     playFor(rig, 31);
 
-    rig.controller.restPutOff(60_000);
+    rig.controller.rests.putOff(60_000);
     // Half a minute on, and it holds its tongue.
     rig.midi.noteOn(60, 31.5 * 60_000);
     expect(said).toHaveLength(1);
@@ -3406,14 +3406,14 @@ describe('being reminded to rest', () => {
     });
     playFor(rig, 31);
 
-    rig.controller.restSkipped();
+    rig.controller.rests.skipped();
     // Twenty more minutes of playing, and still nothing: a skip is worth a
     // whole interval, not a few minutes.
     for (let at = 32; at <= 50; at += 1) {
       rig.midi.noteOn(60, at * 60_000);
     }
     expect(said).toHaveLength(1);
-    expect(rig.controller.sittingMs).toBeGreaterThanOrEqual(50 * 60_000);
+    expect(rig.controller.rests.sittingMs).toBeGreaterThanOrEqual(50 * 60_000);
 
     for (let at = 51; at <= 62; at += 1) {
       rig.midi.noteOn(60, at * 60_000);
@@ -3429,9 +3429,9 @@ describe('being reminded to rest', () => {
     await rig.controller.loadNewExercise();
     playFor(rig, 31);
 
-    rig.controller.restPutOff();
+    rig.controller.rests.putOff();
 
-    expect(rig.controller.sittingMs).toBeGreaterThanOrEqual(30 * 60_000);
+    expect(rig.controller.rests.sittingMs).toBeGreaterThanOrEqual(30 * 60_000);
   });
 
   it('says nothing at all when the reader has turned it off', async () => {
@@ -4585,7 +4585,7 @@ describe('climbing the ladder', () => {
 
   async function onTheLadder(stepId = 'grade-1.three') {
     const rig = createController(true);
-    rig.controller.selectLadderStep(stepId);
+    rig.controller.ladder.standOn(stepId);
     await rig.controller.loadNewExercise();
     return rig;
   }
@@ -4595,27 +4595,27 @@ describe('climbing the ladder', () => {
 
     expect(rig.controller.settings.presetId).toBe('sequences');
     expect(rig.controller.settings.rhythmProfileId).toBe('syncopated');
-    expect(rig.controller.ladderStep?.label).toBe('Grade 5 · b');
+    expect(rig.controller.ladder.step?.label).toBe('Grade 5 · b');
   });
 
   it('moves up after two clean readings, and not after one', async () => {
     const rig = await onTheLadder();
 
     await readCleanly(rig);
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
 
     await readCleanly(rig);
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.keys');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.keys');
   });
 
   it('moves down after two readings that came apart', async () => {
     const rig = await onTheLadder();
 
     await readBadly(rig);
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
 
     await readBadly(rig);
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.eighths');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.eighths');
   });
 
   it('ignores a run that was stopped, however it was scored', async () => {
@@ -4627,23 +4627,23 @@ describe('climbing the ladder', () => {
     rig.controller.start()?.abort();
     rig.controller.start()?.abort();
 
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
   });
 
   it('starts the count again on arriving, so it cannot bounce', async () => {
     const rig = await onTheLadder();
     await readCleanly(rig);
     await readCleanly(rig);
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.keys');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.keys');
 
     // Two clean readings got the reader here. Falling straight back must not
     // hand those same two readings back as a reason to climb again.
     await readBadly(rig);
     await readBadly(rig);
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
 
     await readBadly(rig);
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
   });
 
   it('says so when it moves', async () => {
@@ -4662,12 +4662,12 @@ describe('climbing the ladder', () => {
     const top = await onTheLadder('grade-5.all');
     await readCleanly(top);
     await readCleanly(top);
-    expect(top.controller.ladderStep?.id).toBe('grade-5.all');
+    expect(top.controller.ladder.step?.id).toBe('grade-5.all');
 
     const bottom = await onTheLadder('initial.right');
     await readBadly(bottom);
     await readBadly(bottom);
-    expect(bottom.controller.ladderStep?.id).toBe('initial.right');
+    expect(bottom.controller.ladder.step?.id).toBe('initial.right');
   });
 
   it('does not count a passage being drilled', async () => {
@@ -4680,7 +4680,7 @@ describe('climbing the ladder', () => {
 
     // Reading the same two bars until they are right is practice, but it is
     // not evidence about the next unseen page.
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
   });
 
   it('takes no step for a page played to its end with no key touched, and one for a page played badly', async () => {
@@ -4713,7 +4713,7 @@ describe('climbing the ladder', () => {
     const reloaded = createController(true, undefined, rig.controller.settings);
     await readCleanly(reloaded);
 
-    expect(reloaded.controller.ladderStep?.id).toBe('grade-1.keys');
+    expect(reloaded.controller.ladder.step?.id).toBe('grade-1.keys');
     // And starts again on arriving.
     expect(reloaded.controller.settings.ladderStreak).toBe(0);
   });
@@ -4762,11 +4762,11 @@ describe('climbing the ladder', () => {
     playCleanly(rig);
     // Read again, the page passes on what the first reading learnt from it.
     playCleanly(rig);
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
 
     // One more first reading makes the two that move the reader.
     await readCleanly(rig);
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.keys');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.keys');
   });
 
   it('does not count a reading of a page already heard played', async () => {
@@ -4777,7 +4777,7 @@ describe('climbing the ladder', () => {
     playCleanly(rig);
     await readCleanly(rig);
 
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
   });
 
   it('leaves the page unread by a run stopped before any key was played', async () => {
@@ -4787,7 +4787,7 @@ describe('climbing the ladder', () => {
     playCleanly(rig);
     await readCleanly(rig);
 
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.keys');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.keys');
   });
 
   it('does not count a run that repeats itself', async () => {
@@ -4797,7 +4797,7 @@ describe('climbing the ladder', () => {
     await readCleanly(rig);
     await readCleanly(rig);
 
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
   });
 
   it('steps off the ladder when the axes are set by hand', async () => {
@@ -4805,7 +4805,7 @@ describe('climbing the ladder', () => {
 
     rig.controller.updateSettings({ rhythmProfileId: 'triplets' });
 
-    expect(rig.controller.ladderStep).toBeNull();
+    expect(rig.controller.ladder.step).toBeNull();
     expect(rig.controller.settings.ladderStepId).toBeNull();
   });
 
@@ -4816,18 +4816,18 @@ describe('climbing the ladder', () => {
     rig.controller.updateSettings({ measures: 8 });
 
     // Slowing a rung down is how it is meant to be met, not a way off it.
-    expect(rig.controller.ladderStep?.id).toBe('grade-1.three');
+    expect(rig.controller.ladder.step?.id).toBe('grade-1.three');
   });
 
   it('never moves a reader who is off the ladder', async () => {
     const rig = createController(true);
     await rig.controller.loadNewExercise();
-    expect(rig.controller.ladderStep).toBeNull();
+    expect(rig.controller.ladder.step).toBeNull();
 
     await readCleanly(rig);
     await readCleanly(rig);
 
-    expect(rig.controller.ladderStep).toBeNull();
+    expect(rig.controller.ladder.step).toBeNull();
   });
 
   it('writes a rung that draws its material from one of them, chosen by the page', async () => {
@@ -4842,7 +4842,7 @@ describe('climbing the ladder', () => {
         },
       };
     });
-    rig.controller.selectLadderStep('grade-5.all');
+    rig.controller.ladder.standOn('grade-5.all');
     await rig.controller.loadNewExercise();
 
     const drawing = handed.at(-1);
@@ -4862,7 +4862,7 @@ describe('climbing the ladder', () => {
     expect(Object.keys(requests.at(-1)?.drawnFrom ?? {}).sort()).toEqual(['keys', 'times']);
 
     // A rung of one material writes with that material's own generator.
-    rig.controller.selectLadderStep('grade-5.slowing');
+    rig.controller.ladder.standOn('grade-5.slowing');
     const page = await rig.controller.loadNewExercise();
     expect(page.metadata.generatorId).toBe('gen.sequences');
   });
@@ -4875,7 +4875,7 @@ describe('climbing the ladder', () => {
         return Promise.resolve(twoBarExercise());
       },
     }));
-    rig.controller.selectLadderStep('grade-1.all');
+    rig.controller.ladder.standOn('grade-1.all');
     await rig.controller.loadNewExercise();
     expect(requests.at(-1)?.drawnFrom?.keys?.map((key) => key.name)).toEqual([
       'C major',
@@ -4896,12 +4896,12 @@ describe('climbing the ladder', () => {
     });
 
     // A rung of one key asks for that key.
-    rig.controller.selectLadderStep('grade-1.three');
+    rig.controller.ladder.standOn('grade-1.three');
     await rig.controller.loadNewExercise();
     expect(requests.at(-1)?.drawnFrom).toBeUndefined();
 
     // And so does a key set by hand, which leaves the route.
-    rig.controller.selectLadderStep('grade-1.all');
+    rig.controller.ladder.standOn('grade-1.all');
     rig.controller.updateSettings({ key: KeySignature.major(2) });
     await rig.controller.loadNewExercise();
     expect(requests.at(-1)?.drawnFrom).toBeUndefined();
@@ -4914,7 +4914,7 @@ describe('climbing the ladder', () => {
     const rig = createController(true);
     await rig.controller.loadNewExercise();
 
-    const step = rig.controller.moveLadder(1);
+    const step = rig.controller.ladder.move(1);
 
     expect(step?.id).toBe('initial.right');
   });
@@ -5107,18 +5107,18 @@ describe('surviving a piece you already know', () => {
     rig.controller.updateSettings({ modeId: new WaitMode().id });
     rig.controller.start();
 
-    expect(rig.controller.survivalRuns).toBe(true);
-    expect(rig.controller.survivalKeepsTime).toBe(false);
+    expect(rig.controller.survival.runs).toBe(true);
+    expect(rig.controller.survival.keepsTime).toBe(false);
 
     // Three seconds of hunting, drained a tick at a time the way the page
     // does it.
     for (let at = 0; at < 6; at += 1) {
       rig.clock.set(rig.clock.now() + 500);
-      rig.controller.drainWhileWaiting();
+      rig.controller.survival.drainWhileWaiting();
     }
 
-    expect(rig.controller.health).toBeLessThan(1);
-    expect(rig.controller.health).toBeGreaterThan(0);
+    expect(rig.controller.survival.health).toBeLessThan(1);
+    expect(rig.controller.survival.health).toBeGreaterThan(0);
   });
 
   it('fills again on every beat the reader finds', async () => {
@@ -5127,15 +5127,15 @@ describe('surviving a piece you already know', () => {
     const session = rig.controller.start();
     for (let at = 0; at < 6; at += 1) {
       rig.clock.set(rig.clock.now() + 500);
-      rig.controller.drainWhileWaiting();
+      rig.controller.survival.drainWhileWaiting();
     }
-    expect(rig.controller.health).toBeLessThan(1);
+    expect(rig.controller.survival.health).toBeLessThan(1);
 
     for (const note of session?.currentStep?.expectedMidi ?? []) {
       rig.midi.noteOn(note, rig.clock.now());
     }
 
-    expect(rig.controller.health).toBe(1);
+    expect(rig.controller.survival.health).toBe(1);
   });
 
   it('fills the bar with a beat found while waiting, the wrong tries on the way costing nothing', async () => {
@@ -5146,9 +5146,9 @@ describe('surviving a piece you already know', () => {
     const session = rig.controller.start();
     for (let at = 0; at < 6; at += 1) {
       rig.clock.set(rig.clock.now() + 500);
-      rig.controller.drainWhileWaiting();
+      rig.controller.survival.drainWhileWaiting();
     }
-    expect(rig.controller.health).toBeLessThan(1);
+    expect(rig.controller.survival.health).toBeLessThan(1);
 
     const wanted = session?.currentStep?.expectedMidi ?? [];
     rig.midi.noteOn((wanted[0] ?? 60) + 1, rig.clock.now());
@@ -5156,7 +5156,7 @@ describe('surviving a piece you already know', () => {
       rig.midi.noteOn(note, rig.clock.now());
     }
 
-    expect(rig.controller.health).toBe(1);
+    expect(rig.controller.survival.health).toBe(1);
   });
 
   it('ends the run when the hunting has gone on too long', async () => {
@@ -5167,10 +5167,10 @@ describe('surviving a piece you already know', () => {
     // A minute of nothing, a second at a time.
     for (let at = 0; at < 60; at += 1) {
       rig.clock.set(rig.clock.now() + 1_000);
-      rig.controller.drainWhileWaiting();
+      rig.controller.survival.drainWhileWaiting();
     }
 
-    expect(rig.controller.health).toBe(0);
+    expect(rig.controller.survival.health).toBe(0);
     expect(session?.status).toBe('aborted');
   });
 
@@ -5183,9 +5183,9 @@ describe('surviving a piece you already know', () => {
     rig.controller.start();
 
     rig.clock.set(rig.clock.now() + 10 * 60_000);
-    rig.controller.drainWhileWaiting();
+    rig.controller.survival.drainWhileWaiting();
 
-    expect(rig.controller.health).toBeGreaterThan(0.85);
+    expect(rig.controller.survival.health).toBeGreaterThan(0.85);
   });
 
   it('drains as the music goes by', async () => {
@@ -5194,7 +5194,7 @@ describe('surviving a piece you already know', () => {
 
     rig.metronome.advanceSubdivisions(8);
 
-    expect(rig.controller.health).toBeLessThan(1);
+    expect(rig.controller.survival.health).toBeLessThan(1);
     expect(rig.readings.length).toBeGreaterThan(1);
   });
 
@@ -5219,7 +5219,7 @@ describe('surviving a piece you already know', () => {
       rig.controller.start();
       // Generously past the end; the pulse stops when the music does.
       rig.metronome.advanceSubdivisions(400);
-      return 1 - rig.controller.health;
+      return 1 - rig.controller.survival.health;
     }
 
     // A bar of 2/4 in sixteenths is two beats and every one of them is played.
@@ -5268,7 +5268,7 @@ describe('surviving a piece you already know', () => {
     rig.metronome.advanceSubdivisions(400);
 
     // Two dotted quarters, because that is what a bar of 6/8 is felt as.
-    expect(1 - rig.controller.health).toBeCloseTo(2 * 0.035, 3);
+    expect(1 - rig.controller.survival.health).toBeCloseTo(2 * 0.035, 3);
   });
 
   it('falls at the same rate per bar however slow the piece is', async () => {
@@ -5286,7 +5286,7 @@ describe('surviving a piece you already know', () => {
     fast.controller.start();
     fast.metronome.advanceSubdivisions(8);
 
-    expect(slow.controller.health).toBeCloseTo(fast.controller.health, 10);
+    expect(slow.controller.survival.health).toBeCloseTo(fast.controller.survival.health, 10);
   });
 
   it('climbs while the reader keeps up', async () => {
@@ -5303,7 +5303,7 @@ describe('surviving a piece you already know', () => {
         }
         rig.metronome.advanceSubdivisions(1);
       }
-      return rig.controller.health;
+      return rig.controller.survival.health;
     }
 
     expect(await healthAfter(true)).toBeGreaterThan(await healthAfter(false));
@@ -5338,7 +5338,7 @@ describe('surviving a piece you already know', () => {
         rig.metronome.advanceSubdivisions(1);
       }
       expect(session?.status).toBe('completed');
-      return rig.controller.health;
+      return rig.controller.survival.health;
     }
 
     expect(await healthAfterAPerfectRunOf(2)).toBe(1);
@@ -5355,7 +5355,7 @@ describe('surviving a piece you already know', () => {
     // Nothing played at all: every step is one the music took away.
     rig.metronome.advanceSubdivisions(8);
 
-    expect(rig.controller.health).toBe(0);
+    expect(rig.controller.survival.health).toBe(0);
     expect(session?.status).toBe('aborted');
   });
 
@@ -5373,11 +5373,11 @@ describe('surviving a piece you already know', () => {
     const rig = await survivalRun();
     rig.controller.start();
     rig.metronome.advanceSubdivisions(6);
-    expect(rig.controller.health).toBeLessThan(1);
+    expect(rig.controller.survival.health).toBeLessThan(1);
 
     rig.controller.start();
 
-    expect(rig.controller.health).toBe(1);
+    expect(rig.controller.survival.health).toBe(1);
   });
 
   it('leaves the bar alone when it is switched off', async () => {
@@ -5385,7 +5385,7 @@ describe('surviving a piece you already know', () => {
     rig.controller.start();
     rig.metronome.advanceSubdivisions(20);
 
-    expect(rig.controller.health).toBe(1);
+    expect(rig.controller.survival.health).toBe(1);
     expect(rig.readings).toEqual([]);
   });
 });

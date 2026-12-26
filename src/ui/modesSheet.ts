@@ -335,7 +335,7 @@ export class ModesSheet {
    */
   dimWhatHasNothingToSay(): void {
     const settings = this.host.runtime.controller.settings;
-    const keepsTime = this.host.runtime.controller.survivalKeepsTime;
+    const keepsTime = this.host.runtime.controller.survival.keepsTime;
     const opened = this.host.runtime.controller.openedExercise !== null;
     const controls: readonly (readonly [IdleControl, HTMLElement])[] = [
       ['preset', this.host.el.preset],

@@ -59,7 +59,7 @@ describe('the ladder', () => {
       grades[3]?.click();
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      expect(runtime.controller.ladderStep?.id).toBe('grade-3.wide');
+      expect(runtime.controller.ladder.step?.id).toBe('grade-3.wide');
       expect(grades.map((button) => button.getAttribute('aria-pressed'))).toEqual([
         'false',
         'false',
@@ -89,7 +89,7 @@ describe('the ladder', () => {
     async function onARung(rig: ReturnType<typeof createRig>): Promise<void> {
       await rig.view.initialize();
       rig.runtime.controller.updateSettings({ modeId: 'mode.wait', countInBars: 0 });
-      rig.runtime.controller.selectLadderStep('grade-1.three');
+      rig.runtime.controller.ladder.standOn('grade-1.three');
       element<HTMLButtonElement>('ladder-up').click();
       element<HTMLButtonElement>('ladder-down').click();
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -192,7 +192,7 @@ describe('the ladder', () => {
       element<HTMLButtonElement>('ladder-up').click();
       await Promise.resolve();
 
-      expect(runtime.controller.ladderStep?.label).toBe('Initial · a');
+      expect(runtime.controller.ladder.step?.label).toBe('Initial · a');
       expect(element('ladder-step').textContent).toBe('Initial · a, 1 of 27');
       expect(element('ladder-description').textContent).toContain('five fingers from C');
       // What the grade adds, and what a test at it has that is not written yet.
@@ -208,7 +208,7 @@ describe('the ladder', () => {
       const key = element<HTMLSelectElement>('key');
       const time = element<HTMLSelectElement>('time-signature');
 
-      runtime.controller.selectLadderStep('grade-1.keys');
+      runtime.controller.ladder.standOn('grade-1.keys');
       element<HTMLButtonElement>('ladder-up').click();
       element<HTMLButtonElement>('ladder-down').click();
       await Promise.resolve();
@@ -225,12 +225,12 @@ describe('the ladder', () => {
 
       // Choosing the drawn answer again is staying where the route put you.
       key.dispatchEvent(new Event('change'));
-      expect(runtime.controller.ladderStep?.id).toBe('grade-1.all');
+      expect(runtime.controller.ladder.step?.id).toBe('grade-1.all');
 
       // The material too, where the rung draws it.
       const preset = element<HTMLSelectElement>('preset');
       expect(preset.querySelector('option[value="drawn"]')).toBeNull();
-      runtime.controller.selectLadderStep('grade-5.all');
+      runtime.controller.ladder.standOn('grade-5.all');
       element<HTMLButtonElement>('ladder-down').click();
       element<HTMLButtonElement>('ladder-up').click();
       await Promise.resolve();
@@ -238,8 +238,8 @@ describe('the ladder', () => {
         'Drawn each time: Melody over intervals, Broken chords in both hands, Sequences',
       );
       preset.dispatchEvent(new Event('change'));
-      expect(runtime.controller.ladderStep?.id).toBe('grade-5.all');
-      runtime.controller.selectLadderStep('grade-1.all');
+      expect(runtime.controller.ladder.step?.id).toBe('grade-5.all');
+      runtime.controller.ladder.standOn('grade-1.all');
       element<HTMLButtonElement>('ladder-down').click();
       element<HTMLButtonElement>('ladder-up').click();
       await Promise.resolve();
@@ -263,7 +263,7 @@ describe('the ladder', () => {
       element<HTMLButtonElement>('ladder-up').click();
       await Promise.resolve();
 
-      expect(runtime.controller.ladderStep?.label).toBe('Initial · b');
+      expect(runtime.controller.ladder.step?.label).toBe('Initial · b');
       // The rung is what is being practised, so the controls have to agree.
       expect(element<HTMLSelectElement>('rhythm').value).toBe('calm');
       expect(element<HTMLSelectElement>('preset').value).toBe('left-hand-five');
@@ -306,7 +306,7 @@ describe('the ladder', () => {
     element<HTMLButtonElement>('focus-scores').click();
 
     const said = element('scores-rung').textContent ?? '';
-    expect(said).toContain(runtime.controller.ladderStep?.label ?? 'nothing');
+    expect(said).toContain(runtime.controller.ladder.step?.label ?? 'nothing');
     expect(said).toContain('five fingers from C');
   });
 });

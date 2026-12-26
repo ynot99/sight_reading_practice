@@ -226,8 +226,8 @@ export class TransportRow {
   keepDrainingWhileWaiting(running: boolean): void {
     const wanted =
       running &&
-      this.host.runtime.controller.survivalRuns &&
-      !this.host.runtime.controller.survivalKeepsTime;
+      this.host.runtime.controller.survival.runs &&
+      !this.host.runtime.controller.survival.keepsTime;
     if (!wanted) {
       if (this.survivalTick !== null) {
         clearInterval(this.survivalTick);
@@ -239,7 +239,7 @@ export class TransportRow {
       return;
     }
     this.survivalTick = setInterval(() => {
-      this.host.runtime.controller.drainWhileWaiting();
+      this.host.runtime.controller.survival.drainWhileWaiting();
     }, SURVIVAL_TICK_MS);
   }
 
@@ -366,7 +366,7 @@ export class TransportRow {
     // The falling bar belongs to a run, so it comes and goes with one. Health
     // itself only reports when it moves, and a run that has just begun has
     // not moved anything yet.
-    this.host.result.renderHealth(this.host.runtime.controller.health);
+    this.host.result.renderHealth(this.host.runtime.controller.survival.health);
     if (playing) {
       // Shut rather than merely hidden, so what comes back when the music
       // stops is the bar the reader left, not a drawer they never opened.

@@ -140,7 +140,7 @@ export class TodaysPractice {
    * of a rest.
    */
   private takeTheRest(): void {
-    this.host.runtime.controller.restTaken();
+    this.host.runtime.controller.rests.taken();
     this.host.el.restTake.hidden = true;
     this.host.el.restLater.hidden = true;
     this.host.el.restSnooze.hidden = true;
@@ -200,7 +200,7 @@ export class TodaysPractice {
       return;
     }
     if (this.restTimer === null) {
-      this.host.runtime.controller.restPutOff();
+      this.host.runtime.controller.rests.putOff();
     } else {
       clearTimeout(this.restTimer);
       this.restTimer = null;
@@ -332,7 +332,7 @@ export class TodaysPractice {
     });
 
     this.host.listen(this.host.el.restLater, 'click', () => {
-      controller.restSkipped();
+      controller.rests.skipped();
       this.hideTheRest();
     });
 
@@ -342,7 +342,7 @@ export class TodaysPractice {
     for (const button of this.host.el.restSnooze.querySelectorAll('button')) {
       this.host.listen(button, 'click', () => {
         const minutes = Number(button.dataset['minutes'] ?? '0');
-        controller.restPutOff(Math.max(0, minutes) * 60_000);
+        controller.rests.putOff(Math.max(0, minutes) * 60_000);
         this.hideTheRest();
       });
     }
@@ -354,7 +354,7 @@ export class TodaysPractice {
         this.host.syncControlsFromSettings();
         // Turned off while the card is up, the card has nothing left to say.
         if (minutes === 0) {
-          controller.restTaken();
+          controller.rests.taken();
           this.hideTheRest();
         }
       });

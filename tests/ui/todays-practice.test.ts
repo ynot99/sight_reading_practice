@@ -50,7 +50,7 @@ describe('how long today has had, and the rest it asks for', () => {
 
       // The clock starts again at once - the rest has begun - and the ring
       // is what says how much of it is left.
-      expect(runtime.controller.sittingMs).toBe(0);
+      expect(runtime.controller.rests.sittingMs).toBe(0);
       expect(element('rest-ring').hasAttribute('hidden')).toBe(false);
       expect(element<HTMLButtonElement>('rest-take').hidden).toBe(true);
 
@@ -140,9 +140,9 @@ describe('how long today has had, and the rest it asks for', () => {
 
       expect(element('score-rest').hidden).toBe(true);
       // Put off, not left owed: an owed rest stops a repeat coming round.
-      expect(runtime.controller.restIsOwed).toBe(false);
+      expect(runtime.controller.rests.isOwed).toBe(false);
       // Nor taken: the time at the keys is still counted.
-      expect(runtime.controller.sittingMs).toBeGreaterThan(30 * 60_000);
+      expect(runtime.controller.rests.sittingMs).toBeGreaterThan(30 * 60_000);
     } finally {
       vi.useRealTimers();
     }
@@ -184,7 +184,7 @@ describe('how long today has had, and the rest it asks for', () => {
     element<HTMLButtonElement>('rest-later').click();
 
     expect(element('score-rest').hidden).toBe(true);
-    expect(runtime.controller.sittingMs).toBeGreaterThanOrEqual(30 * 60_000);
+    expect(runtime.controller.rests.sittingMs).toBeGreaterThanOrEqual(30 * 60_000);
   });
 
   describe('how long today has had', () => {

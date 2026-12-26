@@ -496,7 +496,7 @@ export class ControlsOfTheSettings {
     this.host.el.key.value = keyValue(settings.key);
     this.host.el.timeSignature.value = settings.timeSignature.toString();
     // After the settings' own key, which a rung that draws does not use.
-    const draws = this.host.runtime.controller.ladderStep?.draws;
+    const draws = this.host.runtime.controller.ladder.step?.draws;
     offerTheDraw(
       this.host.el.preset,
       draws?.materials === undefined

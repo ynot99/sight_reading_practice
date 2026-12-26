@@ -25,6 +25,7 @@ drawn in [How it works](how-it-works.md#the-layers).
 | `src/domain/solfege/`          | The questions of the solfege exercises                                    |
 | **Application**                | What the program does, asking for what it needs through ports             |
 | `src/application/`             | `PracticeController`, the scores, takes and sketches kept, settings, sync |
+| `src/application/controller/`  | The areas of `PracticeController`, a file to each                         |
 | `src/application/session/`     | One run from start to end, and a run or a sketch as notes on a roll       |
 | `src/application/modes/`       | Who moves the cursor: the click, the reader, or the bar line              |
 | `src/application/ladder/`      | The grades and the rungs through them                                     |
@@ -50,6 +51,20 @@ drawn in [How it works](how-it-works.md#the-layers).
 
 Beside `src/` stand `tools/samples/`, which fetches the piano's recordings, and
 `tests/`, laid out as `src/` is.
+
+## The controller, area by area
+
+`src/application/PracticeController.ts` opens the music, begins a run and ends
+it, and joins the areas that have something of their own to keep. Those are in
+`src/application/controller/`, and are reached through it, as in
+`controller.rests`. Each begins by naming, in a type of its own, everything it
+asks of the controller, and is handed only the ports it uses.
+
+| What it is about | Where it is |
+| ---------------- | ----------- |
+| The survival bar, and the run it ends | `survivalHealth.ts` |
+| The rung the reader stands on, and the moves between rungs | `ladderMoves.ts` |
+| The rest owed after a long sitting | `restsOwed.ts` |
 
 ## The page, area by area
 

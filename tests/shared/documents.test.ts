@@ -72,11 +72,14 @@ describe('the README and the documents', () => {
     expect([...folders].filter((folder) => !said.includes(folder))).toEqual([]);
   });
 
-  it('say where every area of the page is, and name no file that is gone', () => {
-    const files = readdirSync('src/ui').filter((name) => name !== 'AppView.ts');
-    const [, section = ''] = readFileSync('docs/architecture.md', 'utf8').split('## The page, area by area');
+  it.each([
+    { of: 'the page', folder: 'src/ui', atLeast: 50 },
+    { of: 'the controller', folder: 'src/application/controller', atLeast: 3 },
+  ])('say where every area of $of is, and name no file that is gone', ({ of, folder, atLeast }) => {
+    const files = readdirSync(folder).filter((name) => name !== 'AppView.ts');
+    const [, section = ''] = readFileSync('docs/architecture.md', 'utf8').split(`## ${of.replace('t', 'T')}, area by area`);
     const said = saidInBackticks(section.split(/\r?\n## /)[0] ?? '').filter((name) => /^\w+\.ts$/.test(name));
-    expect(files.length).toBeGreaterThan(50);
+    expect(files.length).toBeGreaterThanOrEqual(atLeast);
     expect([...said].sort()).toEqual([...files].sort());
   });
 

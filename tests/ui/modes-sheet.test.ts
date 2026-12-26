@@ -440,7 +440,7 @@ describe('the modes a run is played in', () => {
         await waitFor(rig, 1_000);
 
         expect(drained.length).toBeGreaterThan(1);
-        expect(rig.runtime.controller.health).toBeLessThan(1);
+        expect(rig.runtime.controller.survival.health).toBeLessThan(1);
         expect(element('focus-health').hidden).toBe(false);
       } finally {
         vi.useRealTimers();
@@ -456,12 +456,12 @@ describe('the modes a run is played in', () => {
         const session = rig.runtime.controller.start();
         await waitFor(rig, 500);
         session?.abort();
-        const health = rig.runtime.controller.health;
+        const health = rig.runtime.controller.survival.health;
         expect(health).toBeLessThan(1);
 
         await waitFor(rig, 3_000);
 
-        expect(rig.runtime.controller.health).toBe(health);
+        expect(rig.runtime.controller.survival.health).toBe(health);
       } finally {
         vi.useRealTimers();
       }

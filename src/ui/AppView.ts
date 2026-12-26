@@ -626,7 +626,7 @@ export class AppView {
             // something new, and his own note asks for the repeat to be held
             // when it is time to stop. The reading that was going finishes -
             // nothing is cut off - and then the page says so.
-            if (this.runtime.controller.restIsOwed) {
+            if (this.runtime.controller.rests.isOwed) {
               return;
             }
             if (this.runtime.controller.settings.repeatRange) {
@@ -703,7 +703,7 @@ export class AppView {
     this.scorePage.applyPreview();
     this.metronomeOnThePage.describeMetronomeButton(settings);
     this.metronomeOnThePage.describeTheFreeBeats(settings);
-    this.result.renderHealth(this.runtime.controller.health);
+    this.result.renderHealth(this.runtime.controller.survival.health);
     this.ladder.describeLadder();
     this.ladder.showTheRung();
     this.scorePage.applyScoreCover();

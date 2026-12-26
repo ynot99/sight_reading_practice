@@ -221,7 +221,7 @@ export class ResultOfTheRun {
     // decision about the next run; the falling bar is that run happening,
     // and a full bar standing over a page nobody is reading yet is the
     // program showing its working.
-    const running = this.host.runtime.controller.survivalRuns && this.host.transport.isPlaying;
+    const running = this.host.runtime.controller.survival.runs && this.host.transport.isPlaying;
     this.host.el.focusHealth.hidden = !running;
     if (!running) {
       return;

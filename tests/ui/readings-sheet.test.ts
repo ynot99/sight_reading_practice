@@ -443,6 +443,27 @@ describe('the readings there have been', () => {
       expect(await said(FLOW_MODE_ID)).not.toMatch(/waited at/);
     });
 
+    it('says nothing of timing for a reading that timed no note', async () => {
+      const said = async (pressesJudged: number): Promise<string> => {
+        const rig = createRig();
+        await rig.view.initialize();
+        const kept = readingKept();
+        rig.runtime.history.record('score:Waited', {
+          ...kept,
+          ...(kept.picture === undefined ? {} : { picture: { ...kept.picture, axes: [], pressesJudged } }),
+        });
+        element<HTMLButtonElement>('focus-readings').click();
+        element('readings-list').querySelector('button')?.dispatchEvent(
+          new MouseEvent('click', { bubbles: true }),
+        );
+        return element('reading-what').textContent ?? '';
+      };
+
+      expect(await said(1)).toMatch(/Timing13 ms.*Tendency/);
+      expect(await said(0)).toContain('18/20');
+      expect(await said(0)).not.toMatch(/Timing|Tendency/);
+    });
+
     it('says when only some of the presses are drawn, rather than letting them be counted', async () => {
       const rig = createRig();
       await rig.view.initialize();

@@ -217,20 +217,28 @@ export function theEvenness(values: readonly number[]): number | null {
  * There the deviations are errors: something else held the beat and the reader
  * was near it or not. The mean says whether they run late as a habit, and the
  * spread says whether they are consistent about it, which are two questions.
+ *
+ * Each only where there is something to tell it from: with no note struck there
+ * is no mean, and with one there is no spread. Both come out as nought, and
+ * nought is dead on the beat - the fullest shape for a run with nothing in it.
  */
 function theTimedAxes(timing: PerformanceReport['timing']): readonly ProfileAxis[] {
-  return [
-    {
+  const axes: ProfileAxis[] = [];
+  if (timing.deviations.length > 0) {
+    axes.push({
       name: 'Timing',
       of: shareBelow(timing.meanAbsoluteDeviationMs, TIMING_FLOOR_MS),
       said: `${Math.round(timing.meanAbsoluteDeviationMs)} ms off the beat`,
-    },
-    {
+    });
+  }
+  if (timing.deviations.length > 1) {
+    axes.push({
       name: 'Stability',
       of: shareBelow(timing.deviationSpreadMs, SPREAD_FLOOR_MS),
       said: `${Math.round(timing.deviationSpreadMs)} ms either side`,
-    },
-  ];
+    });
+  }
+  return axes;
 }
 
 /**
@@ -241,30 +249,33 @@ function theTimedAxes(timing: PerformanceReport['timing']): readonly ProfileAxis
  * marking. Flow counts the entries that stopped to find the next note; Stability
  * asks whether the pace held at all, as a share of itself rather than in
  * milliseconds - or a reading taken slowly would score worse for being slow.
+ *
+ * And each only where there are entries enough to have a pace, as above.
  */
 function theWaitingAxes(
   entries: readonly number[],
   owedAtMs: readonly number[],
 ): readonly ProfileAxis[] {
   const paces = thePacesOf(entries, owedAtMs);
-  const held = paces.length === 0 ? 1 : paces.reduce((sum, pace) => sum + pace, 0) / paces.length;
   const flow = theFlowOf(paces);
   const steady = theSteadinessOf(paces);
-  return [
-    {
+  const axes: ProfileAxis[] = [];
+  if (flow !== null) {
+    axes.push({
       name: 'Flow',
-      of: flow ?? 1,
-      said: `${theHangsIn(paces)} of ${Math.max(0, paces.length - 2)} held up`,
-    },
-    {
+      of: flow,
+      said: `${theHangsIn(paces)} of ${paces.length - 2} held up`,
+    });
+  }
+  if (steady !== null) {
+    const held = paces.reduce((sum, pace) => sum + pace, 0) / paces.length;
+    axes.push({
       name: 'Stability',
-      of: steady ?? 1,
-      said:
-        steady === null
-          ? 'too few to say'
-          : `${Math.round(held * 100)}% of the written pace, evenly`,
-    },
-  ];
+      of: steady,
+      said: `${Math.round(held * 100)}% of the written pace, evenly`,
+    });
+  }
+  return axes;
 }
 
 /**

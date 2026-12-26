@@ -7,7 +7,7 @@ import { WaitMode } from '../../src/application/modes/WaitMode.js';
 import { MIDI, longExercise, twoBarExercise } from '../support/fixtures.js';
 import { describeTendency } from '../../src/ui/inWords.js';
 import { healthGlideMs } from '../../src/ui/resultOfTheRun.js';
-import { type Rig, createRig, element, frameButton, onAFreshPage } from '../support/theView.js';
+import { type Rig, createRig, element, frameButton, mountRealMarkup, onAFreshPage } from '../support/theView.js';
 
 onAFreshPage();
 
@@ -46,13 +46,51 @@ describe('what a run came to', () => {
   });
 
   it('reports which way a run leaned, not only how far off it was', async () => {
-    const { view, midi, clock } = createRig();
+    const { view, runtime, midi, metronome, clock } = createRig();
     await view.initialize();
+    runtime.controller.updateSettings({ modeId: FLOW_MODE_ID, matchToleranceMs: 250 });
     element<HTMLButtonElement>('focus-play').click();
-    midi.noteOn(MIDI.C4, clock.now());
+    for (let guard = 0; guard < 64 && runtime.controller.session?.status === 'counting-in'; guard += 1) {
+      metronome.advanceSubdivisions(1);
+    }
+    clock.advance(60);
+    midi.playChord([...(runtime.controller.session?.currentStep?.expectedMidi ?? [])]);
+    clock.advance(-60);
+    // On to the next step, which is when the one played is written down.
+    metronome.advanceSubdivisions(4);
     element<HTMLButtonElement>('focus-stop').click();
 
-    expect(element('result').textContent).toContain('Tendency');
+    expect(element('result').textContent).toMatch(/Timing\d+% · 60 ms avg/);
+    expect(element('result').textContent).toContain('Tendency60 ms late');
+  });
+
+  it('says nothing of timing where the run timed no note', async () => {
+    // The music waits, so no note is early or late; and in a run that keeps
+    // the beat none is either, while no right one is struck.
+    const said = async (modeId: string, right: boolean): Promise<string> => {
+      mountRealMarkup();
+      const { view, runtime, midi, metronome, clock } = createRig();
+      await view.initialize();
+      runtime.controller.updateSettings({ modeId });
+      element<HTMLButtonElement>('focus-play').click();
+      for (let guard = 0; guard < 64 && runtime.controller.session?.status === 'counting-in'; guard += 1) {
+        metronome.advanceSubdivisions(1);
+      }
+      for (let played = 0; played < 4; played += 1) {
+        const asked = runtime.controller.session?.currentStep?.expectedMidi ?? [];
+        // The highest key there is, which no exercise asks for.
+        midi.playChord(right ? [...asked] : [108]);
+        clock.advance(300);
+        metronome.advanceSubdivisions(4);
+      }
+      element<HTMLButtonElement>('focus-stop').click();
+      return element('result').textContent ?? '';
+    };
+
+    for (const card of [await said(new WaitMode().id, true), await said(FLOW_MODE_ID, false)]) {
+      expect(card).toContain('Overall');
+      expect(card).not.toMatch(/Timing|Tendency|ms avg|off the beat/);
+    }
   });
 
   it('gives the verdict there, where a panel fullscreen hides cannot', async () => {

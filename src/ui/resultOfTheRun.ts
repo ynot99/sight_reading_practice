@@ -276,14 +276,21 @@ export class ResultOfTheRun {
         `${report.totals.correctNotes}/${report.totals.expectedNotes} (${percent(score.accuracy)})`,
       ],
       ['Wrong notes', String(report.totals.wrongNotes)],
-      [
-        'Timing',
-        `${percent(score.timing)} · ${Math.round(report.timing.meanAbsoluteDeviationMs)} ms avg`,
-      ],
-      [
-        'Tendency',
-        `${describeTendency(report.timing.meanDeviationMs)} · ± ${Math.round(report.timing.deviationSpreadMs)} ms`,
-      ],
+      // Only where a note was timed: none is where the music waits for the
+      // reader, nor where no right one was struck, and the noughts that come of
+      // it would say that the reading was dead on the beat.
+      ...(report.timing.deviations.length === 0
+        ? []
+        : ([
+            [
+              'Timing',
+              `${percent(score.timing)} · ${Math.round(report.timing.meanAbsoluteDeviationMs)} ms avg`,
+            ],
+            [
+              'Tendency',
+              `${describeTendency(report.timing.meanDeviationMs)} · ± ${Math.round(report.timing.deviationSpreadMs)} ms`,
+            ],
+          ] as const)),
       ...barsWaitedRow(report),
       ...historyRow(this.host.runtime.controller.passageHistory()),
       ...(this.lastLadderMove === null

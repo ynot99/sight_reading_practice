@@ -454,11 +454,16 @@ export class ReadingsSheet {
         `${totals.correctNotes}/${totals.expectedNotes} (${percent(totals.expectedNotes === 0 ? 0 : totals.correctNotes / totals.expectedNotes)})`,
       ],
       ['Wrong notes', String(totals.wrongNotes)],
-      ['Timing', `${Math.round(picture.meanAbsoluteDeviationMs)} ms away on average`],
-      [
-        'Tendency',
-        `${describeTendency(picture.meanDeviationMs)} · ± ${Math.round(picture.deviationSpreadMs)} ms`,
-      ],
+      // Only where a note was timed, as on the card the run ended with.
+      ...(picture.pressesJudged === 0
+        ? []
+        : ([
+            ['Timing', `${Math.round(picture.meanAbsoluteDeviationMs)} ms away on average`],
+            [
+              'Tendency',
+              `${describeTendency(picture.meanDeviationMs)} · ± ${Math.round(picture.deviationSpreadMs)} ms`,
+            ],
+          ] as const)),
       // Only where there is a gate at the bar line to wait at; see
       // `barsWaitedRow`, which says the same of a run that has just ended.
       ...(reading.modeId === BAR_MODE_ID

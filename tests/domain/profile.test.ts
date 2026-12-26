@@ -48,7 +48,7 @@ describe('the shape of a reading', () => {
     // the music waited for them. One number, two meanings, and the frame
     // decides which - so it is named rather than drawn twice. His list had both
     // as separate axes, and one of them would always have been empty.
-    const report = reportOf([step(0, 40), step(1, 60)]);
+    const report = reportOf([step(0, 40), step(1, 60), step(2, 50), step(3, 40)]);
 
     expect(theProfile(report, EVEN, true).map((axis) => axis.name)).toContain('Timing');
     expect(theProfile(report, EVEN, false).map((axis) => axis.name)).toContain('Flow');
@@ -87,7 +87,7 @@ describe('the shape of a reading', () => {
 
   it('carries the number behind each axis', () => {
     // A shape says which way a reading leans and never what it was.
-    const axes = theProfile(reportOf([step(0, 40), step(1, 60)]), EVEN, false);
+    const axes = theProfile(reportOf([step(0, 40), step(1, 60), step(2, 50), step(3, 40)]), EVEN, false);
 
     for (const axis of axes) {
       expect(axis.said, axis.name).not.toBe('');
@@ -98,10 +98,32 @@ describe('the shape of a reading', () => {
   it('leaves dynamics off where there is no hand to judge', () => {
     // Three presses are not a hand. Drawn at nought instead, an axis nobody
     // could score reads as a fault rather than as a silence.
-    const axes = theProfile(reportOf([step(0, 0)]), [0.5, 0.6], true);
+    const axes = theProfile(reportOf([step(0, 0), step(1, 0)]), [0.5, 0.6], true);
 
     expect(axes.map((axis) => axis.name)).not.toContain('Dynamics');
     expect(axes).toHaveLength(3);
+  });
+
+  it('leaves off what too few notes can say, rather than calling it perfect', () => {
+    // The mean of no notes and the spread of one are both nought, which is what
+    // a reading dead on the beat comes to.
+    const names = (count: number, keepsTime: boolean): string[] => {
+      const steps = Array.from({ length: count }, (_unused, at) => (keepsTime ? step(at, 30) : entered(at, at * 1_000)));
+      return theProfile(reportOf(steps, 8), EVEN, keepsTime).map((axis) => axis.name);
+    };
+
+    expect([0, 1, 2].map((count) => names(count, true))).toEqual([
+      ['Accuracy', 'Dynamics'],
+      ['Accuracy', 'Timing', 'Dynamics'],
+      ['Accuracy', 'Timing', 'Stability', 'Dynamics'],
+    ]);
+    expect([0, 1, 2, 3, 4].map((count) => names(count, false))).toEqual([
+      ['Accuracy', 'Dynamics'],
+      ['Accuracy', 'Dynamics'],
+      ['Accuracy', 'Dynamics'],
+      ['Accuracy', 'Stability', 'Dynamics'],
+      ['Accuracy', 'Flow', 'Stability', 'Dynamics'],
+    ]);
   });
 });
 

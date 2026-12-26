@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Client-side piano sight-reading trainer: procedural exercise generation, MusicXML rendering via Verovio and real-time MIDI evaluation.",
+  "description": "Practise piano sight-reading in the browser with a MIDI keyboard: generated exercises or your own MusicXML and MIDI scores, judged note by note. Includes a sketch editor for writing your own music. Free, works offline.",
   "engines": {
     "node": ">=20"
   },

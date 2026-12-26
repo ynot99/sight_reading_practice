@@ -1,7 +1,7 @@
 {
   "name": "Piano Sight-Reading Trainer",
   "short_name": "Sight Reading",
-  "description": "Generates grand-staff exercises, engraves them, and judges what you play on a MIDI keyboard.",
+  "description": "Practise piano sight-reading in the browser with a MIDI keyboard: generated exercises or your own MusicXML and MIDI scores, judged note by note. Includes a sketch editor for writing your own music. Free, works offline.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

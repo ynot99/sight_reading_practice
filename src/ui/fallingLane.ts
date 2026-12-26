@@ -121,8 +121,8 @@ export class FallingLane {
     if (this.host.keysOnThePage.inFreePlay) {
       // What has been played rises instead, as heard: nobody judged it.
       return theRisingNotes(
-        controller
-          .freePlayBetween(nowMs - aheadMs, nowMs)
+        controller.freePlay
+          .pressesBetween(nowMs - aheadMs, nowMs)
           .map((note) => ({ ...note, shade: 'heard' as const })),
         nowMs,
         aheadMs,
@@ -158,7 +158,7 @@ export class FallingLane {
     const controller = this.host.runtime.controller;
     const { nowMs, aheadMs } = this.laneClock;
     if (this.host.keysOnThePage.inFreePlay) {
-      return theRisingClick(controller.freeClickBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs).barLines;
+      return theRisingClick(controller.freePlay.clicksBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs).barLines;
     }
     const until = nowMs + aheadMs;
     const bars =
@@ -183,7 +183,7 @@ export class FallingLane {
     const { nowMs, aheadMs } = this.laneClock;
     if (this.host.keysOnThePage.inFreePlay) {
       // The click's beats, rising with what was played against them.
-      return theRisingClick(controller.freeClickBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs).ruling;
+      return theRisingClick(controller.freePlay.clicksBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs).ruling;
     }
     const until = nowMs + aheadMs;
     return theFallingRuling(
@@ -203,7 +203,7 @@ export class FallingLane {
     const controller = this.host.runtime.controller;
     const { nowMs, aheadMs } = this.laneClock;
     if (this.host.keysOnThePage.inFreePlay) {
-      return theRisingPedal(controller.freePlayPedalBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs);
+      return theRisingPedal(controller.freePlay.pedalBetween(nowMs - aheadMs, nowMs), nowMs, aheadMs);
     }
     if (this.host.takesSheet.takeOnTheKeys !== null) {
       return theFallingPedal(theTakesPedalBetween(this.host.takesSheet.takeOnTheKeys.keys, nowMs, nowMs + aheadMs), nowMs, aheadMs);
@@ -228,7 +228,7 @@ export class FallingLane {
     const controller = this.host.runtime.controller;
     const since = this.host.runtime.clock.now() - FALLING_AHEAD_MS;
     const rising =
-      this.host.keysOnThePage.inFreePlay && (controller.freePlayedSince(since) || controller.freeClickHeardSince(since));
+      this.host.keysOnThePage.inFreePlay && (controller.freePlay.anythingSince(since) || controller.freePlay.clickHeardSince(since));
     const takeSounding =
       this.host.takesSheet.takeOnTheKeys !== null && this.host.runtime.takePlayer.playing === this.host.takesSheet.takeOnTheKeys.id;
     return (

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { TEMPO_STEP_PERCENT } from '../../src/application/PracticeController.js';
+import { TEMPO_STEP_PERCENT } from '../../src/application/pace.js';
 import { HOLD_MS } from '../../src/shared/holding.js';
 import { p, twoBarExercise } from '../support/fixtures.js';
 import {
@@ -492,7 +492,7 @@ describe('the metronome on the page', () => {
     runtime.controller.setTempoBpm(72);
     element<HTMLButtonElement>('free-beats-fewer').click();
     const fromScore = element<HTMLButtonElement>('free-from-score');
-    const piece = runtime.controller.theFreeClickOfThePiece();
+    const piece = runtime.controller.freePlay.clickOfThePiece();
     expect(piece?.bpm).toBe(72);
     expect(fromScore.title).toBe(`Beat as the score on the page does: ${String(piece?.beats.length)} beats a bar at 72`);
     expect(fromScore.getAttribute('aria-label')).toBe(fromScore.title);
@@ -595,7 +595,7 @@ describe('the metronome on the page', () => {
     button.click();
     frameButton('free').click();
     expect(metronome.isRunning).toBe(false);
-    expect(runtime.controller.clicksFreely).toBe(false);
+    expect(runtime.controller.freePlay.isClicking).toBe(false);
     expect(tempo.value).toBe(`${String(percent)}%`);
     button.click();
     expect(runtime.controller.settings.clickOn).toBe(!clickOn);

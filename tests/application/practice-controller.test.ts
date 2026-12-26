@@ -2820,6 +2820,17 @@ describe('hearing the hand you are not reading', () => {
       expect(controller.session).not.toBeNull();
     });
 
+    it('hears no key once the controller has been let go of', async () => {
+      const { controller, midi, clock } = createController(true, undefined, { modeId: FREE_PLAY_MODE_ID });
+      await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
+      midi.noteOn(60, clock.now());
+      expect(controller.freePlay.keysDown).toEqual([60]);
+
+      controller.dispose();
+      midi.noteOn(64, clock.now());
+      expect(controller.freePlay.keysDown).toEqual([60]);
+    });
+
     it('keeps what is played, at the moments it was heard, and says each time something went down or up', async () => {
       const { controller, midi, clock } = createController(true, undefined, { modeId: FREE_PLAY_MODE_ID });
       let told = 0;
@@ -2838,14 +2849,14 @@ describe('hearing the hand you are not reading', () => {
       clock.advance(100);
 
       expect(told).toBe(4);
-      expect(controller.freePlayKeysDown).toEqual([64]);
-      expect(controller.freePlayPedalDown).toBe(true);
-      expect(controller.freePlayBetween(at - 1000, at + 1000)).toEqual([
+      expect(controller.freePlay.keysDown).toEqual([64]);
+      expect(controller.freePlay.pedalDown).toBe(true);
+      expect(controller.freePlay.pressesBetween(at - 1000, at + 1000)).toEqual([
         { midi: 60, fromMs: at, untilMs: at + 400 },
         { midi: 64, fromMs: at + 400, untilMs: at + 500 },
       ]);
-      expect(controller.freePlayPedalBetween(at - 1000, at + 1000)).toEqual([{ fromMs: at, untilMs: at + 500 }]);
-      expect(controller.freePlayedSince(at + 10_000)).toBe(true);
+      expect(controller.freePlay.pedalBetween(at - 1000, at + 1000)).toEqual([{ fromMs: at, untilMs: at + 500 }]);
+      expect(controller.freePlay.anythingSince(at + 10_000)).toBe(true);
     });
 
     it('hears nothing in any other frame, and lets go of what was played on leaving', async () => {
@@ -2860,38 +2871,38 @@ describe('hearing the hand you are not reading', () => {
 
       // Leaving says so once, since what was lit has gone.
       expect(told).toBe(1);
-      expect(controller.freePlayKeysDown).toEqual([]);
-      expect(controller.freePlayedSince(Number.NEGATIVE_INFINITY)).toBe(false);
+      expect(controller.freePlay.keysDown).toEqual([]);
+      expect(controller.freePlay.anythingSince(Number.NEGATIVE_INFINITY)).toBe(false);
       midi.noteOn(62, clock.now());
-      expect(controller.freePlayKeysDown).toEqual([]);
+      expect(controller.freePlay.keysDown).toEqual([]);
       expect(told).toBe(1);
 
       // Back in, it hears again, from an empty keyboard.
       controller.updateSettings({ modeId: FREE_PLAY_MODE_ID });
       midi.noteOn(65, clock.now());
-      expect(controller.freePlayKeysDown).toEqual([65]);
+      expect(controller.freePlay.keysDown).toEqual([65]);
     });
 
     it('names the chord the keys held make, spelled as the page spells its black keys', async () => {
       const { controller, midi, clock } = createController(true, undefined, { modeId: FREE_PLAY_MODE_ID });
-      expect(controller.freePlayChord).toBeNull();
+      expect(controller.freePlay.chord).toBeNull();
 
       // With nothing on the page, as chord charts spell it.
       for (const key of [58, 62, 65]) {
         midi.noteOn(key, clock.now());
       }
-      expect(controller.freePlayChord).toBe('B♭');
+      expect(controller.freePlay.chord).toBe('B♭');
       midi.noteOn(68, clock.now());
-      expect(controller.freePlayChord).toBe('B♭7');
+      expect(controller.freePlay.chord).toBe('B♭7');
 
       // A page in a sharp key spells the same keys with sharps.
       await controller.openScore(twoBarExercise({ key: KeySignature.major(5) }));
-      expect(controller.freePlayChord).toBe('A♯7');
+      expect(controller.freePlay.chord).toBe('A♯7');
 
       for (const key of [58, 62, 65, 68]) {
         midi.noteOff(key, clock.now());
       }
-      expect(controller.freePlayChord).toBeNull();
+      expect(controller.freePlay.chord).toBeNull();
     });
 
     it('is still the frame the reader left the app in, and keeps no time', () => {
@@ -2899,7 +2910,7 @@ describe('hearing the hand you are not reading', () => {
       const { controller } = createController(true, undefined, { modeId: FREE_PLAY_MODE_ID });
 
       expect(controller.settings.modeId).toBe(FREE_PLAY_MODE_ID);
-      expect(controller.playsFreely).toBe(true);
+      expect(controller.freePlay.isTheFrame).toBe(true);
       expect(controller.machinePlays).toBe(false);
       controller.updateSettings({ clickOn: false, countInBars: 0 });
       expect(controller.needsTheAudioClock).toBe(false);
@@ -6735,12 +6746,12 @@ describe('the click in free play', () => {
     const { controller, metronome } = createController(true);
     await controller.loadNewExercise();
 
-    controller.clickFreely(true);
-    expect(controller.clicksFreely).toBe(false);
+    controller.freePlay.click(true);
+    expect(controller.freePlay.isClicking).toBe(false);
     expect(metronome.isRunning).toBe(false);
 
     controller.updateSettings({ modeId: FREE_PLAY_MODE_ID });
-    controller.clickFreely(true);
+    controller.freePlay.click(true);
     expect(metronome.isRunning).toBe(true);
     expect(metronome.currentConfig.bpm).toBe(100);
     expect(metronome.currentConfig.click).toBe('pulse');
@@ -6748,39 +6759,39 @@ describe('the click in free play', () => {
 
     // A bpm at a time, from a whole number of them.
     controller.updateSettings({ freePlayBpm: 97.4 });
-    expect(controller.nudgeFreePlayBpm(1)).toBe(98);
+    expect(controller.freePlay.nudgeBpm(1)).toBe(98);
     expect(metronome.currentConfig.bpm).toBe(98);
     controller.updateSettings({ freePlayBpm: 300 });
-    expect(controller.nudgeFreePlayBpm(1)).toBe(300);
+    expect(controller.freePlay.nudgeBpm(1)).toBe(300);
     controller.updateSettings({ freePlayBpm: 20 });
-    expect(controller.nudgeFreePlayBpm(-1)).toBe(20);
+    expect(controller.freePlay.nudgeBpm(-1)).toBe(20);
   });
 
   it('beats in the bar the reader lays out, a beat at a time, from the next click', async () => {
     const { controller, metronome } = createController(true, undefined, { modeId: FREE_PLAY_MODE_ID });
     await controller.loadNewExercise();
-    controller.clickFreely(true);
+    controller.freePlay.click(true);
     expect(metronome.currentConfig.beatsOfTheBar).toEqual(['accent', 'beat', 'beat', 'beat']);
 
     // Tapped round: marked, plain, left out, and marked again.
-    expect(controller.turnTheFreeBeat(1)).toEqual(['accent', 'silent', 'beat', 'beat']);
-    expect(controller.turnTheFreeBeat(1)).toEqual(['accent', 'accent', 'beat', 'beat']);
-    expect(controller.turnTheFreeBeat(0)).toEqual(['beat', 'accent', 'beat', 'beat']);
-    expect(controller.turnTheFreeBeat(9)).toEqual(['beat', 'accent', 'beat', 'beat']);
+    expect(controller.freePlay.turnTheBeat(1)).toEqual(['accent', 'silent', 'beat', 'beat']);
+    expect(controller.freePlay.turnTheBeat(1)).toEqual(['accent', 'accent', 'beat', 'beat']);
+    expect(controller.freePlay.turnTheBeat(0)).toEqual(['beat', 'accent', 'beat', 'beat']);
+    expect(controller.freePlay.turnTheBeat(9)).toEqual(['beat', 'accent', 'beat', 'beat']);
 
     // One fewer from the end, and one more plain.
-    expect(controller.changeTheFreeBeats(-1)).toEqual(['beat', 'accent', 'beat']);
+    expect(controller.freePlay.changeTheBeats(-1)).toEqual(['beat', 'accent', 'beat']);
     expect(metronome.currentConfig.timeSignature.beats).toBe(3);
     expect(metronome.currentConfig.beatsOfTheBar).toEqual(['beat', 'accent', 'beat']);
-    expect(controller.changeTheFreeBeats(1)).toEqual(['beat', 'accent', 'beat', 'beat']);
+    expect(controller.freePlay.changeTheBeats(1)).toEqual(['beat', 'accent', 'beat', 'beat']);
 
     // Never fewer than one, nor more than twelve.
     for (let press = 0; press < 5; press += 1) {
-      controller.changeTheFreeBeats(-1);
+      controller.freePlay.changeTheBeats(-1);
     }
     expect(controller.settings.freePlayBeats).toEqual(['beat']);
     for (let press = 0; press < 15; press += 1) {
-      controller.changeTheFreeBeats(1);
+      controller.freePlay.changeTheBeats(1);
     }
     expect(controller.settings.freePlayBeats).toHaveLength(12);
     // Six and more beats of a crotchet each, not two of a dotted minim.
@@ -6790,51 +6801,51 @@ describe('the click in free play', () => {
   it('takes the tempo of taps a few at a time, held to what a metronome can play', async () => {
     const { controller, clock, metronome } = createController(true, undefined, { modeId: FREE_PLAY_MODE_ID });
     await controller.loadNewExercise();
-    controller.clickFreely(true);
+    controller.freePlay.click(true);
 
-    expect(controller.tapTheFreeTempo()).toBeNull();
+    expect(controller.freePlay.tapTheTempo()).toBeNull();
     clock.advance(600);
-    expect(controller.tapTheFreeTempo()).toBe(100);
+    expect(controller.freePlay.tapTheTempo()).toBe(100);
     clock.advance(400);
     // Six hundred and four hundred apart: a hundred and twenty.
-    expect(controller.tapTheFreeTempo()).toBe(120);
+    expect(controller.freePlay.tapTheTempo()).toBe(120);
     expect(metronome.currentConfig.bpm).toBe(120);
 
     // A pause, and the next tap only begins again.
     clock.advance(5_000);
-    expect(controller.tapTheFreeTempo()).toBeNull();
+    expect(controller.freePlay.tapTheTempo()).toBeNull();
     expect(controller.settings.freePlayBpm).toBe(120);
 
     clock.advance(150);
-    expect(controller.tapTheFreeTempo()).toBe(300);
+    expect(controller.freePlay.tapTheTempo()).toBe(300);
   });
 
   it('lays the click out as the piece on the stand beats it, at the tempo a run of it is taken at', async () => {
     const { controller, metronome } = createController(true, undefined, { modeId: FREE_PLAY_MODE_ID });
     // Nothing on the stand, nothing to take.
-    expect(controller.theFreeClickOfThePiece()).toBeNull();
-    controller.takeTheFreeClickFromThePiece();
+    expect(controller.freePlay.clickOfThePiece()).toBeNull();
+    controller.freePlay.takeTheClickFromThePiece();
     expect(controller.settings.freePlayBpm).toBe(100);
     await controller.openScore(twoBarExercise({ tempoBpm: 84 }));
-    controller.clickFreely(true);
+    controller.freePlay.click(true);
     controller.updateSettings({ freePlayBeats: ['beat', 'beat'], freePlayBpm: 100 });
 
     // A beat a crotchet in 4/4, the first marked, at the run's tempo.
-    expect(controller.theFreeClickOfThePiece()).toEqual({ beats: ['accent', 'beat', 'beat', 'beat'], bpm: 84 });
-    controller.takeTheFreeClickFromThePiece();
+    expect(controller.freePlay.clickOfThePiece()).toEqual({ beats: ['accent', 'beat', 'beat', 'beat'], bpm: 84 });
+    controller.freePlay.takeTheClickFromThePiece();
     expect([controller.settings.freePlayBeats, controller.settings.freePlayBpm]).toEqual([['accent', 'beat', 'beat', 'beat'], 84]);
     expect([metronome.currentConfig.beatsOfTheBar, metronome.currentConfig.bpm]).toEqual([['accent', 'beat', 'beat', 'beat'], 84]);
     // Taken at half the written tempo, half the clicks.
     controller.setTempoBpm(42);
-    expect(controller.theFreeClickOfThePiece()?.bpm).toBe(42);
+    expect(controller.freePlay.clickOfThePiece()?.bpm).toBe(42);
 
     // In 6/8 two of a dotted crotchet: at 84 crotchets a minute, 56 of them.
     await controller.openScore(compoundBarExercise({ tempoBpm: 84 }));
     controller.setTempoBpm(84);
-    expect(controller.theFreeClickOfThePiece()).toEqual({ beats: ['accent', 'beat'], bpm: 56 });
+    expect(controller.freePlay.clickOfThePiece()).toEqual({ beats: ['accent', 'beat'], bpm: 56 });
     // Never slower than a metronome goes.
     controller.setTempoBpm(24);
-    expect(controller.theFreeClickOfThePiece()?.bpm).toBe(20);
+    expect(controller.freePlay.clickOfThePiece()?.bpm).toBe(20);
     // Nor more beats than a bar laid out beat by beat may have.
     const sixteen = twoBarExercise({ timeSignature: new TimeSignature(16, 4) });
     await controller.openScore({
@@ -6844,40 +6855,40 @@ describe('the click in free play', () => {
         measures: [bar(...[0, 1, 2, 3].map(() => noteEntry(p(staff.clef === 'bass' ? 'C3' : 'C4'), Duration.WHOLE)))],
       })),
     });
-    expect(controller.theFreeClickOfThePiece()?.beats).toHaveLength(12);
+    expect(controller.freePlay.clickOfThePiece()?.beats).toHaveLength(12);
   });
 
   it('keeps the beats heard, to be ruled across what was played, and lets them go with the frame', async () => {
     const { controller, metronome, clock } = createController(true, undefined, { modeId: FREE_PLAY_MODE_ID });
     await controller.loadNewExercise();
     const began = clock.now();
-    controller.clickFreely(true);
+    controller.freePlay.click(true);
 
     metronome.advanceSubdivisions(5);
 
     // A hundred beats a minute, so six hundred milliseconds apart.
-    const heard = controller.freeClickBetween(began, began + 10_000);
+    const heard = controller.freePlay.clicksBetween(began, began + 10_000);
     expect(heard.map((beat) => beat.weight)).toEqual(['downbeat', 'beat', 'beat', 'beat', 'downbeat']);
     expect(heard.map((beat) => beat.atMs - began)).toEqual([0, 600, 1_200, 1_800, 2_400]);
-    expect(controller.freeClickBetween(began, began + 1_200)).toHaveLength(3);
+    expect(controller.freePlay.clicksBetween(began, began + 1_200)).toHaveLength(3);
     // What is before the moment asked from is let go of.
-    expect(controller.freeClickBetween(began + 1_000, began + 10_000)).toHaveLength(3);
-    expect(controller.freeClickBetween(began, began + 10_000)).toHaveLength(3);
+    expect(controller.freePlay.clicksBetween(began + 1_000, began + 10_000)).toHaveLength(3);
+    expect(controller.freePlay.clicksBetween(began, began + 10_000)).toHaveLength(3);
 
     // Placed ahead of being heard, a beat is kept from then, at the moment
     // it will be heard - which is not yet.
     metronome.placeAhead(1);
-    expect(controller.freeClickBetween(began, clock.now())).toHaveLength(3);
-    expect(controller.freeClickBetween(began, began + 10_000).at(-1)?.atMs).toBe(began + 3_000);
+    expect(controller.freePlay.clicksBetween(began, clock.now())).toHaveLength(3);
+    expect(controller.freePlay.clicksBetween(began, began + 10_000).at(-1)?.atMs).toBe(began + 3_000);
 
     // Heard lately while it goes, and after it stops for as long as a beat is.
-    expect(controller.freeClickHeardSince(began + 5_000)).toBe(true);
-    controller.clickFreely(false);
-    expect(controller.freeClickHeardSince(began + 3_000)).toBe(true);
-    expect(controller.freeClickHeardSince(began + 3_001)).toBe(false);
+    expect(controller.freePlay.clickHeardSince(began + 5_000)).toBe(true);
+    controller.freePlay.click(false);
+    expect(controller.freePlay.clickHeardSince(began + 3_000)).toBe(true);
+    expect(controller.freePlay.clickHeardSince(began + 3_001)).toBe(false);
 
     controller.updateSettings({ modeId: FLOW_MODE_ID });
-    expect(controller.freeClickBetween(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)).toEqual([]);
+    expect(controller.freePlay.clicksBetween(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)).toEqual([]);
   });
 
   it('gives the metronome up to a performance', async () => {
@@ -6886,11 +6897,11 @@ describe('the click in free play', () => {
       freePlayBpm: 137,
     });
     await controller.loadNewExercise();
-    controller.clickFreely(true);
+    controller.freePlay.click(true);
 
     controller.listen();
 
-    expect(controller.clicksFreely).toBe(false);
+    expect(controller.freePlay.isClicking).toBe(false);
     expect(metronome.isRunning).toBe(true);
     expect(metronome.currentConfig.bpm).not.toBe(controller.settings.freePlayBpm);
   });
@@ -6951,7 +6962,7 @@ describe('music played back by ear', () => {
     // Asked again, the bar it is at again, from now.
     clock.advance(5_000);
     instrument.played.length = 0;
-    controller.hearTheQuestionAgain();
+    controller.questions.hearAgain();
     expect(asked(instrument)).toEqual(bar(0));
     // A wrong key is wrong and stops nothing; the same note an octave off is not the answer.
     const given = timeline?.at(0)?.expectedMidi[0] ?? 0;
@@ -6967,7 +6978,7 @@ describe('music played back by ear', () => {
     // Asked again there, that bar's question, not the first.
     clock.advance(5_000);
     instrument.played.length = 0;
-    controller.hearTheQuestionAgain();
+    controller.questions.hearAgain();
     expect(asked(instrument)).toEqual(bar(1));
     // Answered to the end, it was played as Wait is, with no mode on, whatever was chosen.
     for (let guard = 0; guard < 50 && session?.status === 'running'; guard += 1) {
@@ -7006,7 +7017,7 @@ describe('music played back by ear', () => {
     expect(session?.currentStep?.measureIndex).toBe(1);
     clock.advance(10_000);
     instrument.played.length = 0;
-    controller.hearTheQuestionAgain();
+    controller.questions.hearAgain();
     expect(heard()).toEqual(phrase(clock.now()));
   });
 
@@ -7024,7 +7035,7 @@ describe('music played back by ear', () => {
         midi.noteOn(key, 0);
       }
     }
-    controller.hearTheQuestionAgain();
+    controller.questions.hearAgain();
     expect([session?.currentStep?.measureIndex, asked(instrument)]).toEqual([2, []]);
     // Waited for, whatever was chosen.
     expect(session?.status).toBe('running');
@@ -7038,16 +7049,16 @@ describe('music played back by ear', () => {
     expect([...renderer.concealed].sort((one, other) => one - other)).toEqual(Array.from({ length: CHORDS_IN_A_ROUND }, (_, bar) => ofBar(bar)).flat());
     // Asked, the bar's chord heard from now.
     clock.advance(3_000);
-    controller.hearTheBarNamed(4);
+    controller.questions.hearTheBarNamed(4);
     expect(asked(instrument)).toEqual((timeline?.at(ofBar(4)[0] ?? 0)?.notes ?? []).map((note) => `${String(note.midi)}@${String(clock.now())}`));
     // Answered, on the page.
-    controller.showTheBarNamed(4);
+    controller.questions.showTheBarNamed(4);
     expect(ofBar(4).some((index) => renderer.concealed.has(index))).toBe(false);
     expect(ofBar(5).every((index) => renderer.concealed.has(index))).toBe(true);
     // Read off the page, nothing kept off it and nothing heard.
     instrument.played.length = 0;
     await controller.openScore(theChordsNamed({ asks: 'sevenths', heard: false, seed: 2 }));
-    controller.hearTheBarNamed(4);
+    controller.questions.hearTheBarNamed(4);
     expect([[...renderer.concealed], asked(instrument)]).toEqual([[], []]);
   });
 
@@ -7184,7 +7195,7 @@ describe('music played back by ear', () => {
     expect(renderer.concealed.size).toBe((timeline?.steps ?? []).filter((step) => step.notes.length > 0).length);
 
     clock.advance(1_000);
-    controller.hearTheBarNamed(0);
+    controller.questions.hearTheBarNamed(0);
     const from = clock.now();
     expect(heard()).toEqual([
       ...theCadenceOfTheKey(round.key).flatMap((chord, at) => chord.map((key) => `${String(key)}@${String(Math.round(from + at * beatMs))}`)),
@@ -7196,13 +7207,13 @@ describe('music played back by ear', () => {
     instrument.played.length = 0;
     const part = round.byName?.[0]?.parts[2];
     const other = (part?.choices ?? []).find((choice) => choice !== part?.answer) ?? '';
-    controller.hearTheAnswerAs(0, 2, other);
+    controller.questions.hearTheAnswerAs(0, 2, other);
     const now = clock.now();
     expect(heard()).toEqual(
       (part?.heardAs?.[other] ?? []).map((keys, at) => `${String(keys[0] ?? 0)}@${String(Math.round(now + ((ofThePhrase[at]?.onsetTicks ?? 0) / Duration.QUARTER.ticks) * beatMs))}`),
     );
     // Shown once answered, the whole of it.
-    controller.showTheBarNamed(0);
+    controller.questions.showTheBarNamed(0);
     expect(ofThePhrase.some((step) => renderer.concealed.has(step.index))).toBe(false);
   });
 
@@ -7223,36 +7234,36 @@ describe('music played back by ear', () => {
       }
     };
     controller.start();
-    const before = controller.questionsFoundInARow;
+    const before = controller.questions.foundInARow;
     play(0, false);
-    const one = controller.questionsFoundInARow;
+    const one = controller.questions.foundInARow;
     play(1, false);
     play(2, true);
-    const broken = controller.questionsFoundInARow;
+    const broken = controller.questions.foundInARow;
     play(3, false);
-    expect([before, one, broken, controller.questionsFoundInARow]).toEqual([null, { inARow: 1, most: 1 }, { inARow: 0, most: 2 }, { inARow: 1, most: 2 }]);
+    expect([before, one, broken, controller.questions.foundInARow]).toEqual([null, { inARow: 1, most: 1 }, { inARow: 0, most: 2 }, { inARow: 1, most: 2 }]);
     expect(found.mock.calls.map(([event]) => (event as { right: boolean }).right)).toEqual([true, true, false, true]);
     // Begun again, counted again; music that is read asks none.
     controller.stop();
     controller.start();
-    expect(controller.questionsFoundInARow).toBeNull();
+    expect(controller.questions.foundInARow).toBeNull();
     controller.stop();
     await controller.openScore(twoBarExercise());
     controller.start();
     for (const key of controller.currentTimeline?.at(0)?.expectedMidi ?? []) {
       midi.noteOn(key, clock.now());
     }
-    expect([controller.questionsFoundInARow, found.mock.calls.length]).toEqual([null, 4]);
+    expect([controller.questions.foundInARow, found.mock.calls.length]).toEqual([null, 4]);
   });
 
   it('keeps a round of naming among the readings of its music by the share answered right, and nothing for music that is read', async () => {
     const history = new PracticeHistory(new InMemorySettingsStore());
     const { controller } = createController(false, undefined, { modeId: new WaitMode().id }, history);
     await controller.openScore(theChordsNamed({ asks: 'quality', heard: true, seed: 2 }));
-    controller.recordTheRoundNamed({ right: 7, of: 10 });
-    controller.recordTheRoundNamed({ right: 0, of: 0 });
+    controller.questions.recordTheRoundNamed({ right: 7, of: 10 });
+    controller.questions.recordTheRoundNamed({ right: 0, of: 0 });
     await controller.openScore(twoBarExercise());
-    controller.recordTheRoundNamed({ right: 10, of: 10 });
+    controller.questions.recordTheRoundNamed({ right: 10, of: 10 });
     expect(
       history.lastReadings(5).map((reading) => [reading.key, reading.overall, reading.grade, reading.completed, reading.notes, reading.picture]),
     ).toEqual([['score:Chords by ear', 0.7, 'C', true, undefined, undefined]]);
@@ -7268,7 +7279,7 @@ describe('music played back by ear', () => {
     const stopped = (): string[] => instrument.stopped.map((note) => `${String(note.midi)}@${String(note.atMs)}`);
     const [[given = 0] = [], [other = 0] = []] = round.byName?.[3]?.parts[0]?.heardAs?.['P5'] ?? [];
     // Half a bar of four crotchets at sixty: two seconds.
-    controller.hearTheAnswerAs(3, 0, 'P5');
+    controller.questions.hearTheAnswerAs(3, 0, 'P5');
     expect([asked(), stopped()]).toEqual([
       [`${String(given)}@${String(now)}`, `${String(other)}@${String(now + 2_000)}`],
       [`${String(given)}@${String(now + 2_000)}`, `${String(other)}@${String(now + 4_000)}`],
@@ -7276,9 +7287,9 @@ describe('music played back by ear', () => {
     expect(other - given).toBe(7);
     // No such answer, no such part, no such bar: nothing.
     instrument.played.length = 0;
-    controller.hearTheAnswerAs(3, 0, 'M7');
-    controller.hearTheAnswerAs(3, 1, 'P5');
-    controller.hearTheAnswerAs(30, 0, 'P5');
+    controller.questions.hearTheAnswerAs(3, 0, 'M7');
+    controller.questions.hearTheAnswerAs(3, 1, 'P5');
+    controller.questions.hearTheAnswerAs(30, 0, 'P5');
     expect(asked()).toEqual([]);
   });
 
@@ -7291,10 +7302,10 @@ describe('music played back by ear', () => {
     const [[given = 0] = [], [fifth = 0] = []] = as('P5');
     const [, [third = 0] = []] = as('m3');
     clock.advance(1_000);
-    controller.hearTheAnswerAs(3, 0, 'P5');
+    controller.questions.hearTheAnswerAs(3, 0, 'P5');
     clock.advance(500);
     const stopsBefore = instrument.stopped.length;
-    controller.hearTheAnswerAs(3, 0, 'm3');
+    controller.questions.hearTheAnswerAs(3, 0, 'm3');
     const heard = instrument.heard.filter((note) => note.velocity === 0.7).map((note) => `${String(note.midi)}@${String(note.atMs)}`);
     expect([heard, instrument.stopped.slice(stopsBefore, stopsBefore + 2).map((note) => `${String(note.midi)}@${String(note.atMs)}`)]).toEqual([
       // The fifth that had yet to sound never does; the third sounds after the note given again.
@@ -7305,11 +7316,11 @@ describe('music played back by ear', () => {
     // And a question heard puts out an answer still sounding, as an answer puts out a question.
     await controller.openScore(theChordsNamed({ asks: 'quality', heard: true, seed: 2 }));
     clock.advance(1_000);
-    controller.hearTheBarNamed(0);
+    controller.questions.hearTheBarNamed(0);
     const questionKeys = instrument.played.slice(-3).map((note) => note.midi);
     clock.advance(300);
     const before = instrument.stopped.length;
-    controller.hearTheAnswerAs(0, 0, 'Minor');
+    controller.questions.hearTheAnswerAs(0, 0, 'Minor');
     expect(instrument.stopped.slice(before, before + questionKeys.length).map((note) => `${String(note.midi)}@${String(note.atMs)}`)).toEqual(
       questionKeys.map((key) => `${String(key)}@${String(clock.now())}`),
     );
@@ -7344,7 +7355,7 @@ describe('music played back by ear', () => {
     const { controller, instrument } = createController(false, undefined, { modeId: new WaitMode().id });
     await controller.openScore(twoBarExercise());
     controller.start();
-    controller.hearTheQuestionAgain();
+    controller.questions.hearAgain();
     expect(asked(instrument)).toEqual([]);
   });
 });

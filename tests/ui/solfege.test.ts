@@ -102,7 +102,7 @@ describe('the Solfege rounds', () => {
     expect(spans.every((span) => span === -6 || span === -8)).toBe(true);
     // Its question heard again from the page; the modes dimmed, saying why.
     const again = element<HTMLButtonElement>('score-hear-again');
-    const heard = vi.spyOn(runtime.controller, 'hearTheQuestionAgain');
+    const heard = vi.spyOn(runtime.controller.questions, 'hearAgain');
     expect(again.hidden).toBe(false);
     again.click();
     expect(heard).toHaveBeenCalledTimes(1);
@@ -237,7 +237,7 @@ describe('the Solfege rounds', () => {
       { timeout: 3_000 },
     );
     // Kept among the readings once it is over, and once only: a press on how it went keeps nothing more.
-    const kept = vi.spyOn(runtime.controller, 'recordTheRoundNamed');
+    const kept = vi.spyOn(runtime.controller.questions, 'recordTheRoundNamed');
     for (let at = 3; at < 9; at += 1) {
       press(answerOf(at));
       pad.click();
@@ -376,7 +376,7 @@ describe('the Solfege rounds', () => {
   it('asks the intervals chosen to be named by ear: each heard as it is asked, kept off the page until answered', async () => {
     const { view, runtime, renderer } = createRig();
     await view.initialize();
-    const heard = vi.spyOn(runtime.controller, 'hearTheBarNamed');
+    const heard = vi.spyOn(runtime.controller.questions, 'hearTheBarNamed');
     element<HTMLButtonElement>('focus-scores').click();
     element<HTMLButtonElement>('scores-show-solfege').click();
     element<HTMLButtonElement>('solfege-intervals-hear-name').click();
@@ -423,7 +423,7 @@ describe('the Solfege rounds', () => {
     // A pill in the corner, apart from the question it heard again.
     const { view, runtime } = createRig();
     await view.initialize();
-    const heard = vi.spyOn(runtime.controller, 'hearTheBarNamed');
+    const heard = vi.spyOn(runtime.controller.questions, 'hearTheBarNamed');
     element<HTMLButtonElement>('focus-scores').click();
     element<HTMLButtonElement>('scores-show-solfege').click();
     element<HTMLButtonElement>('solfege-intervals-hear-name').click();
@@ -499,7 +499,7 @@ describe('the Solfege rounds', () => {
   it('asks the notes of a melodic dictation by their degrees, a note at a time, a phrase to a question', async () => {
     const { view, runtime } = createRig();
     await view.initialize();
-    const heard = vi.spyOn(runtime.controller, 'hearTheBarNamed');
+    const heard = vi.spyOn(runtime.controller.questions, 'hearTheBarNamed');
     element<HTMLButtonElement>('focus-scores').click();
     element<HTMLButtonElement>('scores-show-solfege').click();
     element<HTMLButtonElement>('solfege-dictation-hear-name').click();
@@ -545,7 +545,7 @@ describe('the Solfege rounds', () => {
     const pad = element('score-answers');
     const again = (): HTMLButtonElement | null => pad.querySelector<HTMLButtonElement>('[data-another-round]:not([hidden])');
     const offeredAsked = again();
-    const kept = vi.spyOn(runtime.controller, 'recordTheRoundNamed');
+    const kept = vi.spyOn(runtime.controller.questions, 'recordTheRoundNamed');
     for (let at = 0; at < 10; at += 1) {
       pad.querySelector<HTMLButtonElement>(`[data-choice="${first?.byName?.[at]?.parts[0]?.answer ?? ''}"]`)?.click();
       pad.click();
@@ -1017,8 +1017,8 @@ describe('the Solfege rounds', () => {
     const asks = element<HTMLSelectElement>('solfege-chords-asks');
     expect([...asks.options].map((option) => option.value)).toEqual(['quality', 'positions', 'sevenths']);
     asks.value = 'sevenths';
-    const heard = vi.spyOn(runtime.controller, 'hearTheBarNamed');
-    const shown = vi.spyOn(runtime.controller, 'showTheBarNamed');
+    const heard = vi.spyOn(runtime.controller.questions, 'hearTheBarNamed');
+    const shown = vi.spyOn(runtime.controller.questions, 'showTheBarNamed');
     element<HTMLButtonElement>('solfege-chords-by-ear').click();
     await vi.waitFor(() => {
       expect([runtime.controller.openedExercise?.title, runtime.controller.openedExercise?.namedByEar]).toEqual(['Chords by ear', true]);

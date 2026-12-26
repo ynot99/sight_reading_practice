@@ -10,9 +10,7 @@ import type { ControllerEventMap } from '../controllerEvents.js';
  * lucky or one ruined page decides nothing.
  */
 const LADDER_PROMOTE_AT = 0.9;
-
 const LADDER_DEMOTE_AT = 0.6;
-
 export const LADDER_RUNS_TO_MOVE = 2;
 
 /**

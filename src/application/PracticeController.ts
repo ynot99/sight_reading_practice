@@ -2,9 +2,6 @@ import type { ExercisePresetRegistry } from '../domain/generation/ExercisePreset
 import type { ExerciseRequest, IExerciseGenerator } from '../domain/generation/IExerciseGenerator.js';
 import type { RhythmProfileRegistry } from '../domain/generation/RhythmProfile.js';
 import type { Exercise, PlayedBack } from '../domain/model/Exercise.js';
-import { gradeFor } from '../domain/scoring/IScoringStrategy.js';
-import { mostRightInARow, rightInARowAtTheEnd } from './solfege/inARow.js';
-import { TimeSignature } from '../domain/model/TimeSignature.js';
 import type { IMusicXmlSerializer } from '../domain/notation/MusicXmlSerializer.js';
 import { printedAtEachStep } from '../domain/notation/printedIds.js';
 import { noteCountsOf, type PerformanceReport, type StepResult, type StepStatus } from '../domain/scoring/PerformanceReport.js';
@@ -31,12 +28,11 @@ import type { PracticeModeRegistry } from './modes/PracticeModeRegistry.js';
 import type { IClock } from './ports/IClock.js';
 import { GeneratedExerciseProvider, type IExerciseProvider } from './ports/IExerciseProvider.js';
 import { OneOfTheGenerators } from '../domain/generation/OneOfTheGenerators.js';
-import { FEWEST_BEATS_LAID_OUT, MOST_BEATS_LAID_OUT, type BeatSound, type IMetronome, type MetronomeConfig } from './ports/IMetronome.js';
-import { Duration } from '../domain/model/Duration.js';
+import type { IMetronome } from './ports/IMetronome.js';
 import type { IMidiSource, MidiEvent, MidiNoteOnEvent } from './ports/IMidiSource.js';
 import type { IPitchPlayer } from './ports/IPitchPlayer.js';
 import { ExercisePlayer } from './ExercisePlayer.js';
-import type { BarStart, KeyDown, KeyDownOnAStaff, PedalDown, PlaceInThePerformance, PlayerEventMap } from './ExercisePlayer.js';
+import type { BarStart, KeyDownOnAStaff, PedalDown, PlaceInThePerformance, PlayerEventMap } from './ExercisePlayer.js';
 import type { PassageHistory, PracticeHistory } from './PracticeHistory.js';
 import type { ClickWhen, BeatWeight, ClickPattern } from './ports/IMetronome.js';
 import { clickFollowsTheReader, clickIsSilent } from './ports/IMetronome.js';
@@ -64,15 +60,9 @@ import { PracticeSession, type NotesComing } from './session/PracticeSession.js'
 import { aKeyWasPlayedIn, ONE_BREATH_MS } from './session/RunRoll.js';
 import type { RunRoll } from './session/RunRoll.js';
 import { machineIsPlaying } from './modes/ListenFrame.js';
-import { playsFreely } from './modes/FreePlayFrame.js';
 import { WAIT_MODE_ID } from './modes/WaitMode.js';
 import { BAR_MODE_ID } from './modes/BarMode.js';
 import { FLOW_MODE_ID } from './modes/FlowMode.js';
-import { theQuestionsPlayedBack, type QuestionPlayedBack } from '../domain/solfege/playedBack.js';
-import { theCadenceOfTheKey } from '../domain/solfege/cadence.js';
-import { tapsWith, tempoOfTaps } from './tapTempo.js';
-import { FreePlayed } from './freePlay.js';
-import { nameTheChord } from '../domain/harmony/chordName.js';
 import { ChordMatcher, type NoteVerdict } from '../domain/matching/ChordMatcher.js';
 import type { HealthMeterOptions } from '../domain/scoring/HealthMeter.js';
 import type { PracticeLadder } from './ladder/PracticeLadder.js';
@@ -84,6 +74,9 @@ import { LadderMoves } from './controller/ladderMoves.js';
 import { RestsOwed } from './controller/restsOwed.js';
 import { DrillOfThePiece } from './controller/drillOfThePiece.js';
 import { RunShownAgain } from './controller/runShownAgain.js';
+import { scaledTempo, clampPercent, TEMPO_STEP_PERCENT } from './pace.js';
+import { FreePlaying } from './controller/freePlaying.js';
+import { SolfegeQuestions } from './controller/solfegeQuestions.js';
 
 /** Presses kept for the judging log; a bounded ring, not a history. */
 const JUDGING_LOG_LENGTH = 300;
@@ -104,8 +97,6 @@ export interface JudgedPress {
   readonly why: string;
 }
 
-/** How far one press of the tempo buttons moves, as a percentage. */
-export const TEMPO_STEP_PERCENT = 5;
 /**
  * How loudly the hand the reader is not playing is sounded.
  *
@@ -114,48 +105,6 @@ export const TEMPO_STEP_PERCENT = 5;
  * nobody asked for.
  */
 const OTHER_HAND_VELOCITY = 0.45;
-
-/**
- * How hard a question played by ear is struck: plainly, as a teacher plays
- * a dictation, so every note of it is heard.
- */
-const QUESTION_VELOCITY = 0.7;
-
-/** Matches what the stored-settings codec will accept back. */
-const MIN_TEMPO_BPM = 20;
-const MAX_TEMPO_BPM = 300;
-
-/**
- * How far one press of the tempo buttons moves the click in free play, in
- * beats a minute: one, so any tempo can be reached. Holding a button steps
- * again and again, which is how a long way is covered.
- */
-export const FREE_CLICK_STEP_BPM = 1;
-
-/** What a beat of the click in free play becomes when it is tapped. */
-const NEXT_BEAT_SOUND: Readonly<Record<BeatSound, BeatSound>> = {
-  accent: 'beat',
-  beat: 'silent',
-  silent: 'accent',
-};
-
-/**
- * A written tempo taken at the reader's share of it.
- *
- * Kept inside what the metronome and the codec will accept: a quarter of a
- * very slow piece is slower than a metronome can go, and a written rallentando
- * to ten beats a minute is slower still.
- */
-function scaledTempo(writtenBpm: number, percent: number): number {
-  const bpm = Math.round((writtenBpm * percent) / 100);
-  return Math.min(MAX_TEMPO_BPM, Math.max(MIN_TEMPO_BPM, bpm));
-}
-const MIN_TEMPO_PERCENT = 25;
-const MAX_TEMPO_PERCENT = 200;
-
-function clampPercent(percent: number): number {
-  return Math.min(MAX_TEMPO_PERCENT, Math.max(MIN_TEMPO_PERCENT, percent));
-}
 
 /** A passage as the reader has it: an open end is a real answer, not a gap. */
 export interface ChosenPassage {
@@ -218,6 +167,8 @@ export class PracticeController {
   private readonly deps: PracticeControllerDependencies;
   private readonly emitter = new TypedEventEmitter<ControllerEventMap>();
   /** The areas of it that keep something of their own: see `docs/architecture.md`. */
+  readonly questions: SolfegeQuestions;
+  readonly freePlay: FreePlaying;
   readonly replay: RunShownAgain;
   readonly drill: DrillOfThePiece;
   readonly rests: RestsOwed;
@@ -225,24 +176,6 @@ export class PracticeController {
   readonly survival: SurvivalHealth;
 
   private currentSettings: PracticeSettings;
-  /** The questions of the music on the page played back, by the step each is given at, and the steps found: see `theQuestionsPlayedBack`. */
-  private questionsPlayedBack: ReadonlyMap<number, QuestionPlayedBack> = new Map();
-  private stepsToFind: ReadonlySet<number> = new Set();
-  /** The step whose question was last played as it was asked, so it is played once a run. */
-  private questionAsked: number | null = null;
-  /** The questions of music played back answered in the run, in order: whether each was found with no key wrong. */
-  private questionsFound: boolean[] = [];
-  /** The questions of the run going with a key played wrong at one of their steps, or a note of one missed, by their note given. */
-  private questionsFumbled = new Set<number>();
-  /**
-   * The keys a bar named was last heard by - its question, or an answer
-   * offered - so that the next heard is heard alone: two answers pressed
-   * one after the other rang together, two chords at once, which is the
-   * one thing a comparison of them must not be.
-   */
-  private namedHeardWith: readonly number[] = [];
-  /** Every step kept off the page until it is found or answered: those to find, and those of bars to name by ear. */
-  private stepsKeptOff: readonly number[] = [];
   /** The settings a run was last worked out to be played under: see `playedUnder`. */
   private playedUnderLast: { readonly settings: PracticeSettings; readonly playedBack: PlayedBack | undefined; readonly under: PracticeSettings } | null = null;
   private provider: IExerciseProvider;
@@ -288,20 +221,6 @@ export class PracticeController {
   private listeningStep = 0;
   /** The subscription that marks a reader playing along, while there is one. */
   private playAlong: Unsubscribe | null = null;
-  /** What has been played in free play, while it is the frame; see {@link watchTheFreePlay}. */
-  private readonly freePlayed = new FreePlayed();
-  /** See {@link clicksFreely}. */
-  private clickingFreely = false;
-  /** The taps of a tempo for the click in free play still counting; see `tapTheFreeTempo`. */
-  private freeTaps: readonly number[] = [];
-  /**
-   * The beats of the click in free play heard lately, on the clock, the
-   * first of each bar a downbeat; see `freeClickBetween`.
-   */
-  private freeBeats: RuledMoment[] = [];
-  /** Listening to the click in free play, to say each beat as it is heard. */
-  private freeClickWatch: Unsubscribe | null = null;
-  private freePlayWatch: Unsubscribe | null = null;
   /** The notes a performance is lighting right now, so they can be put out. */
   private litNotes: { readonly stepIndex: number; readonly midi: number }[] = [];
   /** Wrong notes played at the step the marker is standing on. */
@@ -377,6 +296,8 @@ export class PracticeController {
 
   constructor(dependencies: PracticeControllerDependencies) {
     this.deps = dependencies;
+    this.questions = new SolfegeQuestions(this, dependencies, this.emitter);
+    this.freePlay = new FreePlaying(this, dependencies, this.emitter);
     this.replay = new RunShownAgain(this, dependencies, this.emitter);
     this.drill = new DrillOfThePiece(this, dependencies, this.emitter);
     this.rests = new RestsOwed(this, dependencies, this.emitter);
@@ -402,7 +323,7 @@ export class PracticeController {
     this.provider = this.createProvider();
     // A reader who left the app playing freely comes back to keys that are
     // heard, before any music is on the page.
-    this.watchTheFreePlay();
+    this.freePlay.watch();
   }
 
   get events(): IEventSource<ControllerEventMap> {
@@ -621,8 +542,8 @@ export class PracticeController {
     }
 
     // Faster or slower from the next click, without starting the bar again.
-    if ((changes.freePlayBpm !== undefined || changes.freePlayBeats !== undefined) && this.clickingFreely) {
-      this.deps.metronome.configure(this.theFreeClick());
+    if (changes.freePlayBpm !== undefined || changes.freePlayBeats !== undefined) {
+      this.freePlay.clickAsItIsNowSet();
     }
 
     // And the same for the hand. Reported from the page: it was read once
@@ -767,7 +688,7 @@ export class PracticeController {
    * listens for the opening chord - because four copies of one answer are four
    * chances for them to disagree about where the music starts.
    */
-  private whereARunBegins(from: number = this.beginAt): number {
+  whereARunBegins(from: number = this.beginAt): number {
     const passage = this.passageSteps;
     return Math.min(Math.max(from, passage.from), passage.to);
   }
@@ -1123,12 +1044,7 @@ export class PracticeController {
     this.exercise = exercise;
     this.timeline = buildTimeline(exercise);
     // Before it is drawn, so an answer is never on the page for a moment.
-    const questions = theQuestionsPlayedBack(this.timeline);
-    this.questionsPlayedBack = new Map(questions.map((question) => [question.given, question]));
-    this.stepsToFind = new Set(questions.flatMap((question) => question.found));
-    // And every note of a bar to be named by ear, until it is answered.
-    this.stepsKeptOff = [...this.stepsToFind, ...(exercise.byName ?? []).flatMap((question) => this.theStepsNamedByEar(question.measureIndex))];
-    this.deps.fade.conceal(this.stepsKeptOff);
+    this.questions.takeUp(exercise, this.timeline);
     timeTheStart('score: timeline built', () => `${String(this.timeline?.length ?? 0)} steps`);
     this.lastSeed = exercise.metadata.seed;
     if (newMusic) {
@@ -1148,7 +1064,7 @@ export class PracticeController {
         await this.deps.renderer.load(printed, printedAtEachStep(this.timeline), {
           // Where a question has several notes to find, how many is part of
           // the answer; a single note, as an interval's, says nothing by it.
-          barsByTheirTime: questions.some((question) => question.found.length > 1),
+          barsByTheirTime: this.questions.askForSeveralNotes,
         });
       } finally {
         // Said even where the drawing threw: a page that failed to appear is
@@ -1203,7 +1119,7 @@ export class PracticeController {
     this.disposeSession();
     // The metronome is the performance's now. A click left thinking it was
     // going would be a button saying so over a pulse it no longer owns.
-    this.clickFreely(false);
+    this.freePlay.click(false);
     // Hearing the page played is learning it, so a reading after that is not
     // the first.
     this.ladder.thePageIsKnown();
@@ -1703,35 +1619,6 @@ export class PracticeController {
   }
 
   /**
-   * Hears the keys while the reader plays freely, and forgets them otherwise.
-   *
-   * Armed and disarmed with the other watchers, because the question is the
-   * same one at the same moments: what the keys are for just now. Leaving the
-   * frame lets go of everything played in it, so coming back starts on an
-   * empty keyboard rather than on keys held down an hour ago.
-   */
-  private watchTheFreePlay(): void {
-    if (!this.playsFreely) {
-      // The click belongs to the frame as the keys do, and goes with them,
-      // and so do the beats of it ruled across what was played.
-      this.clickFreely(false);
-      this.freeBeats = [];
-      this.freePlayWatch?.();
-      this.freePlayWatch = null;
-      if (this.freePlayed.anythingSince(Number.NEGATIVE_INFINITY)) {
-        this.freePlayed.forget();
-        this.emitter.emit('freePlayed', {});
-      }
-      return;
-    }
-    this.freePlayWatch ??= this.deps.midi.subscribe((event) => {
-      if (this.freePlayed.hear(event, this.deps.clock.now())) {
-        this.emitter.emit('freePlayed', {});
-      }
-    });
-  }
-
-  /**
    * Lights the notes a performance is sounding, and puts out the last ones.
    *
    * A moving light rather than a trail: what has been played is already said
@@ -1802,14 +1689,14 @@ export class PracticeController {
     // happening to the music. Three watchers, one answer, and no chance of one
     // of them being armed at a moment another was not.
     this.watchThePlayAlong();
-    this.watchTheFreePlay();
+    this.freePlay.watch();
     const status = this.currentSession?.status;
     const wanted =
       this.currentSettings.immediateStart &&
       // A press in free play is the reader playing, never a run beginning;
       // and where the machine plays there is no run to begin. Armed there,
       // the opening chord reached for a practice mode the frame is not.
-      !this.playsFreely &&
+      !this.freePlay.isTheFrame &&
       !this.machinePlays &&
       // Music answered by name has no run for a key to begin: the keys are
       // the reader working out what was heard, which is half of answering.
@@ -1937,7 +1824,7 @@ export class PracticeController {
     }
     // Nothing to begin where the reader plays freely: there is no run, and
     // the keys are already doing what this frame is for.
-    if (this.playsFreely) {
+    if (this.freePlay.isTheFrame) {
       return null;
     }
     const bars = options.countIn === false ? 0 : this.playedUnder.countInBars;
@@ -2036,11 +1923,7 @@ export class PracticeController {
       // well, badly or not at all: the page empties as the music passes.
       session.events.on('stepCompleted', ({ result, atMs }) => {
         this.readerReaches(result.index, result.status, atMs);
-        this.judgeTheQuestionAt(result);
-        // Found by ear, it goes on the page.
-        if (this.stepsToFind.has(result.index)) {
-          this.deps.fade.reveal(result.index);
-        }
+        this.questions.judge(result);
         // The beat is finished, so its right notes stop being provisional.
         // Said for every step, including one nobody played: telling the
         // drawing about a step it has no marks for costs nothing, and the
@@ -2187,7 +2070,7 @@ export class PracticeController {
         // A new step is nobody's fault yet.
         this.forgetTheTrouble();
         this.otherHandReaches(step);
-        this.askTheQuestionAt(step.index);
+        this.questions.askAt(step.index);
       }),
     );
     this.sessionSubscriptions.push(
@@ -2312,7 +2195,7 @@ export class PracticeController {
     this.deps.overlay.clearPlayed();
     this.deps.fade.clearFaded();
     // What was found by ear in the run before is to be found again.
-    this.deps.fade.conceal(this.stepsKeptOff);
+    this.questions.keepOffThePage();
     this.fadedThrough = -1;
 
     // The clock first, and the page behind it.
@@ -2331,14 +2214,12 @@ export class PracticeController {
     // until it is due, which is a scheduling lead away, and all of this
     // finishes long before it.
     timeTheStart('pulse about to start');
-    this.questionAsked = null;
-    this.questionsFound = [];
-    this.questionsFumbled = new Set();
+    this.questions.beginAgain();
     session.start(opening, this.pedalIsDown);
     timeTheStart('pulse started');
     // A question heard is heard before it is answered - before the downbeat
     // a frame waiting for its first beat has not been given, too.
-    this.askTheQuestionAt(beginsAt);
+    this.questions.askAt(beginsAt);
     // Drawn afterwards. Everything the page shows about a run being under way is
     // the same a moment later, and the run's first act - a click placed where
     // the reader's key went down - cannot be moved any earlier than it already
@@ -2391,8 +2272,7 @@ export class PracticeController {
     this.watchingThePedal = null;
     this.listeningForTheOpening?.();
     this.listeningForTheOpening = null;
-    this.freeClickWatch?.();
-    this.freeClickWatch = null;
+    this.freePlay.letGo();
     this.player?.dispose();
     this.player = null;
     this.disposeSession();
@@ -2578,235 +2458,6 @@ export class PracticeController {
   }
 
   /**
-   * Plays the question a step is given at, where the music played back is
-   * heard - once a run, however many ways the step is reached: as the run
-   * begins at it, and as it is entered.
-   */
-  private askTheQuestionAt(stepIndex: number): void {
-    const question = this.questionsPlayedBack.get(stepIndex);
-    if (question === undefined || this.exercise?.playedBack?.heard !== true || this.questionAsked === stepIndex) {
-      return;
-    }
-    this.questionAsked = stepIndex;
-    this.soundTheQuestion(question);
-  }
-
-  /**
-   * Plays a question by ear from now, as a dictation is played: the key's
-   * cadence first where the music asks for it, a chord a beat and a beat's
-   * rest after it, so the melody is heard in its key; then every key of the
-   * question as written, from the note given, each for as long as it sounds.
-   */
-  private soundTheQuestion(question: QuestionPlayedBack, nowMs = this.deps.clock.now()): void {
-    const playedBack = this.exercise?.playedBack;
-    const endsAtMs = this.soundTheSteps([question.given, ...question.found], playedBack?.keyFirst === true, nowMs);
-    // A rhythm is begun by its downbeat, so a bar is not begun until it has
-    // been heard. Played back note by note, an answer given early is still
-    // the answer, and nothing waits for it.
-    if (playedBack?.inTime === 'each-bar' && endsAtMs !== null) {
-      this.currentSession?.listenUntil(endsAtMs);
-      this.emitter.emit('listeningUntil', { atMs: endsAtMs });
-    }
-  }
-
-  /**
-   * Plays steps of the music from now, as a question is played: the key's
-   * cadence first where asked, a chord a beat and a beat's rest; then every
-   * key of the steps as written, from the first, each for as long as it
-   * sounds.
-   */
-  private soundTheSteps(indexes: readonly number[], keyFirst: boolean, nowMs: number): number | null {
-    const exercise = this.exercise;
-    const timeline = this.timeline;
-    const given = indexes[0] === undefined ? null : (timeline?.at(indexes[0]) ?? null);
-    if (exercise === null || timeline === null || given === null) {
-      return null;
-    }
-    let endsAtMs = nowMs;
-    const beatMs = spanMs(exercise, given.onsetTicks, given.onsetTicks + Duration.QUARTER.ticks);
-    let fromMs = nowMs;
-    if (keyFirst) {
-      for (const chord of theCadenceOfTheKey(exercise.key)) {
-        for (const key of chord) {
-          this.deps.instrument.play(key, QUESTION_VELOCITY, fromMs);
-          this.deps.instrument.stop(key, fromMs + beatMs);
-        }
-        fromMs += beatMs;
-      }
-      fromMs += beatMs;
-    }
-    for (const index of indexes) {
-      const each = timeline.at(index);
-      if (each === null) {
-        continue;
-      }
-      const atMs = fromMs + spanMs(exercise, given.onsetTicks, each.onsetTicks);
-      for (const note of each.notes) {
-        const stopsAtMs = atMs + spanMs(exercise, each.onsetTicks, each.onsetTicks + soundsFor(note));
-        this.deps.instrument.play(note.midi, QUESTION_VELOCITY, atMs);
-        this.deps.instrument.stop(note.midi, stopsAtMs);
-        endsAtMs = Math.max(endsAtMs, stopsAtMs);
-      }
-    }
-    return endsAtMs;
-  }
-
-  /**
-   * Plays a bar asked to be named by ear (see `Exercise.namedByEar`), from
-   * now: as it is asked, and again when asked again. Nothing for questions
-   * read off the page.
-   */
-  hearTheBarNamed(measureIndex: number): void {
-    const steps = this.theStepsNamedByEar(measureIndex);
-    const exercise = this.exercise;
-    if (steps.length > 0 && exercise !== null) {
-      const nowMs = this.deps.clock.now();
-      // After the key's cadence, where the question is heard in its key.
-      const keyFirst = exercise.byName?.find((question) => question.measureIndex === measureIndex)?.keyFirst === true;
-      this.silenceWhatWasNamed(nowMs);
-      this.namedHeardWith = [
-        ...(keyFirst ? theCadenceOfTheKey(exercise.key).flat() : []),
-        ...steps.flatMap((index) => (this.timeline?.at(index)?.notes ?? []).map((note) => note.midi)),
-      ];
-      this.soundTheSteps(steps, keyFirst, nowMs);
-    }
-  }
-
-  /** Puts out what a bar named was last heard by, and takes back what of it had yet to begin. */
-  private silenceWhatWasNamed(nowMs: number): void {
-    this.deps.instrument.takeBackFrom(nowMs);
-    for (const key of this.namedHeardWith) {
-      this.deps.instrument.stop(key, nowMs);
-    }
-    this.namedHeardWith = [];
-  }
-
-  /**
-   * Counts a step of music played back towards its question: a key played
-   * wrong at it or a note of it missed, and the question is not found right;
-   * its last note done with, the question is answered, and said so.
-   */
-  private judgeTheQuestionAt(result: StepResult): void {
-    const question = [...this.questionsPlayedBack.values()].find(
-      (each) => each.given === result.index || each.found.includes(result.index),
-    );
-    if (question === undefined) {
-      return;
-    }
-    if (result.wrong.length > 0 || result.missing.length > 0) {
-      this.questionsFumbled.add(question.given);
-    }
-    if (result.index === question.found.at(-1)) {
-      const right = !this.questionsFumbled.has(question.given);
-      this.questionsFound.push(right);
-      this.emitter.emit('questionFound', { right });
-    }
-  }
-
-  /**
-   * How many questions of music played back the run going, or the last,
-   * found right one after another to the last answered, and the most it
-   * found so; `null` before any was answered.
-   */
-  get questionsFoundInARow(): { readonly inARow: number; readonly most: number } | null {
-    return this.questionsFound.length === 0
-      ? null
-      : { inARow: rightInARowAtTheEnd(this.questionsFound), most: mostRightInARow(this.questionsFound) };
-  }
-
-  /**
-   * Keeps a round of naming answered to its end among the readings of its
-   * music, as a run is kept: the share of its questions answered right, and
-   * the grade that share earns. Its notes are not counted - nothing was
-   * played - so its reading says how it went and nothing about touch.
-   */
-  recordTheRoundNamed(score: { readonly right: number; readonly of: number }): void {
-    if (!this.isAnsweredByName || score.of === 0) {
-      return;
-    }
-    const overall = score.right / score.of;
-    // The calendar, as a run's reading is kept by.
-    this.deps.history?.record(this.practiceKey(), { atMs: Date.now(), overall, grade: gradeFor(overall), completed: true });
-  }
-
-  /**
-   * Plays a question asked to be named as it would sound with an answer
-   * given to one part of it, every other part at its own - read or heard, so
-   * the answer picked can be heard beside the right one. Each moment as the
-   * note of the question it stands for is written - when it falls and how
-   * long it sounds - so a phrase is heard in its own rhythm; where they are
-   * not one moment to a note, each for half a bar of the round.
-   */
-  hearTheAnswerAs(measureIndex: number, part: number, choice: string): void {
-    const exercise = this.exercise;
-    const timeline = this.timeline;
-    const moments = exercise?.byName?.find((question) => question.measureIndex === measureIndex)?.parts[part]?.heardAs?.[choice];
-    const steps = this.theStepsOfTheQuestion(measureIndex).map((index) => timeline?.at(index) ?? null);
-    const first = steps[0];
-    if (exercise === null || moments === undefined || first === null || first === undefined) {
-      return;
-    }
-    const halfABarMs = spanMs(exercise, first.onsetTicks, first.onsetTicks + Duration.HALF.ticks);
-    const nowMs = this.deps.clock.now();
-    this.silenceWhatWasNamed(nowMs);
-    this.namedHeardWith = moments.flat();
-    moments.forEach((keys, at) => {
-      const step = moments.length === steps.length ? steps[at] : null;
-      const note = step?.notes[0];
-      const atMs = nowMs + (step === null || step === undefined ? at * halfABarMs : spanMs(exercise, first.onsetTicks, step.onsetTicks));
-      const lastsMs =
-        step === null || step === undefined || note === undefined ? halfABarMs : spanMs(exercise, step.onsetTicks, step.onsetTicks + soundsFor(note));
-      for (const key of keys) {
-        this.deps.instrument.play(key, QUESTION_VELOCITY, atMs);
-        this.deps.instrument.stop(key, atMs + lastsMs);
-      }
-    });
-  }
-
-  /** Shows a bar named by ear on the page, now that it has been answered. */
-  showTheBarNamed(measureIndex: number): void {
-    for (const index of this.theStepsNamedByEar(measureIndex)) {
-      this.deps.fade.reveal(index);
-    }
-  }
-
-  /** The steps of a question asked to be named by ear that sound: none where it is read. */
-  private theStepsNamedByEar(measureIndex: number): readonly number[] {
-    return this.exercise?.namedByEar === true ? this.theStepsOfTheQuestion(measureIndex) : [];
-  }
-
-  /** The steps that sound of a question to be named, over every bar it runs over: none where no question begins there. */
-  private theStepsOfTheQuestion(measureIndex: number): readonly number[] {
-    const question = this.exercise?.byName?.find((each) => each.measureIndex === measureIndex);
-    if (question === undefined) {
-      return [];
-    }
-    const until = measureIndex + (question.bars ?? 1);
-    return (this.timeline?.steps ?? [])
-      .filter((step) => step.measureIndex >= measureIndex && step.measureIndex < until && step.notes.length > 0)
-      .map((step) => step.index);
-  }
-
-  /**
-   * Plays again the question the run is at - the one of the step it is
-   * waiting on, or, between runs, the one it would begin in or after.
-   * Nothing for music that is read.
-   */
-  hearTheQuestionAgain(): void {
-    const timeline = this.timeline;
-    if (timeline === null || this.exercise?.playedBack?.heard !== true) {
-      return;
-    }
-    const at = this.currentSession?.currentStep?.index ?? this.whereARunBegins(undefined);
-    const questions = [...this.questionsPlayedBack.values()];
-    const question =
-      questions.find((each) => each.given === at || each.found.includes(at)) ?? questions.find((each) => each.given >= at);
-    if (question !== undefined) {
-      this.soundTheQuestion(question);
-    }
-  }
-
-  /**
    * The settings a run is played under: the reader's own, but for music
    * played back by ear, which is answered as it is heard whatever the modes
    * say for music that is read - waiting for each note, every note of it
@@ -2878,218 +2529,12 @@ export class PracticeController {
    * the reader playing, or working out what was heard, whatever the Modes say.
    */
   get keysAreTaps(): boolean {
-    return this.playedUnder.rhythmOnly && !this.playsFreely && !this.machinePlays && !this.isAnsweredByName;
+    return this.playedUnder.rhythmOnly && !this.freePlay.isTheFrame && !this.machinePlays && !this.isAnsweredByName;
   }
 
   /** Whether the frame now chosen is the one the machine plays. */
   get machinePlays(): boolean {
     return machineIsPlaying(this.playedUnder.modeId);
-  }
-
-  /** Whether the frame now chosen is the one where the reader plays freely. */
-  get playsFreely(): boolean {
-    return playsFreely(this.playedUnder.modeId);
-  }
-
-  /** Whether the click is going in free play. */
-  get clicksFreely(): boolean {
-    return this.clickingFreely;
-  }
-
-  /**
-   * Starts or stops the click in free play, and nowhere else.
-   *
-   * A pulse with nothing to follow: beats at the reader's own tempo, the
-   * first of each bar marked, until it is stopped or the frame is left.
-   * Outside free play the metronome belongs to the runs and performances,
-   * which set it going themselves.
-   */
-  clickFreely(on: boolean): void {
-    const wanted = on && this.playsFreely;
-    if (wanted === this.clickingFreely) {
-      return;
-    }
-    this.clickingFreely = wanted;
-    if (wanted) {
-      this.deps.metronome.configure(this.theFreeClick());
-      // On the beat being placed, a look-ahead before it is heard, and not
-      // on its being heard. The metronome only finds a beat has been heard
-      // when it next looks, every twenty milliseconds, and the page then
-      // waits for a frame to show it: measured in Chrome, the dot lit 10 to
-      // 19 ms after the click, and later where timers are coarser. Placed,
-      // the moment it will be heard is known, and shown on it.
-      this.freeClickWatch = this.deps.metronome.onTickPlaced((tick) => {
-        if (tick.isPulse) {
-          this.freeBeats.push({ weight: tick.isDownbeat ? 'downbeat' : 'beat', atMs: tick.scheduledTimeMs });
-          this.emitter.emit('freeClickPlaced', {
-            beat: tick.beat - 1,
-            beatsInBar: this.currentSettings.freePlayBeats.length,
-            atMs: tick.scheduledTimeMs,
-          });
-        }
-      });
-      this.deps.metronome.start();
-    } else {
-      this.freeClickWatch?.();
-      this.freeClickWatch = null;
-      this.deps.metronome.stop();
-      this.emitter.emit('freeClickPlaced', {
-        beat: null,
-        beatsInBar: this.currentSettings.freePlayBeats.length,
-        atMs: this.deps.clock.now(),
-      });
-    }
-  }
-
-  /** The click in free play faster or slower, held to what a metronome can play. */
-  nudgeFreePlayBpm(deltaBpm: number): number {
-    const from = Math.round(this.currentSettings.freePlayBpm);
-    this.updateSettings({
-      freePlayBpm: Math.min(MAX_TEMPO_BPM, Math.max(MIN_TEMPO_BPM, from + deltaBpm)),
-    });
-    return this.currentSettings.freePlayBpm;
-  }
-
-  /**
-   * A tap of the beat for the click in free play, read off the clock: two or
-   * more close together set its bpm to what they were tapped at, and each
-   * one after moves it to what the latest few say. Returns the bpm, or
-   * `null` where this tap only began a count.
-   */
-  tapTheFreeTempo(): number | null {
-    this.freeTaps = tapsWith(this.freeTaps, this.deps.clock.now());
-    const bpm = tempoOfTaps(this.freeTaps);
-    if (bpm === null) {
-      return null;
-    }
-    this.updateSettings({
-      freePlayBpm: Math.min(MAX_TEMPO_BPM, Math.max(MIN_TEMPO_BPM, Math.round(bpm))),
-    });
-    return this.currentSettings.freePlayBpm;
-  }
-
-  /**
-   * The click in free play as the piece on the stand beats it: a beat for
-   * each felt beat of its bar - three in 3/4, two in 6/8 - the first marked,
-   * at the tempo a run of it is taken at, counted in those beats. Its opening
-   * bar and tempo, where either changes later. `null` with nothing on the
-   * stand.
-   */
-  theFreeClickOfThePiece(): { readonly beats: readonly BeatSound[]; readonly bpm: number } | null {
-    const exercise = this.exercise;
-    if (exercise === null) {
-      return null;
-    }
-    const metre = exercise.timeSignature;
-    const count = Math.min(MOST_BEATS_LAID_OUT, Math.round(metre.pulsesPerMeasure));
-    const bpm = (this.tempoBpm * Duration.QUARTER.ticks) / metre.ticksPerPulse;
-    return {
-      beats: Array.from({ length: count }, (_, at): BeatSound => (at === 0 ? 'accent' : 'beat')),
-      bpm: Math.min(MAX_TEMPO_BPM, Math.max(MIN_TEMPO_BPM, Math.round(bpm))),
-    };
-  }
-
-  /** Lays the click in free play out as the piece on the stand beats it: see `theFreeClickOfThePiece`. */
-  takeTheFreeClickFromThePiece(): void {
-    const click = this.theFreeClickOfThePiece();
-    if (click !== null) {
-      this.updateSettings({ freePlayBeats: click.beats, freePlayBpm: click.bpm });
-    }
-  }
-
-  /** A beat more in the bar of the click in free play, plain, or one fewer from its end. */
-  changeTheFreeBeats(delta: 1 | -1): readonly BeatSound[] {
-    const beats = this.currentSettings.freePlayBeats;
-    const wanted = Math.min(MOST_BEATS_LAID_OUT, Math.max(FEWEST_BEATS_LAID_OUT, beats.length + delta));
-    this.updateSettings({
-      freePlayBeats: wanted > beats.length ? [...beats, 'beat'] : beats.slice(0, wanted),
-    });
-    return this.currentSettings.freePlayBeats;
-  }
-
-  /** Marks a beat of the click in free play, leaves it plain, or leaves it out, in turn. */
-  turnTheFreeBeat(index: number): readonly BeatSound[] {
-    const beats = this.currentSettings.freePlayBeats;
-    const sound = beats[index];
-    if (sound !== undefined) {
-      this.updateSettings({
-        freePlayBeats: beats.map((each, at) => (at === index ? NEXT_BEAT_SOUND[sound] : each)),
-      });
-    }
-    return this.currentSettings.freePlayBeats;
-  }
-
-  /** What the metronome is told in free play: the beat, in the bar the reader laid out. */
-  private theFreeClick(): MetronomeConfig {
-    const beats = this.currentSettings.freePlayBeats;
-    return {
-      bpm: this.currentSettings.freePlayBpm,
-      tempos: [],
-      // Every beat a crotchet, so a bar of six is six beats and not two.
-      timeSignature: new TimeSignature(beats.length, 4),
-      bars: [],
-      beatsOfTheBar: beats,
-      subdivisionsPerPulse: 1,
-      click: 'pulse',
-      dropout: null,
-      endsAtTicks: null,
-      muted: false,
-    };
-  }
-
-  /** The keys down in free play now, none outside it. */
-  get freePlayKeysDown(): readonly number[] {
-    return this.freePlayed.keysDown;
-  }
-
-  /** Whether the pedal is down in free play now. */
-  get freePlayPedalDown(): boolean {
-    return this.freePlayed.pedalDown;
-  }
-
-  /**
-   * The chord the keys held in free play make, or `null` where they make none
-   * with a name. Spelled as the page's key signature spells its black keys,
-   * the one it opens in; with nothing on the page, as chord charts do.
-   */
-  get freePlayChord(): string | null {
-    return nameTheChord(this.freePlayed.keysDown, this.exercise?.key.fifths ?? null);
-  }
-
-  /**
-   * The presses in free play down at some time between two moments on the
-   * clock, a key still down lasting until now. What ended before the first
-   * moment is let go of: whatever draws it has moved on past it.
-   */
-  freePlayBetween(fromMs: number, untilMs: number): readonly KeyDown[] {
-    this.freePlayed.forgetBefore(fromMs);
-    return this.freePlayed.pressesBetween(fromMs, untilMs, this.deps.clock.now());
-  }
-
-  /** The pedal in free play between two moments on the clock, as the presses are. */
-  freePlayPedalBetween(fromMs: number, untilMs: number): readonly PedalDown[] {
-    return this.freePlayed.pedalBetween(fromMs, untilMs, this.deps.clock.now());
-  }
-
-  /** Whether anything played in free play is down now, or came up at or after a moment. */
-  freePlayedSince(ms: number): boolean {
-    return this.freePlayed.anythingSince(ms);
-  }
-
-  /**
-   * The beats of the click in free play heard between two moments on the
-   * clock, to be ruled across what was played as they were. What was heard
-   * before the first moment is let go of, as the presses are: whatever draws
-   * it has moved on past it.
-   */
-  freeClickBetween(fromMs: number, untilMs: number): readonly RuledMoment[] {
-    this.freeBeats = this.freeBeats.filter((beat) => beat.atMs >= fromMs);
-    return this.freeBeats.filter((beat) => beat.atMs <= untilMs);
-  }
-
-  /** Whether the click in free play is going, or a beat of it was heard at or after a moment. */
-  freeClickHeardSince(ms: number): boolean {
-    return this.clickingFreely || this.freeBeats.some((beat) => beat.atMs >= ms);
   }
 
   /**

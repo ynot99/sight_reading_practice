@@ -511,7 +511,7 @@ export class Solfege {
     // Heard, as it is asked: once, and again only when asked again.
     if (this.questionHeard !== question && exercise.namedByEar === true) {
       this.questionHeard = question;
-      this.host.runtime.controller.hearTheBarNamed(question.measureIndex);
+      this.host.runtime.controller.questions.hearTheBarNamed(question.measureIndex);
     }
     const answered = round.answered;
     const picked = answered?.picked ?? round.pickedSoFar;
@@ -610,7 +610,7 @@ export class Solfege {
     // Answered - the question still the one asked until it is moved on from - a bar heard goes on the page, to see what was heard.
     const asked = round.asking;
     if (round.answered !== null && asked !== null) {
-      this.host.runtime.controller.showTheBarNamed(asked.measureIndex);
+      this.host.runtime.controller.questions.showTheBarNamed(asked.measureIndex);
     }
     this.showTheQuestion();
     // Moved on from by itself only where it was right: a wrong answer waits,
@@ -633,7 +633,7 @@ export class Solfege {
   sayHowManyInARow(): void {
     const round = this.naming;
     const controller = this.host.runtime.controller;
-    const found = controller.openedExercise?.playedBack === undefined ? null : controller.questionsFoundInARow;
+    const found = controller.openedExercise?.playedBack === undefined ? null : controller.questions.foundInARow;
     const status = controller.session?.status;
     const run =
       round !== null
@@ -654,7 +654,7 @@ export class Solfege {
    */
   private moveOnFrom(round: NamingRound): void {
     if (round.next() && round.over) {
-      this.host.runtime.controller.recordTheRoundNamed(round.score);
+      this.host.runtime.controller.questions.recordTheRoundNamed(round.score);
     }
     this.showTheQuestion();
   }
@@ -825,7 +825,7 @@ export class Solfege {
       const heard = (event.target as Element | null)?.closest<HTMLElement>('[data-hear]');
       const asked = this.naming?.asking;
       if (heard !== null && heard !== undefined && asked !== null && asked !== undefined) {
-        this.host.runtime.controller.hearTheAnswerAs(asked.measureIndex, Number(heard.dataset['part']), heard.dataset['hear'] ?? '');
+        this.host.runtime.controller.questions.hearTheAnswerAs(asked.measureIndex, Number(heard.dataset['part']), heard.dataset['hear'] ?? '');
         return;
       }
       const again = (event.target as Element | null)?.closest('[data-another-round]');
@@ -849,10 +849,10 @@ export class Solfege {
     this.host.listen(this.host.el.scoreHearAgain, 'click', () => {
       const named = this.naming?.asking ?? null;
       if (named !== null && this.host.runtime.controller.openedExercise?.namedByEar === true) {
-        this.host.runtime.controller.hearTheBarNamed(named.measureIndex);
+        this.host.runtime.controller.questions.hearTheBarNamed(named.measureIndex);
         return;
       }
-      this.host.runtime.controller.hearTheQuestionAgain();
+      this.host.runtime.controller.questions.hearAgain();
     });
   }
 }

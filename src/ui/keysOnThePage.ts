@@ -266,7 +266,7 @@ export class KeysOnThePage {
   get inFreePlay(): boolean {
     const controller = this.host.runtime.controller;
     return (
-      controller.playsFreely &&
+      controller.freePlay.isTheFrame &&
       this.host.replay.replayRoll === null &&
       this.host.takesSheet.takeOnTheKeys === null &&
       !controller.isListening &&
@@ -281,15 +281,15 @@ export class KeysOnThePage {
     // Only here: during a run the name would be the score read out for the
     // reader.
     const named = controller.settings.circleNamesTheChord;
-    const chord = named ? controller.freePlayChord : null;
+    const chord = named ? controller.freePlay.chord : null;
     this.host.el.freeChord.textContent = chord ?? '';
     this.host.el.freeChord.hidden = chord === null;
     this.host.chordsBeside.showWhetherTheChordIsNamed();
-    const down = controller.freePlayKeysDown;
+    const down = controller.freePlay.keysDown;
     lightTheKeys(
       this.replayKeyboard,
       new Map<number, KeyLight>(down.map((midi) => [midi, 'heard'])),
-      controller.freePlayPedalDown,
+      controller.freePlay.pedalDown,
     );
     if (down.length > 0) {
       keepInView(this.replayKeyboard, Math.min(...down));

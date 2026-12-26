@@ -1,4 +1,4 @@
-import { FREE_CLICK_STEP_BPM, TEMPO_STEP_PERCENT } from '../application/PracticeController.js';
+import { FREE_CLICK_STEP_BPM, TEMPO_STEP_PERCENT } from '../application/pace.js';
 import { HOLD_MS } from '../shared/holding.js';
 import { handsAfterToggling, LEFT_HAND_STAFF, RIGHT_HAND_STAFF, handsPlaying, nextHand } from './handsPlaying.js';
 import type { AppView } from './AppView.js';
@@ -122,8 +122,8 @@ export class PaceAndSize {
     }
     // In free play the buttons are the click's tempo: there is no piece being
     // read there to play faster, and nothing to engrave again.
-    if (this.host.runtime.controller.playsFreely) {
-      this.host.runtime.controller.nudgeFreePlayBpm(deltaPercent > 0 ? FREE_CLICK_STEP_BPM : -FREE_CLICK_STEP_BPM);
+    if (this.host.runtime.controller.freePlay.isTheFrame) {
+      this.host.runtime.controller.freePlay.nudgeBpm(deltaPercent > 0 ? FREE_CLICK_STEP_BPM : -FREE_CLICK_STEP_BPM);
       this.host.syncControlsFromSettings();
       return;
     }
@@ -213,7 +213,7 @@ export class PaceAndSize {
       this.host.el.focusTempo.title = 'How fast the run is played back';
       return;
     }
-    if (this.host.runtime.controller.playsFreely) {
+    if (this.host.runtime.controller.freePlay.isTheFrame) {
       // The beat a minute as a score marks it, a crotchet and its number,
       // which fits where the percentage does: the row may not change size.
       const bpm = this.host.runtime.controller.settings.freePlayBpm;
@@ -307,7 +307,7 @@ export class PaceAndSize {
 
     // Held in free play, they step the click's tempo again and again: a bpm
     // at a time reaches any tempo, and a long way only by holding.
-    const repeats = (): boolean => this.host.runtime.controller.playsFreely;
+    const repeats = (): boolean => this.host.runtime.controller.freePlay.isTheFrame;
 
     this.holdToRepeat(this.host.el.focusSlower, () => this.nudgeTempo(-TEMPO_STEP_PERCENT), repeats);
 

@@ -174,7 +174,7 @@ describe('the keys under the page and the notes falling onto them', () => {
     element<HTMLButtonElement>('focus-modes').click();
     frameButton('free').click();
 
-    expect(runtime.controller.playsFreely).toBe(true);
+    expect(runtime.controller.freePlay.isTheFrame).toBe(true);
     expect(keys.hidden).toBe(false);
     expect(document.body.dataset['freePlay']).toBe('true');
 
@@ -239,7 +239,7 @@ describe('the keys under the page and the notes falling onto them', () => {
 
     // Out of free play, the keyboard goes with it and no key stays lit.
     frameButton('free').click();
-    expect(runtime.controller.playsFreely).toBe(false);
+    expect(runtime.controller.freePlay.isTheFrame).toBe(false);
     expect(keys.hidden).toBe(true);
     expect(document.body.dataset['freePlay']).toBeUndefined();
     expect(keys.querySelectorAll('[data-shade]')).toHaveLength(0);
@@ -288,26 +288,26 @@ describe('the keys under the page and the notes falling onto them', () => {
     // Two fingers, one on a white key and one on the black key inside another.
     touch('pointerdown', key(60), 1);
     touch('pointerdown', key(61), 2);
-    expect(runtime.controller.freePlayKeysDown).toEqual([60, 61]);
+    expect(runtime.controller.freePlay.keysDown).toEqual([60, 61]);
     expect(instrument.played.map((note) => note.midi)).toEqual([60, 61]);
     expect(element('free-chord').hidden).toBe(true);
 
     // Let go anywhere, the key that finger was on comes up.
     touch('pointerup', document.body, 1);
-    expect(runtime.controller.freePlayKeysDown).toEqual([61]);
+    expect(runtime.controller.freePlay.keysDown).toEqual([61]);
     // A finger that slides the row instead is let go of as the slide begins.
     touch('pointercancel', key(61), 2);
-    expect(runtime.controller.freePlayKeysDown).toEqual([]);
+    expect(runtime.controller.freePlay.keysDown).toEqual([]);
 
     // A key held as free play ends is let go of with it.
     touch('pointerdown', key(64), 3);
-    expect(runtime.controller.freePlayKeysDown).toEqual([64]);
+    expect(runtime.controller.freePlay.keysDown).toEqual([64]);
     frameButton('free').click();
     frameButton('free').click();
-    expect(runtime.controller.freePlayKeysDown).toEqual([]);
+    expect(runtime.controller.freePlay.keysDown).toEqual([]);
     // So back in free play the same key sounds again rather than reading as still down.
     touch('pointerdown', key(64), 4);
-    expect(runtime.controller.freePlayKeysDown).toEqual([64]);
+    expect(runtime.controller.freePlay.keysDown).toEqual([64]);
     touch('pointerup', key(64), 4);
   });
 
@@ -375,7 +375,7 @@ describe('the keys under the page and the notes falling onto them', () => {
       pointer('pointerdown', key(60), 1, 60);
       pointer('pointermove', key(60), 1, 60);
       pointer('pointermove', key(60), 1, 62);
-      expect(runtime.controller.freePlayKeysDown).toEqual([62]);
+      expect(runtime.controller.freePlay.keysDown).toEqual([62]);
       expect(instrument.played.map((note) => note.midi)).toEqual([60, 62]);
 
       // A second finger on a key the first slides over: the first leaves it,
@@ -383,16 +383,16 @@ describe('the keys under the page and the notes falling onto them', () => {
       pointer('pointerdown', key(64), 2, 64);
       pointer('pointermove', key(60), 1, 64);
       pointer('pointermove', key(60), 1, 65);
-      expect(runtime.controller.freePlayKeysDown).toEqual([64, 65]);
+      expect(runtime.controller.freePlay.keysDown).toEqual([64, 65]);
 
       // Off the keys, nothing sounds; back on, it plays again.
       pointer('pointermove', key(60), 1, 0);
-      expect(runtime.controller.freePlayKeysDown).toEqual([64]);
+      expect(runtime.controller.freePlay.keysDown).toEqual([64]);
       pointer('pointermove', key(60), 1, 67);
-      expect(runtime.controller.freePlayKeysDown).toEqual([64, 67]);
+      expect(runtime.controller.freePlay.keysDown).toEqual([64, 67]);
       pointer('pointerup', document.body, 1, 67);
       pointer('pointerup', document.body, 2, 64);
-      expect(runtime.controller.freePlayKeysDown).toEqual([]);
+      expect(runtime.controller.freePlay.keysDown).toEqual([]);
 
       // A row wider than its screen: a finger's slide moves the row, and the
       // key it went down on is all it plays.
@@ -400,17 +400,17 @@ describe('the keys under the page and the notes falling onto them', () => {
       expect(row.dataset['scrolls']).toBe('true');
       pointer('pointerdown', key(60), 3, 60);
       pointer('pointermove', key(60), 3, 62);
-      expect(runtime.controller.freePlayKeysDown).toEqual([60]);
+      expect(runtime.controller.freePlay.keysDown).toEqual([60]);
       pointer('pointerup', document.body, 3, 62);
       // The mouse slides the row along nothing, and plays.
       pointer('pointerdown', key(60), 4, 60, 'mouse');
       pointer('pointermove', document.body, 4, 62, 'mouse');
-      expect(runtime.controller.freePlayKeysDown).toEqual([62]);
+      expect(runtime.controller.freePlay.keysDown).toEqual([62]);
 
       // Out of free play a pointer still held plays nothing as it moves.
       frameButton('free').click();
       pointer('pointermove', document.body, 4, 64, 'mouse');
-      expect(runtime.controller.freePlayKeysDown).toEqual([]);
+      expect(runtime.controller.freePlay.keysDown).toEqual([]);
       expect(instrument.played.filter((note) => note.midi === 64)).toHaveLength(1);
       pointer('pointerup', document.body, 4, 64, 'mouse');
     } finally {

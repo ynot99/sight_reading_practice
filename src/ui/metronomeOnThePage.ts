@@ -70,11 +70,11 @@ export class MetronomeOnThePage {
    */
   describeMetronomeButton(settings: PracticeSettings): void {
     const controller = this.host.runtime.controller;
-    if (controller.playsFreely) {
+    if (controller.freePlay.isTheFrame) {
       // Free play has no run for the click to follow, so turning it off and
       // on is starting and stopping it; which of a tap and a hold does that
       // is the reader's one choice for both.
-      const going = controller.clicksFreely;
+      const going = controller.freePlay.isClicking;
       const beats = settings.freePlayBeats.length;
       const said =
         `Metronome ${going ? 'going' : 'stopped'}, ${String(settings.freePlayBpm)} bpm, ` +
@@ -130,8 +130,8 @@ export class MetronomeOnThePage {
     // off and on is starting and stopping it - from the button and from the
     // switch at the head of its sheet alike.
     const turnItOffOrOn = (): void => {
-      if (controller.playsFreely) {
-        controller.clickFreely(!controller.clicksFreely);
+      if (controller.freePlay.isTheFrame) {
+        controller.freePlay.click(!controller.freePlay.isClicking);
       } else {
         controller.updateSettings({ clickOn: !controller.settings.clickOn });
       }
@@ -189,24 +189,24 @@ export class MetronomeOnThePage {
     this.host.listen(this.host.el.metronomeOn, 'click', turnItOffOrOn);
 
     this.host.listen(this.host.el.freeBeatsFewer, 'click', () => {
-      controller.changeTheFreeBeats(-1);
+      controller.freePlay.changeTheBeats(-1);
       this.host.syncControlsFromSettings();
     });
     this.host.listen(this.host.el.freeBeatsMore, 'click', () => {
-      controller.changeTheFreeBeats(1);
+      controller.freePlay.changeTheBeats(1);
       this.host.syncControlsFromSettings();
     });
     // On the finger going down, which is the moment the beat is meant: a
     // click arrives on letting go, as much later as the finger rested. A
     // click with no pointer behind it is the keyboard's, and counts.
     const tapTheTempo = (): void => {
-      if (controller.tapTheFreeTempo() !== null) {
+      if (controller.freePlay.tapTheTempo() !== null) {
         this.host.syncControlsFromSettings();
       }
     };
     this.host.listen(this.host.el.freeTap, 'pointerdown', tapTheTempo);
     this.host.listen(this.host.el.freeFromScore, 'click', () => {
-      controller.takeTheFreeClickFromThePiece();
+      controller.freePlay.takeTheClickFromThePiece();
       this.host.syncControlsFromSettings();
     });
     this.host.listen(this.host.el.freeTap, 'click', (event) => {
@@ -222,7 +222,7 @@ export class MetronomeOnThePage {
       if (dot === null || dot === undefined || !Number.isInteger(index)) {
         return;
       }
-      controller.turnTheFreeBeat(index);
+      controller.freePlay.turnTheBeat(index);
       this.host.syncControlsFromSettings();
     });
   }
@@ -282,7 +282,7 @@ export class MetronomeOnThePage {
    * the score on the page, said before it is pressed.
    */
   describeTheFreeBeats(settings: PracticeSettings): void {
-    const fromThePiece = this.host.runtime.controller.theFreeClickOfThePiece();
+    const fromThePiece = this.host.runtime.controller.freePlay.clickOfThePiece();
     this.host.el.freeFromScore.title =
       fromThePiece === null
         ? 'Beat as the score on the page does'

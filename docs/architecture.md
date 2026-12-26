@@ -64,6 +64,8 @@ asks of the controller, and is handed only the ports it uses.
 | ---------------- | ----------- |
 | The plan a piece is learnt by, and the step it is at | `drillOfThePiece.ts` |
 | A run shown again on its page | `runShownAgain.ts` |
+| The questions of a Solfege round | `solfegeQuestions.ts` |
+| Playing with nothing asked, and its click | `freePlaying.ts` |
 | The survival bar, and the run it ends | `survivalHealth.ts` |
 | The rung the reader stands on, and the moves between rungs | `ladderMoves.ts` |
 | The rest owed after a long sitting | `restsOwed.ts` |

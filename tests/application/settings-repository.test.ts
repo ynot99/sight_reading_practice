@@ -7,7 +7,7 @@ import {
   encodePracticeSettings,
   type KnownIds,
 } from '../../src/application/SettingsRepository.js';
-import type { PracticeSettings } from '../../src/application/PracticeController.js';
+import type { PracticeSettings } from '../../src/application/practiceSettings.js';
 import { InMemorySettingsStore, type ISettingsStore } from '../../src/application/ports/ISettingsStore.js';
 import { volumeToGain } from '../../src/application/ports/IVolumeControl.js';
 import type { CloudFile, ICloudDrive } from '../../src/application/ports/ICloudDrive.js';

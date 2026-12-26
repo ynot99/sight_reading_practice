@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DARK_SYSTEM_THEMES, THEMES } from '../../src/application/PracticeController.js';
+import { DARK_SYSTEM_THEMES, THEMES } from '../../src/application/practiceSettings.js';
 import {
   DEFAULT_STORAGE_KEY,
   LocalStorageSettingsStore,

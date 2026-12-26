@@ -1,4 +1,4 @@
-import type { PracticeSettings } from '../application/PracticeController.js';
+import type { PracticeSettings } from '../application/practiceSettings.js';
 import type { RulerMark } from '../application/rhythmRuler.js';
 import type { BeatSound } from '../application/ports/IMetronome.js';
 import { HOLD_MS } from '../shared/holding.js';

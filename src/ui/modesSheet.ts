@@ -11,7 +11,7 @@ import { FREE_PLAY_MODE_ID } from '../application/modes/FreePlayFrame.js';
 import { BAR_MODE_ID } from '../application/modes/BarMode.js';
 import { NOTE_MODE_ID } from '../application/modes/NoteMode.js';
 import { WAIT_MODE_ID } from '../application/modes/WaitMode.js';
-import type { PracticeSettings } from '../application/PracticeController.js';
+import type { PracticeSettings } from '../application/practiceSettings.js';
 import { FRAME_ICON, FRAME_NAME, FRAME_SLUG } from './framesInWords.js';
 import type { AppView } from './AppView.js';
 

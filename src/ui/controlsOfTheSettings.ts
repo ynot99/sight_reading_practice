@@ -21,7 +21,7 @@ import {
   type MetronomeTap,
   type PlayedNoteDisplay,
   type Theme,
-} from '../application/PracticeController.js';
+} from '../application/practiceSettings.js';
 import { fillSelect } from './dom.js';
 import { traceTheStart } from '../shared/timeTheStart.js';
 import { CLICK_LABELS, CLICK_WHEN_LABELS } from './clickInWords.js';

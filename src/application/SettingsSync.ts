@@ -1,5 +1,5 @@
 import type { ICloudDrive } from './ports/ICloudDrive.js';
-import type { PracticeSettings } from './PracticeController.js';
+import type { PracticeSettings } from './practiceSettings.js';
 import type { SettingsRepository, SharedSettings } from './SettingsRepository.js';
 import type { SyncProgress } from './SyncProgress.js';
 

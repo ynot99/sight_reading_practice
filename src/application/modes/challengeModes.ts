@@ -1,4 +1,4 @@
-import type { PracticeSettings } from '../PracticeController.js';
+import type { PracticeSettings } from '../practiceSettings.js';
 import { FLOW_MODE_ID } from './FlowMode.js';
 import { FREE_PLAY_MODE_ID } from './FreePlayFrame.js';
 import { LISTEN_MODE_ID } from './ListenFrame.js';

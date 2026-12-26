@@ -1,4 +1,4 @@
-import type { PracticeSettings } from '../application/PracticeController.js';
+import type { PracticeSettings } from '../application/practiceSettings.js';
 import { HOLD_MS } from '../shared/holding.js';
 import { GRIP_PX, theGripOfAStretch, TAP_SLOP_PX } from './sketchEditing.js';
 import { RUN_ROLL_ID, SLICE_EDGE_MS } from './rollTiming.js';

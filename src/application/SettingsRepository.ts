@@ -1,6 +1,18 @@
 import { KeySignature, type KeyMode } from '../domain/model/KeySignature.js';
 import { TimeSignature } from '../domain/model/TimeSignature.js';
-import type { PracticeSettings } from './PracticeController.js';
+import {
+  type PracticeSettings,
+  KEYS_SHOWN,
+  METRONOME_TAPS,
+  DARK_SYSTEM_THEMES,
+  PLAYED_NOTE_DISPLAYS,
+  THEMES,
+  type DarkSystemTheme,
+  type KeysShown,
+  type MetronomeTap,
+  type PlayedNoteDisplay,
+  type Theme,
+} from './practiceSettings.js';
 import { RULER_DIVISIONS, type RulerDivision } from './rhythmRuler.js';
 import { SCORE_ORDER, WHAT_OPENS, type ScoreOrder, type WhatOpens } from './ScoreLibrary.js';
 import { PLAYBACK_GOES_ON, type PlaybackGoesOn } from './PiecesInTurn.js';
@@ -25,18 +37,6 @@ import {
   CLICK_NOTES_OF,
   type ClickNotesOf,
 } from './ports/IMetronome.js';
-import {
-  KEYS_SHOWN,
-  METRONOME_TAPS,
-  DARK_SYSTEM_THEMES,
-  PLAYED_NOTE_DISPLAYS,
-  THEMES,
-  type DarkSystemTheme,
-  type KeysShown,
-  type MetronomeTap,
-  type PlayedNoteDisplay,
-  type Theme,
-} from './PracticeController.js';
 import { SETTINGS_THE_MODES_WRITE } from './modes/challengeModes.js';
 
 /**

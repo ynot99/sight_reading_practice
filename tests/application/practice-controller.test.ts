@@ -5,11 +5,8 @@ import { theTransposition } from '../../src/domain/solfege/transposition.js';
 import { theMelodicDictation, theMelodicDictationNamed } from '../../src/domain/solfege/melodicDictation.js';
 import { theCadenceOfTheKey } from '../../src/domain/solfege/cadence.js';
 import { QUESTIONS_IN_A_ROUND, theIntervalsByEar, theIntervalsNamed, theIntervalsNamedByEar } from '../../src/domain/solfege/intervalsByEar.js';
-import {
-  PracticeController,
-  type PracticeControllerDependencies,
-  type PracticeSettings,
-} from '../../src/application/PracticeController.js';
+import { PracticeController, type PracticeControllerDependencies } from '../../src/application/PracticeController.js';
+import type { PracticeSettings } from '../../src/application/practiceSettings.js';
 import { FLOW_MODE_ID, FlowMode } from '../../src/application/modes/FlowMode.js';
 import { PracticeModeRegistry } from '../../src/application/modes/PracticeModeRegistry.js';
 import { BarMode, BAR_MODE_ID } from '../../src/application/modes/BarMode.js';

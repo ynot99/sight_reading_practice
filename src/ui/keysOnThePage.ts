@@ -1,4 +1,4 @@
-import { KEYS_SHOWN, type KeysShown } from '../application/PracticeController.js';
+import { KEYS_SHOWN, type KeysShown } from '../application/practiceSettings.js';
 import {
   drawTheKeyboard,
   keepInView,

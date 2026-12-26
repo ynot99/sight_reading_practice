@@ -1,4 +1,4 @@
-import { DARK_SYSTEM_THEMES, THEMES, type DarkSystemTheme, type Theme } from '../application/PracticeController.js';
+import { DARK_SYSTEM_THEMES, THEMES, type DarkSystemTheme, type Theme } from '../application/practiceSettings.js';
 import type { AppView } from './AppView.js';
 
 /**

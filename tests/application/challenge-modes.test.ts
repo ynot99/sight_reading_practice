@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PracticeSettings } from '../../src/application/PracticeController.js';
+import type { PracticeSettings } from '../../src/application/practiceSettings.js';
 import { BAR_MODE_ID } from '../../src/application/modes/BarMode.js';
 import {
   CHALLENGE_MODES,

@@ -1,7 +1,7 @@
 import type { DrawnFrom } from '../../domain/generation/IExerciseGenerator.js';
 import type { Writing } from '../../domain/generation/writing.js';
 import { DomainError } from '../../shared/errors.js';
-import type { PracticeSettings } from '../PracticeController.js';
+import type { PracticeSettings } from '../practiceSettings.js';
 import type { Grade } from './grades.js';
 
 /**

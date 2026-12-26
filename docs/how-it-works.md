@@ -92,3 +92,78 @@ Where to begin reading:
 2. `changeTheSketchShowing` in `src/ui/sketchShown.ts` - the door.
 3. `src/application/session/chordUnder.ts` - one whole rule in a small file:
    the button that writes a chord under the chosen notes.
+
+## A press, from the key to its verdict
+
+A piece is walked place by place. A place is everything struck at one moment,
+one note or a chord across both hands; in the code it is a `TimelineStep`.
+Every note a place asks for ends as Perfect, Good or Miss, and every press
+nobody asked for is Wrong.
+
+```mermaid
+flowchart TD
+    key["A key goes down"] --> struck["Its moment, less<br/>the Input delay"]
+    struck --> now{{"Owed at the place<br/>open now?"}}
+    now -- no --> next{{"Owed at the next,<br/>and nearer to it?"}}
+    next -- no --> before{{"Still owed at<br/>the one just gone?"}}
+    before -- no --> aside{{"A grace note, or<br/>the other hand's?"}}
+
+    now -- yes --> near{{"Within the<br/>note's window?"}}
+    next -- yes: kept until it opens --> near
+    before -- yes: given back to it --> near
+
+    subgraph verdicts["What became of it"]
+        perfect(["Perfect"])
+        good(["Good"])
+        miss(["Miss"])
+        wrong(["Wrong"])
+    end
+
+    near -- yes --> perfect
+    near -- no --> good
+    over["The place is over,<br/>a note still owed"] --> miss
+    aside -- no --> wrong
+    aside -- yes --> nothing["Counts for nothing"]
+
+    verdicts -- at once --> page["The mark on the<br/>page, the picture<br/>of the run"]
+    verdicts -- when the run ends --> report["PerformanceReport<br/>the counts<br/>and the grade"]
+    report --> history[("PracticeHistory<br/>kept in the browser")]
+
+    style perfect stroke:#2f9e5b,stroke-width:3px
+    style good stroke:#d9a400,stroke-width:3px
+    style miss stroke:#d64545,stroke-width:3px
+    style wrong stroke:#d64545,stroke-width:3px
+```
+
+- **The key says which note was meant, the time says how well.** So a right
+  note played late is not a wrong one: it goes to the note that wanted it, one
+  place back or one ahead, and no further.
+- **The window is worked out for each note**, in `perfectWindowMs`: 6% of a
+  beat, never under 40 ms, and never past a third of the way to the note
+  beside it. That is 60 ms either side for quarters at 60 beats a minute, and
+  40 ms from 90 up.
+- **The moment of a press is the keyboard's own**, not when the program got
+  round to it, and the Input delay is taken off once, before anything asks
+  about it.
+- **A frame decides when the music moves on, not what a press is worth.** Flow
+  in time goes on by itself, Wait each bar stands at the bar line and Wait each
+  note at the note. A press the music stood waiting for is the beat, and so
+  Perfect. Wait for me keeps no time at all: no press is kept for the next
+  place, and every right key is Perfect, except one struck ahead of the other
+  hand being heard where that is set to count.
+- **A chord is struck together.** Where the music keeps time and its notes come
+  further apart than the Chord window, 250 ms unless set otherwise, it begins
+  again from the later one. A chord written to be rolled is let off.
+- **A missed note is counted and not marked**, except where only the rhythm is
+  read: there any key will do, one tap is the whole chord, and a beat nobody
+  tapped is drawn.
+
+Where to begin reading:
+
+1. `src/domain/scoring/noteTiers.ts` - the window, and Perfect or Good: the
+   whole of it, a hundred lines.
+2. `src/domain/matching/ChordMatcher.ts` - which keys a place still wants.
+3. `src/application/modes/FlowMode.ts` - a press kept for the next place, and a
+   place whose time has run out.
+4. `judgeNote` in `src/application/session/PracticeSession.ts` - where the
+   last word is said, and told to the page.

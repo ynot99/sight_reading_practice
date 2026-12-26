@@ -1067,15 +1067,15 @@ describe('syncing with the drive', () => {
       expect(element('drive-status').textContent).toBe('Syncing…');
 
       // An empty folder: the score to send, the list written and the folder
-      // listed again, and the settings and the sketches as much as they can
-      // ask - one of twelve answered.
+      // listed again, and the settings, the sketches and the backup as much
+      // as they can ask - one of fourteen answered.
       rig.drive.list = list;
       answer([]);
       await vi.waitFor(() => {
         expect(button.dataset['syncMeasured']).toBe('true');
       });
-      expect(button.style.getPropertyValue('--sync-share')).toBe((1 / 12).toFixed(3));
-      expect(element('drive-status').textContent).toBe('Syncing… 8%');
+      expect(button.style.getPropertyValue('--sync-share')).toBe((1 / 14).toFixed(3));
+      expect(element('drive-status').textContent).toBe('Syncing… 7%');
 
       written();
       await vi.waitFor(() => {

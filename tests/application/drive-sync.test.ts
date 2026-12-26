@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DriveSync, SYNC_AFTER_QUIET_MS } from '../../src/application/DriveSync.js';
+import { BACKUP_WITHIN_MS, DriveSync, SYNC_AFTER_QUIET_MS } from '../../src/application/DriveSync.js';
 import type { StoredScoreSummary } from '../../src/application/ports/IScoreStore.js';
 import { InMemorySettingsStore } from '../../src/application/ports/ISettingsStore.js';
 import { SettingsRepository } from '../../src/application/SettingsRepository.js';
@@ -18,6 +18,7 @@ function device(scores: StoredScoreSummary[] = [], store = new InMemorySettingsS
   let now = 10_000;
   const shelf = [...scores];
   const sketches = { unsentSinceMs: null as number | null, open: [] as SketchLeftOpen[] };
+  const backup = { unsentSinceMs: null as number | null, changedAtMs: 0 };
   const sync = new DriveSync({
     library: {
       sync: () => Promise.resolve({ sent: 0, brought: 0, onlyOnTheDrive: [] }),
@@ -29,6 +30,15 @@ function device(scores: StoredScoreSummary[] = [], store = new InMemorySettingsS
         return Promise.resolve({ sent: 2, brought: 1, conflicts: 1, onTheDrive: [] });
       },
     },
+    device: {
+      sync: () => Promise.resolve([]),
+      get unsentSinceMs() {
+        return backup.unsentSinceMs;
+      },
+      get changedAtMs() {
+        return backup.changedAtMs;
+      },
+    },
     sketchesUnsentSinceMs: () => sketches.unsentSinceMs,
     scores: () => shelf,
     repository,
@@ -38,6 +48,7 @@ function device(scores: StoredScoreSummary[] = [], store = new InMemorySettingsS
     sync,
     shelf,
     sketches,
+    backup,
     repository,
     store,
     later: (ms: number) => {
@@ -45,6 +56,32 @@ function device(scores: StoredScoreSummary[] = [], store = new InMemorySettingsS
     },
   };
 }
+
+describe('what only the backup of this device carries', () => {
+  it('is due some minutes after its first change, however many come after', async () => {
+    const ipad = device();
+    await ipad.sync.sync();
+    expect(ipad.sync.dueAtMs).toBeNull();
+
+    ipad.backup.unsentSinceMs = 50_000;
+    ipad.backup.changedAtMs = 90_000;
+
+    expect(ipad.sync.dueAtMs).toBe(50_000 + BACKUP_WITHIN_MS);
+    // Another try is owed to a new change, this one among them.
+    expect(ipad.sync.latestChangeAtMs).toBe(90_000);
+    // And it asks for no press: it goes by itself.
+    expect(ipad.sync.hasSomethingToSync).toBe(false);
+  });
+
+  it('goes with what is due sooner', async () => {
+    const ipad = device();
+    await ipad.sync.sync();
+    ipad.backup.unsentSinceMs = 50_000;
+    ipad.shelf.push(kept('Shellwood', { savedAtMs: 60_000 }));
+
+    expect(ipad.sync.dueAtMs).toBe(60_000 + SYNC_AFTER_QUIET_MS);
+  });
+});
 
 describe('whether this device has something the drive has not', () => {
   it('has nothing right after a sync', async () => {

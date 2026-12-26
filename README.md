@@ -34,7 +34,7 @@ install.
 
 - Keeps what you play, so a good idea can be saved after you played it.
 - Syncs scores, sketches and settings between devices through your Google Drive,
-  if you connect it.
+  if you connect it, and keeps a backup of each device there.
 
 ![The sketch editor, with the chords of the key beside the notes](docs/sketch-editor.png)
 

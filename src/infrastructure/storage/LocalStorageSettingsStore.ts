@@ -1,5 +1,9 @@
 import type { ISettingsStore } from '../../application/ports/ISettingsStore.js';
+import type { WhatIsCounted } from '../../application/DeviceBackup.js';
 import {
+  howManyReadings,
+  howManySketches,
+  howManyTakes,
   plansTogether,
   readingsTogether,
   sketchesTogether,
@@ -36,6 +40,14 @@ export const SKETCH_VERSIONS_STORAGE_KEY = 'sight-reading-practice/sketch-versio
 export const DRILL_STORAGE_KEY = 'sight-reading-practice/drill';
 
 /**
+ * Which backup on the drive is this device's own: see `DeviceBackup`.
+ *
+ * Not among those a backup carries, and so not named as they are: put back on
+ * another device, it would have two of them write one file.
+ */
+export const THIS_DEVICE_KEY = 'sight-reading-practice/this-device';
+
+/**
  * Everything this application keeps between visits, by the key it lives at.
  *
  * Named once, because the backup is what stands between a reader and a
@@ -68,6 +80,16 @@ export const PUT_TOGETHER: ReadonlyMap<string, PutTogether> = new Map([
   [SKETCH_VERSIONS_STORAGE_KEY, versionsTogether],
   [DRILL_STORAGE_KEY, plansTogether],
 ]);
+
+/** What a reader would miss, by the key it is kept at, in the order it is said. */
+export const COUNTED: ReadonlyMap<string, WhatIsCounted> = new Map<string, WhatIsCounted>([
+  [TAKES_STORAGE_KEY, { thing: 'recording', howMany: howManyTakes }],
+  [HISTORY_STORAGE_KEY, { thing: 'reading', howMany: howManyReadings }],
+  [SKETCHES_STORAGE_KEY, { thing: 'sketch', things: 'sketches', howMany: howManySketches }],
+]);
+
+/** The keys whose contents change while the page is only open: the time spent, and the settings, which are synced on their own. */
+export const PASSING_KEYS: ReadonlySet<string> = new Set([DEFAULT_STORAGE_KEY, TIME_STORAGE_KEY]);
 
 /**
  * Settings kept in the browser, on this device only.

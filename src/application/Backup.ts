@@ -133,7 +133,8 @@ export class BackupService {
     this.reread = dependencies.reread;
   }
 
-  async create(): Promise<BackupDocument> {
+  /** All but the scores, which are the bulk of it and which the drive has already. */
+  shelves(): BackupDocument {
     const stores: Record<string, unknown> = {};
     for (const [key, store] of this.stores) {
       const value = store.read();
@@ -141,7 +142,16 @@ export class BackupService {
         stores[key] = value;
       }
     }
+    return {
+      kind: BACKUP_KIND,
+      version: BACKUP_VERSION,
+      savedAtMs: this.clock.now(),
+      stores,
+      scores: [],
+    };
+  }
 
+  async create(): Promise<BackupDocument> {
     const summaries = await this.scoreStore.list();
     const scores: StoredScore[] = [];
     for (const summary of summaries) {
@@ -151,13 +161,7 @@ export class BackupService {
       }
     }
 
-    return {
-      kind: BACKUP_KIND,
-      version: BACKUP_VERSION,
-      savedAtMs: this.clock.now(),
-      stores,
-      scores,
-    };
+    return { ...this.shelves(), scores };
   }
 
   /**

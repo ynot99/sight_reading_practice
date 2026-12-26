@@ -223,17 +223,20 @@ export class GoogleDrive implements ICloudDrive, ICodeSignIn {
     do {
       const query = new URLSearchParams({
         q: `'${folder}' in parents and trashed=false`,
-        fields: 'nextPageToken,files(id,name)',
+        fields: 'nextPageToken,files(id,name,modifiedTime)',
         pageSize: '1000',
       });
       if (page !== undefined) {
         query.set('pageToken', page);
       }
       const found = (await (await this.call(`${API}/files?${query.toString()}`)).json()) as {
-        readonly files?: readonly CloudFile[];
+        readonly files?: readonly { readonly id: string; readonly name: string; readonly modifiedTime?: string }[];
         readonly nextPageToken?: string;
       };
-      files.push(...(found.files ?? []).map(({ id, name }) => ({ id, name })));
+      for (const { id, name, modifiedTime } of found.files ?? []) {
+        const modifiedAtMs = Date.parse(modifiedTime ?? '');
+        files.push({ id, name, ...(Number.isNaN(modifiedAtMs) ? {} : { modifiedAtMs }) });
+      }
       page = found.nextPageToken;
     } while (page !== undefined);
     return files;

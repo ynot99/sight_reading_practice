@@ -72,6 +72,8 @@ export function theElementsOfThePage(doc: Document) {
     driveOnly: requireElement<HTMLUListElement>(doc, 'drive-only'),
     driveSketches: requireElement<HTMLUListElement>(doc, 'drive-sketches'),
     driveSketchesSaid: requireElement<HTMLElement>(doc, 'drive-sketches-said'),
+    driveDevices: requireElement<HTMLUListElement>(doc, 'drive-devices'),
+    driveDevicesSaid: requireElement<HTMLElement>(doc, 'drive-devices-said'),
     offerToSync: requireElement<HTMLInputElement>(doc, 'offer-to-sync'),
     yourName: requireElement<HTMLInputElement>(doc, 'your-name'),
     settingsSearch: requireElement<HTMLInputElement>(doc, 'settings-search'),

@@ -2,6 +2,8 @@
 export interface CloudFile {
   readonly id: string;
   readonly name: string;
+  /** When it was last written, where the drive says. */
+  readonly modifiedAtMs?: number;
 }
 
 /**

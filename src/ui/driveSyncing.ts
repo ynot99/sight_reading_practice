@@ -4,7 +4,7 @@ import type { SettingsSyncOutcome } from '../application/SettingsSync.js';
 import { howHardItIs } from '../application/ScoreLibrary.js';
 import type { DriveScore } from '../application/LibrarySync.js';
 import type { SyncProgressShown } from '../application/SyncProgress.js';
-import { LOOK_ICON } from './icons.js';
+import { BRING_HERE_ICON, LOOK_ICON, TRASH_ICON } from './icons.js';
 import { countOf, howMuchIsWritten } from './inWords.js';
 import { anIconButton } from './dom.js';
 import type { AppView } from './AppView.js';
@@ -52,15 +52,9 @@ function scoresAndSketches(scores: number, sketches: number): string {
     .join(' and ');
 }
 
-/** An arrow down onto a line: what the drive has, brought down to this device. */
-const BRING_HERE_ICON = 'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z';
-
 /** A device with a cross on it: taken off this device, the drive keeping its own. */
 const TAKE_OFF_THIS_DEVICE_ICON =
   'M13 8.2l-1-1-4 4-4-4-1 1 4 4-4 4 1 1 4-4 4 4 1-1-4-4 4-4zM19 1H9c-1.1 0-2 .9-2 2v3h2V4h10v16H9v-2H7v3c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2z';
-
-/** A bin, as the drawing's own Delete is drawn. */
-const TRASH_ICON = 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z';
 
 /**
  * What syncing with the drive asks of the view: its elements and the
@@ -71,6 +65,7 @@ const TRASH_ICON = 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-
 export type TheViewOfTheSync = Pick<
   AppView,
   | 'chordsBeside'
+  | 'deviceBackups'
   | 'doc'
   | 'drawingShown'
   | 'el'
@@ -194,7 +189,7 @@ export class DriveSyncing {
         }
         return sketch.id;
       };
-      const { library, settings, sketches } = await this.host.runtime.driveSync.sync((shown) => {
+      const { library, settings, sketches, backups } = await this.host.runtime.driveSync.sync((shown) => {
         this.showHowFarTheSyncHasGot(shown);
       }, open);
       if (sketches.brought > 0) {
@@ -204,6 +199,7 @@ export class DriveSyncing {
       this.scoresOnlyOnTheDrive = library.onlyOnTheDrive;
       this.showWhatOnlyTheDriveHas();
       this.sketchesOnTheDrive = sketches.onTheDrive;
+      this.host.deviceBackups.show(backups);
       this.host.scoreShelf.renderScores();
       this.host.sketchesList.renderSketches();
       // Chords kept on another device are in the drawer, if it is open.
@@ -376,8 +372,8 @@ export class DriveSyncing {
   }
 
   /**
-   * Presses the Sync button `SYNC_AFTER_QUIET_MS` after the last change, where it is
-   * standing and can.
+   * Syncs by itself once it is due - `SYNC_AFTER_QUIET_MS` after the last
+   * change, as if the button were pressed - where it may.
    *
    * Set from the moment of the change rather than from whenever this is
    * asked, so being asked again - which the clock does every few seconds -
@@ -399,11 +395,28 @@ export class DriveSyncing {
         // Whether it may is asked when it is due and not before: a run may
         // have begun, or Google's hour run out, in the half minute between.
         this.standTheSyncButton();
-        if (!this.host.el.scoreSync.hidden && this.host.el.scoreSync.dataset['sync'] === 'on-its-own') {
+        if (this.maySyncUnasked()) {
           void this.syncWithTheDrive();
         }
       },
       Math.max(0, due - Date.now()),
+    );
+  }
+
+  /**
+   * Whether a sync that is due may go without a press: asked for in the
+   * settings, between runs, let in by Google without asking, and not on a
+   * change it has already failed on. Asked of these and not of the button,
+   * which does not stand for this device's backup alone.
+   */
+  private maySyncUnasked(): boolean {
+    return (
+      this.host.runtime.controller.settings.offerToSync &&
+      !this.host.transport.isPlaying &&
+      !this.host.runtime.controller.isListening &&
+      !this.syncing &&
+      this.host.runtime.cloudDrive.signedIn &&
+      this.failedOnThisChange() === null
     );
   }
 

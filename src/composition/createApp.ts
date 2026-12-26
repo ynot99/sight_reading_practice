@@ -46,6 +46,8 @@ import { SketchLibrary } from '../application/SketchLibrary.js';
 import { SketchVersions } from '../application/SketchVersions.js';
 import { TakePlayer } from '../application/TakePlayer.js';
 import { BackupService } from '../application/Backup.js';
+import { ChangesHere } from '../application/ChangesHere.js';
+import { DeviceBackup } from '../application/DeviceBackup.js';
 import { ScoreLibrary } from '../application/ScoreLibrary.js';
 import {
   IndexedDbScoreStore,
@@ -53,6 +55,7 @@ import {
 } from '../infrastructure/storage/IndexedDbScoreStore.js';
 import { openShelf, openShelfDatabase, type ShelfDatabase } from '../infrastructure/storage/DatabaseShelf.js';
 import { GoogleDrive, loadGoogleIdentity } from '../infrastructure/cloud/GoogleDrive.js';
+import { theNameOfThisDevice } from '../infrastructure/cloud/nameOfThisDevice.js';
 import { LibrarySync } from '../application/LibrarySync.js';
 import { SettingsSync } from '../application/SettingsSync.js';
 import { DriveSync } from '../application/DriveSync.js';
@@ -85,14 +88,17 @@ import { PracticeLadder } from '../application/ladder/PracticeLadder.js';
 import { BUILT_IN_GRADES } from '../application/ladder/grades.js';
 import { BUILT_IN_LADDER } from '../application/ladder/ladderSteps.js';
 import {
+  COUNTED,
   DEFAULT_STORAGE_KEY,
   DRILL_STORAGE_KEY,
   HISTORY_STORAGE_KEY,
   KEPT_STORAGE_KEYS,
+  PASSING_KEYS,
   PUT_TOGETHER,
   SKETCHES_STORAGE_KEY,
   SKETCH_VERSIONS_STORAGE_KEY,
   TAKES_STORAGE_KEY,
+  THIS_DEVICE_KEY,
   TIME_STORAGE_KEY,
   LocalStorageSettingsStore,
   browserStorage,
@@ -224,6 +230,8 @@ export interface AppRuntime {
   /** Keeps the library the same on every device, through that folder. */
   readonly librarySync: LibrarySync;
   readonly sketchSync: SketchSync;
+  /** What only this device keeps, kept on the drive as well. */
+  readonly deviceBackup: DeviceBackup;
   /** The library and the settings together, and whether there is anything to send. */
   readonly driveSync: DriveSync;
   /** Scores kept between visits, so a file is chosen from the disk once. */
@@ -427,22 +435,28 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
   const disposeKnob = volumeKnob.listenTo(midi);
   const metronomeKnob = new ControlBinding();
   const disposeMetronomeKnob = metronomeKnob.listenTo(midi);
-  const takeStore =
-    options.takeStore ?? new LocalStorageSettingsStore(browserStorage(), TAKES_STORAGE_KEY);
+  // What only this device keeps, each change of it noticed: see `DeviceBackup`.
+  const changesHere = new ChangesHere(() => Date.now());
+  const takeStore = changesHere.watching(
+    options.takeStore ?? new LocalStorageSettingsStore(browserStorage(), TAKES_STORAGE_KEY),
+  );
   const takes = new TakeLibrary(takeStore);
   takes.load();
   const takeOnOffer = new TakeOnOffer(recorder, takes, () => Date.now());
-  const sketchStore =
-    options.sketchStore ?? new LocalStorageSettingsStore(browserStorage(), SKETCHES_STORAGE_KEY);
-  const sketchVersionStore =
-    options.sketchVersionStore ?? new LocalStorageSettingsStore(browserStorage(), SKETCH_VERSIONS_STORAGE_KEY);
+  const sketchStore = changesHere.watching(
+    options.sketchStore ?? new LocalStorageSettingsStore(browserStorage(), SKETCHES_STORAGE_KEY),
+  );
+  const sketchVersionStore = changesHere.watching(
+    options.sketchVersionStore ?? new LocalStorageSettingsStore(browserStorage(), SKETCH_VERSIONS_STORAGE_KEY),
+  );
   const sketchVersions = new SketchVersions(sketchVersionStore, () => Date.now());
   sketchVersions.load();
   const sketches = new SketchLibrary(sketchStore, () => Date.now(), sketchVersions);
   sketches.load();
 
-  const historyStore =
-    options.historyStore ?? new LocalStorageSettingsStore(browserStorage(), HISTORY_STORAGE_KEY);
+  const historyStore = changesHere.watching(
+    options.historyStore ?? new LocalStorageSettingsStore(browserStorage(), HISTORY_STORAGE_KEY),
+  );
   const history = new PracticeHistory(historyStore);
   history.load();
 
@@ -451,8 +465,9 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
   const timeToday = new TimeToday(timeStore);
   timeToday.load();
 
-  const drillStore =
-    options.drillStore ?? new LocalStorageSettingsStore(browserStorage(), DRILL_STORAGE_KEY);
+  const drillStore = changesHere.watching(
+    options.drillStore ?? new LocalStorageSettingsStore(browserStorage(), DRILL_STORAGE_KEY),
+  );
   const drillProgress = new DrillProgress(drillStore);
   drillProgress.load();
 
@@ -574,9 +589,22 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
     settings.savePractice(current, Date.now());
   });
   const sketchSync = new SketchSync({ drive: cloudDrive, sketches });
+  const deviceBackup = new DeviceBackup({
+    drive: cloudDrive,
+    backup,
+    memory: new LocalStorageSettingsStore(browserStorage(), THIS_DEVICE_KEY),
+    changes: changesHere,
+    device: theNameOfThisDevice(typeof navigator === 'undefined' ? { userAgent: '' } : navigator),
+    newId: () => Math.random().toString(36).slice(2, 8).padEnd(6, '0'),
+    counted: COUNTED,
+    settingsKey: DEFAULT_STORAGE_KEY,
+    passing: PASSING_KEYS,
+    now: () => Date.now(),
+  });
   const driveSync = new DriveSync({
     library: librarySync,
     sketches: sketchSync,
+    device: deviceBackup,
     sketchesUnsentSinceMs: () => sketches.unsentSinceMs,
     settings: new SettingsSync({
       drive: cloudDrive,
@@ -605,6 +633,7 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
     codeSignIn: cloudDrive,
     librarySync,
     sketchSync,
+    deviceBackup,
     driveSync,
     volumeKnob,
     metronomeKnob,

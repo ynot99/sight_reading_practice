@@ -34,6 +34,15 @@ import { SketchVersions } from '../../src/application/SketchVersions.js';
 import { TakeOnOffer } from '../../src/application/TakeOnOffer.js';
 import { TakePlayer } from '../../src/application/TakePlayer.js';
 import { BackupService } from '../../src/application/Backup.js';
+import { ChangesHere } from '../../src/application/ChangesHere.js';
+import { DeviceBackup } from '../../src/application/DeviceBackup.js';
+import {
+  COUNTED,
+  DEFAULT_STORAGE_KEY,
+  PASSING_KEYS,
+  PUT_TOGETHER,
+  TAKES_STORAGE_KEY,
+} from '../../src/infrastructure/storage/LocalStorageSettingsStore.js';
 import { ScoreLibrary } from '../../src/application/ScoreLibrary.js';
 import { InMemoryScoreStore } from '../../src/application/ports/IScoreStore.js';
 import { TimeToday } from '../../src/application/TimeToday.js';
@@ -325,7 +334,9 @@ export function createRig(
   volumeKnob.listenTo(midi);
   const metronomeKnob = new ControlBinding();
   metronomeKnob.listenTo(midi);
-  const takes = new TakeLibrary(new InMemorySettingsStore());
+  const changesHere = new ChangesHere(() => Date.now());
+  const takeStore = changesHere.watching(new InMemorySettingsStore());
+  const takes = new TakeLibrary(takeStore);
   const sketchVersions = new SketchVersions(new InMemorySettingsStore(), () => Date.now());
   const sketches = new SketchLibrary(new InMemorySettingsStore(), () => Date.now(), sketchVersions);
   const takeOnOffer = new TakeOnOffer(recorder, takes, () => Date.now());
@@ -394,11 +405,17 @@ export function createRig(
 
   const takePlayer = new TakePlayer({ instrument, clock });
   const backup = new BackupService({
-    stores: new Map([['settings', store]]),
-    together: new Map(),
+    stores: new Map([
+      [DEFAULT_STORAGE_KEY, store],
+      [TAKES_STORAGE_KEY, takeStore],
+    ]),
+    together: PUT_TOGETHER,
     scoreStore,
     clock,
-    reread: () => scores.load(),
+    reread: async () => {
+      takes.load();
+      await scores.load();
+    },
   });
 
   // Its own, so a test can put readings in it and see them listed.
@@ -426,9 +443,23 @@ export function createRig(
   const trail = new HeldTrail();
   const librarySync = new LibrarySync({ drive, store: scoreStore, reload: () => scores.load() });
   const sketchSync = new SketchSync({ drive, sketches });
+  let devices = 0;
+  const deviceBackup = new DeviceBackup({
+    drive,
+    backup,
+    memory: new InMemorySettingsStore(),
+    changes: changesHere,
+    device: 'iPad',
+    newId: () => `made${String((devices += 1))}`,
+    counted: COUNTED,
+    settingsKey: DEFAULT_STORAGE_KEY,
+    passing: PASSING_KEYS,
+    now: () => Date.now(),
+  });
   const driveSync = new DriveSync({
     library: librarySync,
     sketches: sketchSync,
+    device: deviceBackup,
     sketchesUnsentSinceMs: () => sketches.unsentSinceMs,
     settings: new SettingsSync({
       drive,
@@ -459,6 +490,7 @@ export function createRig(
     codeSignIn: drive,
     librarySync,
     sketchSync,
+    deviceBackup,
     driveSync,
     volumeKnob,
     metronomeKnob,

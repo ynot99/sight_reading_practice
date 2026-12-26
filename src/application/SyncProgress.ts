@@ -17,7 +17,7 @@ export interface SyncProgressShown {
  * nearly to its end in a moment and left it there while the drive was
  * written. How many there will be is known only once the drive's list of
  * scores has been read, so until then there is no measure, and what comes
- * after that list - the settings and the sketches - is held back as the most
+ * after that list - the settings, the sketches, the backup - is held back as the most
  * it can take and given back as each request turns out not to be needed.
  * So the share answered only grows, but where another device writes the
  * sketches meanwhile and the sync is settled again, or a document the

@@ -92,7 +92,7 @@ that list is the place to start reading one.
 | **Lists** |  |
 | The scores, and what is put on the stand | `scoreShelf.ts`, `filesOpened.ts` |
 | The recordings, and the sketches | `takesSheet.ts`, `sketchesList.ts`, `sketchVersionsSheet.ts`, `pageWrittenDown.ts`, `playingAsAFile.ts` |
-| Syncing with the drive | `driveSyncing.ts`, `drivesNewerCopy.ts` |
+| Syncing with the drive | `driveSyncing.ts`, `drivesNewerCopy.ts`, `deviceBackups.ts` |
 | **The MIDI editor and viewer** |  |
 | What is shown, drawn and played | `drawingShown.ts`, `drawingOnTheScreen.ts`, `playingTheDrawing.ts`, `musicOfTheDrawing.ts` |
 | Moving over the drawing | `pointerOnTheDrawing.ts`, `rollNavigation.ts`, `rollScroller.ts` |

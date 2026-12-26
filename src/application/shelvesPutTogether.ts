@@ -8,6 +8,8 @@
  *
  * The settings are not among them: there is one answer to which level a
  * reader is on, and it is one of the two, not both.
+ *
+ * And how many there are of what a reader would miss, for saying so.
  */
 
 /** A shelf of this device's with what another copy of it has besides. */
@@ -106,6 +108,22 @@ export const versionsTogether: PutTogether = bothOf((here, there) => {
     ),
   };
 });
+
+/** How many recordings a shelf of them holds. */
+export function howManyTakes(shelf: unknown): number {
+  return listOf(under(shelf, 'takes')).length;
+}
+
+/** How many readings a shelf of them holds, of every passage. */
+export function howManyReadings(shelf: unknown): number {
+  const passages = under(shelf, 'passages');
+  return isRecord(passages) ? Object.values(passages).reduce<number>((sum, readings) => sum + listOf(readings).length, 0) : 0;
+}
+
+/** How many sketches a shelf of them holds. */
+export function howManySketches(shelf: unknown): number {
+  return listOf(under(shelf, 'sketches')).length;
+}
 
 /** The time of each day: the longer of the two and not their sum, which would grow each time it was put back. */
 export const timeTogether: PutTogether = bothOf((here, there) => ({

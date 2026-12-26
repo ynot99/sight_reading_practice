@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { BackupService } from '../../src/application/Backup.js';
+import { ChangesHere } from '../../src/application/ChangesHere.js';
+import { DeviceBackup } from '../../src/application/DeviceBackup.js';
 import { DriveSync } from '../../src/application/DriveSync.js';
 import { LibrarySync } from '../../src/application/LibrarySync.js';
 import type { CloudFile, ICloudDrive } from '../../src/application/ports/ICloudDrive.js';
@@ -7,9 +10,11 @@ import { InMemorySettingsStore } from '../../src/application/ports/ISettingsStor
 import { SettingsRepository } from '../../src/application/SettingsRepository.js';
 import { SettingsSync } from '../../src/application/SettingsSync.js';
 import { SketchLibrary } from '../../src/application/SketchLibrary.js';
+import { howManyTakes } from '../../src/application/shelvesPutTogether.js';
 import { SKETCHES_FILE, SketchSync } from '../../src/application/SketchSync.js';
 import type { SyncProgressShown } from '../../src/application/SyncProgress.js';
 import type { MidiFileEvent } from '../../src/domain/midi/MidiFile.js';
+import { ManualClock } from '../../src/infrastructure/testing/ManualClock.js';
 
 const KNOWN = { presetIds: [], modeIds: [], rhythmProfileIds: [] };
 
@@ -92,7 +97,27 @@ async function device(drive: FolderDrive, scores: StoredScore[] = []) {
   const repository = new SettingsRepository(new InMemorySettingsStore(), KNOWN);
   repository.load();
   const sketches = new SketchLibrary(new InMemorySettingsStore(), () => 1_000);
+  const takes = new InMemorySettingsStore();
+  const backup = new DeviceBackup({
+    drive,
+    backup: new BackupService({
+      stores: new Map([['takes', takes]]),
+      together: new Map(),
+      scoreStore: store,
+      clock: new ManualClock(50_000),
+      reread: () => Promise.resolve(),
+    }),
+    memory: new InMemorySettingsStore(),
+    changes: new ChangesHere(() => 50_000),
+    device: 'iPad',
+    newId: () => 'made1',
+    counted: new Map([['takes', { thing: 'recording', howMany: howManyTakes }]]),
+    settingsKey: 'settings',
+    passing: new Set(),
+    now: () => 50_000,
+  });
   const sync = new DriveSync({
+    device: backup,
     library: new LibrarySync({ drive, store, reload: () => Promise.resolve() }),
     settings: new SettingsSync({ drive, settings: repository, apply: () => undefined }),
     sketches: new SketchSync({ drive, sketches }),
@@ -105,6 +130,7 @@ async function device(drive: FolderDrive, scores: StoredScore[] = []) {
     store,
     repository,
     sketches,
+    takes,
     /** Syncs, and gives back every word of how far it had got, beside the requests the drive had by then. */
     async sync(): Promise<{ shown: SyncProgressShown; requests: number }[]> {
       const told: { shown: SyncProgressShown; requests: number }[] = [];
@@ -147,14 +173,16 @@ describe('how far a sync has got, in requests to the drive', () => {
     const pc = await device(drive, [score('Clair de Lune'), score('Gymnopédie')]);
     pc.repository.adoptSettings({ values: { ...pc.repository.sharedSettings().values, tempoPercent: 70 }, changedAtMs: 5_000 });
     pc.sketches.begin({ events: PLAYED, beats: [] }, 'Idea', 1);
+    pc.takes.write({ takes: [{ id: 'one' }] });
 
     // Into an empty folder: listed, two scores and the list written, listed
     // again; the settings listed and written; the sketches listed, listed
-    // again just before they are written, and written. Nothing to read.
+    // again just before they are written, and written; the backup of the
+    // device listed and written. Nothing to read.
     let before = drive.requests;
     let told = await pc.sync();
-    expect(drive.requests - before).toBe(10);
-    expectHonest(told, 10);
+    expect(drive.requests - before).toBe(12);
+    expectHonest(told, 12);
 
     // A second device holding an older copy of one score: its document brought.
     const ipad = await device(drive, [score('Clair de Lune', { savedAtMs: 500 })]);
@@ -167,7 +195,7 @@ describe('how far a sync has got, in requests to the drive', () => {
     before = drive.requests;
     told = await pc.sync();
     expectHonest(told, drive.requests - before);
-    expect(drive.requests - before).toBe(8);
+    expect(drive.requests - before).toBe(9);
   });
 
   it('measures a document the list names and the folder no longer holds', async () => {

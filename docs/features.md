@@ -603,6 +603,29 @@ on export, for the same reason an `Exercise` and not its MusicXML is what this
 project keeps. Nothing is quantised: free playing has no tempo to discover, and
 a guess that moved the notes would not be a capture.
 
+## A backup of each device
+
+Scores, sketches and settings are the same on every device through the reader's
+own Google Drive. The recordings, the readings and the plans of pieces are of
+the device they were made on, and a browser may clear what a site keeps: Safari
+does it after a week unvisited.
+
+So each device has a file of its own on the drive, named for what it is and a
+word it made up for itself - *Backup of iPad (k3f9x2)* - with all it keeps but
+the scores, which are there already and are most of the size. It goes with every
+sync that finds it changed, and by itself within five minutes of the first
+change, between runs.
+
+A cleared device must not write its emptiness over its own backup. The word goes
+with everything else, so a cleared device begins a file of its own; and where
+the word is left and the shelves come up empty, or with less than half of what
+was sent, a new file is begun as well.
+
+Putting one back adds what is missing and takes nothing away: what both have
+stays as it is here, and doing it twice adds nothing. The settings come only
+from a device of the same kind, since a volume or a delay is of the iPad it was
+set on.
+
 ## Seeing what you played
 
 Each press is drawn over the engraving at the pitch actually struck: a green

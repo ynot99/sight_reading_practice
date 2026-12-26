@@ -1,3 +1,4 @@
+import { DEVICE_REQUESTS_AT_MOST, type BackupOnTheDrive, type DeviceBackup } from './DeviceBackup.js';
 import type { LibrarySync, SyncOutcome } from './LibrarySync.js';
 import type { StoredScoreSummary } from './ports/IScoreStore.js';
 import type { SettingsRepository } from './SettingsRepository.js';
@@ -17,16 +18,29 @@ import { SyncProgress, type SyncProgressShown } from './SyncProgress.js';
  */
 export const SYNC_AFTER_QUIET_MS = 10_000;
 
+/**
+ * How long after the first change to what only the backup carries it is sent.
+ *
+ * Every reading is such a change, and the backup is a megabyte or two: sent
+ * after each, it would go up between any two runs. Told from the first change
+ * and not from the last, or a reader who never rests would never be backed up.
+ */
+export const BACKUP_WITHIN_MS = 5 * 60_000;
+
 export interface DriveSyncOutcome {
   readonly library: SyncOutcome;
   readonly settings: SettingsSyncOutcome;
   readonly sketches: SketchSyncOutcome;
+  /** The backups the drive has, this device's among them. */
+  readonly backups: readonly BackupOnTheDrive[];
 }
 
 export interface DriveSyncDependencies {
   readonly library: Pick<LibrarySync, 'sync'>;
   readonly settings: Pick<SettingsSync, 'sync'>;
   readonly sketches: Pick<SketchSync, 'sync'>;
+  /** This device's backup, which goes last: a sync changes what is in it. */
+  readonly device: Pick<DeviceBackup, 'sync' | 'unsentSinceMs' | 'changedAtMs'>;
   /** When the sketches were last changed here with the drive not yet told, or `null`: see `SketchLibrary.unsentSinceMs`. */
   readonly sketchesUnsentSinceMs: () => number | null;
   /** The scores kept here, as they stand. */
@@ -61,33 +75,45 @@ export class DriveSync {
    * in requests to the drive: see `SyncProgress`.
    */
   async sync(tell?: (shown: SyncProgressShown) => void, openSketch: SketchLeftOpen = null): Promise<DriveSyncOutcome> {
-    // The library is synced first, and the settings and the sketches after
-    // it are held back for until it knows how much it will ask.
-    const progress =
-      tell === undefined ? undefined : new SyncProgress(tell, SETTINGS_REQUESTS_AT_MOST + SKETCH_REQUESTS_AT_MOST);
+    // The library is synced first, and what comes after it is held back for
+    // until it knows how much it will ask.
+    const after = SETTINGS_REQUESTS_AT_MOST + SKETCH_REQUESTS_AT_MOST + DEVICE_REQUESTS_AT_MOST;
+    const progress = tell === undefined ? undefined : new SyncProgress(tell, after);
     const library = await this.deps.library.sync(progress);
     const settings = await this.deps.settings.sync(progress);
     const sketches = await this.deps.sketches.sync(openSketch, progress);
+    const backups = await this.deps.device.sync(progress);
     // At least as late as anything now here: a score brought from a device
     // whose clock runs ahead would otherwise look like a change made since.
     this.deps.repository.rememberTheSync(Math.max(this.deps.now(), this.latestChange()));
-    return { library, settings, sketches };
+    return { library, settings, sketches, backups };
   }
 
   /**
    * When a sync nobody pressed for is due: `SYNC_AFTER_QUIET_MS` after the last change
-   * here, and every change puts it off again. `null` while the drive has had
-   * everything.
+   * here, and every change puts it off again; or `BACKUP_WITHIN_MS` after the
+   * first change that only the backup carries, whichever comes sooner. `null`
+   * while the drive has had everything.
    */
   get dueAtMs(): number | null {
-    return this.hasSomethingToSync ? this.latestChange() + SYNC_AFTER_QUIET_MS : null;
+    const unsaved = this.deps.device.unsentSinceMs;
+    const due = [
+      ...(this.hasSomethingToSync ? [this.latestChange() + SYNC_AFTER_QUIET_MS] : []),
+      ...(unsaved === null ? [] : [unsaved + BACKUP_WITHIN_MS]),
+    ];
+    return due.length === 0 ? null : Math.min(...due);
   }
 
-  /** The moment of the last change here: a score kept, its marks, a shared setting. */
+  /** The moment of the last change here: a score kept, its marks, a shared setting, or what only the backup carries. */
   get latestChangeAtMs(): number {
-    return this.latestChange();
+    return Math.max(this.latestChange(), this.deps.device.changedAtMs);
   }
 
+  /**
+   * Whether this device has something for the others that the drive has not
+   * had. Not what only the backup carries: it goes by itself, and a button
+   * standing after every reading would ask for a press nobody owes.
+   */
   get hasSomethingToSync(): boolean {
     // A sketch says itself whether the drive has had it, whatever the clocks.
     if (this.deps.sketchesUnsentSinceMs() !== null) {

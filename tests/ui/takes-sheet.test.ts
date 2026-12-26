@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { WAIT_MODE_ID } from '../../src/application/modes/WaitMode.js';
+import { DEFAULT_STORAGE_KEY } from '../../src/infrastructure/storage/LocalStorageSettingsStore.js';
 import {
   type Rig,
   createRig,
@@ -528,7 +529,7 @@ describe('the recordings kept', () => {
         stores: Record<string, unknown>;
       };
       expect(document.kind).toBe('sight-reading-practice.backup');
-      expect(Object.keys(document.stores)).toContain('settings');
+      expect(Object.keys(document.stores)).toContain(DEFAULT_STORAGE_KEY);
     });
 
     it('stops the sound when the list is shut on it', async () => {

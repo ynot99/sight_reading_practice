@@ -16,7 +16,7 @@ interface Call {
 /** Google, as far as the adapter can tell: a sign-in window and a drive. */
 function google(options: {
   readonly folders?: readonly string[];
-  readonly pages?: readonly (readonly { id: string; name: string }[])[];
+  readonly pages?: readonly (readonly { id: string; name: string; modifiedTime?: string }[])[];
   readonly signIn?: TokenResponse | 'closed';
   readonly status?: number;
 }) {
@@ -170,6 +170,24 @@ describe('the trainer folder on Google Drive', () => {
     const files = await drive.list();
 
     expect(files.map((file) => file.name)).toEqual(['a.json', 'b.musicxml']);
+  });
+
+  it('says when each file was last written, where the drive does', async () => {
+    const { drive, calls } = google({
+      folders: ['f'],
+      pages: [[
+        { id: 'one', name: 'a.json', modifiedTime: '2026-12-19T18:30:00.000Z' },
+        { id: 'two', name: 'b.json' },
+      ]],
+    });
+    await drive.connect();
+
+    expect(await drive.list()).toEqual([
+      { id: 'one', name: 'a.json', modifiedAtMs: Date.UTC(2026, 11, 19, 18, 30) },
+      { id: 'two', name: 'b.json' },
+    ]);
+    // Asked for, since the drive says only what it is asked.
+    expect(calls.some(({ url }) => url.includes('modifiedTime'))).toBe(true);
   });
 
   it('writes a new file into the folder, and over an old one in place', async () => {

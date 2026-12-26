@@ -7,6 +7,7 @@ import { SketchRecording } from './sketchRecording.js';
 import { ChordFinder } from './chordFinder.js';
 import { ChordsBeside } from './chordsBeside.js';
 import { ChangesAtABeat } from './changesAtABeat.js';
+import { DeviceBackups } from './deviceBackups.js';
 import { DriveSyncing } from './driveSyncing.js';
 import { ScoreShelf } from './scoreShelf.js';
 import { Solfege } from './solfege.js';
@@ -97,6 +98,7 @@ export class AppView {
   readonly chordFinder = new ChordFinder(this);
   readonly changesAtABeat = new ChangesAtABeat(this);
   readonly driveSyncing = new DriveSyncing(this);
+  readonly deviceBackups = new DeviceBackups(this);
   readonly scoreShelf = new ScoreShelf(this);
   readonly solfege = new Solfege(this);
   readonly chosenNotes = new ChosenNotes(this);

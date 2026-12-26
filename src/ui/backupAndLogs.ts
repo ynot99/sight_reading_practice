@@ -263,6 +263,16 @@ export class BackupAndLogs {
     }
   }
 
+  /** Puts the page into what the stores now hold, a backup having been put back into them. */
+  showWhatWasPutBack(): void {
+    const restored = this.host.runtime.settings.load();
+    this.host.runtime.controller.updateSettings(restored.practice);
+    this.host.syncControlsFromSettings();
+    this.host.takesSheet.renderTakes();
+    this.host.scoreShelf.renderScores();
+    this.host.sketchesList.renderSketches();
+  }
+
   /**
    * Reads a backup back in, and puts the page into what it says.
    *
@@ -282,12 +292,7 @@ export class BackupAndLogs {
       const document = readBackup(JSON.parse(await file.text()));
       const summary = await this.host.runtime.backup.restore(document);
 
-      const restored = this.host.runtime.settings.load();
-      this.host.runtime.controller.updateSettings(restored.practice);
-      this.host.syncControlsFromSettings();
-      this.host.takesSheet.renderTakes();
-      this.host.scoreShelf.renderScores();
-      this.host.sketchesList.renderSketches();
+      this.showWhatWasPutBack();
 
       const already =
         summary.scoresAlreadyHere === 0

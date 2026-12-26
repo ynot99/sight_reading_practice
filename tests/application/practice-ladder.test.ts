@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PracticeLadder, type LadderStep } from '../../src/application/ladder/PracticeLadder.js';
 import { BUILT_IN_GRADES, type Grade } from '../../src/application/ladder/grades.js';
 import { BUILT_IN_LADDER } from '../../src/application/ladder/ladderSteps.js';
+import { InMemorySettingsStore } from '../../src/application/ports/ISettingsStore.js';
+import { SettingsRepository } from '../../src/application/SettingsRepository.js';
 import { ExercisePresetRegistry } from '../../src/domain/generation/ExercisePresetRegistry.js';
 import { BUILT_IN_PRESETS } from '../../src/domain/generation/presets.js';
 import { RhythmProfileRegistry } from '../../src/domain/generation/RhythmProfile.js';
@@ -134,6 +136,28 @@ describe('the built-in ladder', () => {
     expect(first.settings.rhythmProfileId).toBe('calm');
     expect(first.settings.key?.fifths).toBe(0);
     expect(ladder.gradeOf(first).label).toBe('Initial');
+  });
+
+  it('begins a first visit at the foot of the route, and any other where the last was left', () => {
+    const known = {
+      presetIds: ['right-hand-five', 'five-finger-c'],
+      modeIds: [],
+      rhythmProfileIds: ['calm'],
+      ladderStepIds: ladder.list().map((step) => step.id),
+    };
+    /** What a visit begins with where this was kept in the browser. */
+    const begunFrom = (practice?: Record<string, unknown>) => {
+      const store = new InMemorySettingsStore();
+      if (practice !== undefined) {
+        store.write({ version: 1, practice });
+      }
+      return ladder.whereAVisitBegins(new SettingsRepository(store, known).load().practice);
+    };
+
+    expect(begunFrom()).toEqual({ ...ladder.resolve('initial.right'), ladderStepId: 'initial.right', ladderStreak: 0 });
+    // Chosen by hand, and it stays so.
+    expect(begunFrom({ presetId: 'five-finger-c', ladderStepId: null })).toMatchObject({ presetId: 'five-finger-c', ladderStepId: null });
+    expect(begunFrom({ ladderStepId: 'grade-1.all', ladderStreak: 1 })).toMatchObject({ ladderStepId: 'grade-1.all', ladderStreak: 1 });
   });
 
   it('climbs the grades in order, and ends each on the whole of it', () => {

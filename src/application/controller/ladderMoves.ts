@@ -142,20 +142,15 @@ export class LadderMoves {
 
   /** Puts the reader on a named rung, adopting everything it stands for. */
   standOn(id: string): LadderStep | null {
-    const step = this.deps.ladder?.find(id) ?? null;
-    if (step === null) {
+    const { ladder } = this.deps;
+    const step = ladder?.find(id) ?? null;
+    if (ladder === undefined || step === null) {
       return null;
     }
-    // Resolved, not the rung's own delta: a rung says the one thing it moves,
-    // and arriving at it has to bring everything the route had already set.
-    // And the streak starts again: it is about consecutive readings at one
+    // The streak starts again with it: it is about consecutive readings at one
     // rung, and a reader sent down would otherwise be sent straight back up
     // by the two clean readings that came before the fall.
-    this.host.updateSettings({
-      ...this.deps.ladder?.resolve(step.id),
-      ladderStepId: step.id,
-      ladderStreak: 0,
-    });
+    this.host.updateSettings(ladder.standingOn(step.id));
     return step;
   }
 

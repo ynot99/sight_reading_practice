@@ -169,6 +169,23 @@ export class PracticeLadder {
     return settings;
   }
 
+  /** The settings of a reader who has just come to a rung: all it stands for, and no readings counted at it yet. */
+  standingOn(id: string): Partial<PracticeSettings> {
+    return { ...this.resolve(id), ladderStepId: id, ladderStreak: 0 };
+  }
+
+  /**
+   * What a visit begins with: the settings kept from the last one, or the foot
+   * of the ladder where none were.
+   *
+   * Off the ladder is where a reader puts themselves, by choosing the material
+   * or the key by hand. One who has chosen nothing is told so of settings they
+   * never touched, and is never moved up from them either.
+   */
+  whereAVisitBegins(kept: Partial<PracticeSettings>): Partial<PracticeSettings> {
+    return Object.keys(kept).length === 0 ? this.standingOn(this.first().id) : kept;
+  }
+
   /** Everything the route has written with by this rung. */
   writingAt(id: string): Writing {
     const at = this.indexById.get(id);

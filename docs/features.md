@@ -87,7 +87,8 @@ rung moves; what changes the notes played or when - the chromatic notes, the
 pause, the slowing - is a rung of its own. The pause and the slowing are
 held by the clock as a score's are, so the click and the judging follow them.
 Minor keys are written as minor is, the seventh sharpened where it rises to
-the key note. Off the route a page is the plain one the settings describe. Two clean readings in a row
+the key note. Off the route a page is the plain one the settings describe. A
+first visit begins on the first rung. Two clean readings in a row
 move you up, two that come apart move you down, and the streak restarts on
 arrival so a fall cannot bounce straight back off the readings that preceded
 it. The streak is kept with the rung, across a reload and between devices, and

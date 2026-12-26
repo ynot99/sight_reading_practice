@@ -550,7 +550,7 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
     drillProgress,
     clock,
     scorings,
-    initialSettings: restored.practice,
+    initialSettings: ladder.whereAVisitBegins(restored.practice),
   });
   recorder.followTheClick(controller.events);
 

@@ -77,6 +77,19 @@ describe('what the project says about other people', () => {
     expect(read('public/licenses/verovio.txt').includes('version 3 or later')).toBe(orLater);
   });
 
+  it('carries the terms of what is inside the engraver, for the version of it that is shipped', () => {
+    const { version } = JSON.parse(read('node_modules/verovio/package.json')) as { version: string };
+    const inside = read('public/licenses/inside-verovio.txt');
+    // Another version may be built with other parts: read its
+    // THIRD_PARTY_NOTICES.md again before this is made to say its number.
+    expect(inside).toContain(`Verovio ${version},`);
+    for (const part of ['HarfBuzz', 'WOFF2', 'Brotli', 'nlohmann/json', 'midifile', 'pugixml', 'Tuning Library', 'miniz-cpp', 'CRC', 'Leipzig', 'Bravura', 'Tinos']) {
+      expect(inside, part).toContain(part);
+    }
+    expect(inside).toContain('SIL OPEN FONT LICENSE Version 1.1');
+    expect(read('public/licenses/verovio.txt')).toContain('inside-verovio.txt');
+  });
+
   it('names both on the page itself, below every pane of the settings', () => {
     // A file on the site that nothing leads to is a notice nobody reads.
     const page = new DOMParser().parseFromString(HTML, 'text/html');

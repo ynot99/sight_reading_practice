@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { SESSION_TRANSITIONS } from '../../src/application/session/SessionState.js';
+
 /** Every file under a folder, by its path from the root of the project. */
 const filesUnder = (folder: string): string[] =>
   readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
@@ -81,6 +83,21 @@ describe('the README and the documents', () => {
     const said = saidInBackticks(section.split(/\r?\n## /)[0] ?? '').filter((name) => /^\w+\.ts$/.test(name));
     expect(files.length).toBeGreaterThanOrEqual(atLeast);
     expect([...said].sort()).toEqual([...files].sort());
+  });
+
+  it('draw a run going from state to state as the table of its transitions does', () => {
+    const [, section = ''] = readFileSync('docs/architecture.md', 'utf8').split('## Session lifecycle');
+    const drawn = /```mermaid\r?\n(.*?)```/s.exec(section)?.[1] ?? '';
+    // A state with a hyphen in its name goes by another in the drawing's language.
+    const named = new Map([...drawn.matchAll(/state "([^"]+)" as (\w+)/g)].map(([, name = '', short = '']) => [short, name]));
+    const arrows = [...drawn.matchAll(/(\w+) --> (\w+): (\w+)/g)].map(
+      ([, from = '', to = '', trigger = '']) => `${named.get(from) ?? from}, ${trigger}: ${named.get(to) ?? to}`,
+    );
+    const table = Object.entries(SESSION_TRANSITIONS).flatMap(([from, moves]) =>
+      Object.entries(moves).map(([trigger, to]) => `${from}, ${trigger}: ${to}`),
+    );
+    expect(table.length).toBeGreaterThan(10);
+    expect([...arrows].sort()).toEqual([...table].sort());
   });
 
   it('link and show only files that are there', () => {

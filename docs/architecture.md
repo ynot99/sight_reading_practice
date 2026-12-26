@@ -113,10 +113,13 @@ that list is the place to start reading one.
 An `Exercise` is the single source of truth, and **two** things are derived
 from it:
 
-```
-                    ┌─ MusicXmlSerializer ─► MusicXML ─► Verovio ─► what you see
-   Exercise ────────┤
-                    └─ buildTimeline ──────► TimelineStep[] ──► what you must play
+```mermaid
+flowchart LR
+    exercise["Exercise"] --> serializer["MusicXmlSerializer"]
+    exercise --> timeline["buildTimeline"]
+    serializer -- MusicXML --> verovio["Verovio"]
+    verovio --> seen(["What you see"])
+    timeline -- "TimelineStep[]" --> played(["What you must play"])
 ```
 
 Because the printed page and the expected-event list come from the same value,
@@ -171,17 +174,29 @@ wrong note added to the one going out.
 
 ## Session lifecycle
 
-```
-  idle ──start──► counting-in ──countInComplete──► running ──complete──► completed
-                       │                            │  ▲                    │
-                       │                        pause│  │resume        start│
-                       └────────abort───────────►  paused ◄──abort──────────┘
-                                                     │                  ▼
-                                                  aborted ──reset──► idle
+```mermaid
+stateDiagram-v2
+    state "counting-in" as counting
+    [*] --> idle
+    idle --> counting: start
+    counting --> running: countInComplete
+    counting --> paused: pause
+    counting --> aborted: abort
+    running --> paused: pause
+    running --> completed: complete
+    running --> aborted: abort
+    paused --> running: resume
+    paused --> counting: resumeCountIn
+    paused --> aborted: abort
+    completed --> counting: start
+    completed --> idle: reset
+    aborted --> counting: start
+    aborted --> idle: reset
 ```
 
 The table lives in `SessionState.ts` as data, and every legal and illegal edge
-is asserted in `tests/application/session-state.test.ts`.
+is asserted in `tests/application/session-state.test.ts`. The drawing is held to
+the table by `tests/shared/documents.test.ts`.
 
 ## Ports and their adapters
 

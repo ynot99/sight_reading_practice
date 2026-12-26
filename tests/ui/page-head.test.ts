@@ -53,4 +53,11 @@ describe('what the page says of itself to a search engine and a shared link', ()
     expect(said['description']).toBe(meta('description'));
     expect(readFileSync(resolve(process.cwd(), 'public/sitemap.xml'), 'utf8')).toContain(`<loc>${SITE}</loc>`);
   });
+
+  it('keeps the file Google knows the site by', () => {
+    // Search Console asks for it again and again, not only once: taken away as
+    // a file nothing uses, the site is no longer its owner's to look into.
+    const name = 'googlec76dff7b90d84105.html';
+    expect(readFileSync(resolve(process.cwd(), 'public', name), 'utf8')).toBe(`google-site-verification: ${name}`);
+  });
 });

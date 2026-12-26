@@ -4,8 +4,8 @@ The notes in this program are engraved by Verovio, by Laurent Pugin and
 others: https://www.verovio.org
 
 Verovio, and its use here, are covered by the GNU Lesser General Public
-License, version 3 or later. The licence is in lgpl-3.0.txt beside this file,
-and the GNU General Public License it adds to is in gpl-3.0.txt.
+License, version 3. The licence is in lgpl-3.0.txt beside this file, and the
+GNU General Public License it adds to is in gpl-3.0.txt.
 
 It is used unchanged, as published on npm. Its source is at
 https://github.com/rism-digital/verovio, under the tag of the version that

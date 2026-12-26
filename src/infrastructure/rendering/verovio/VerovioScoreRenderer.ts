@@ -149,7 +149,7 @@ const OSMD_MARGIN = Math.round((50 * 100) / SCALE_AT_ZOOM_ONE);
  * How far Verovio's brace reaches left of the staves it joins, in its units:
  * to the tip at the middle of the system. It is drawn to the size of the
  * staff and not to the height of the system, so it is the same on every one;
- * measured on 6.3.0, and the test of the hand switches holds it to that.
+ * measured on 6.3.0 and the same on 6.5.0, and the test of the hand switches holds it to that.
  */
 const BRACE_REACH = 25.2;
 

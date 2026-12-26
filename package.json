@@ -20,7 +20,7 @@
     "coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "verovio": "6.3.0"
+    "verovio": "6.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.3.0",

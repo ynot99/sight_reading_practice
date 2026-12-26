@@ -1,8 +1,10 @@
 /**
  * The part of Verovio this program uses, typed.
  *
- * The package ships no types. Declared here, and only as much as is called,
- * so a call that is not listed is a type error rather than a guess.
+ * The package's own types, shipped since 6.4.0, leave out `enableLogToBuffer`,
+ * without which the reason a score would not open cannot be read. Declared
+ * here, and only as much as is called, so a call that is not listed is a type
+ * error rather than a guess.
  */
 declare module 'verovio/wasm' {
   /** The engraver compiled to WebAssembly, and its heap. */

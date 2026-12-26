@@ -294,7 +294,8 @@ describe('a pedal held as a line', () => {
 
     const page = drawn(pedalled);
 
-    expect(page.querySelectorAll('g.pedal rect').length).toBeGreaterThan(0);
+    // Whatever shape the bracket is drawn with: five boxes before Verovio 6.5.0, one line since.
+    expect(page.querySelectorAll('g.pedal rect, g.pedal path, g.pedal polyline').length).toBeGreaterThan(0);
     expect(page.querySelectorAll('g.pedal use')).toHaveLength(0);
   });
 });

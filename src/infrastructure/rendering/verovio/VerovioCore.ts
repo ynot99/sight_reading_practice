@@ -71,6 +71,12 @@ const EVERY_LAYOUT = { breaks: 'auto', header: 'none', footer: 'none', mnumInter
  * of the rates that land on the step. None of his other 43 scores - the
  * longest 1.4 million characters - asks for more than the 128 MB it starts
  * with.
+ *
+ * Measured again on 2026-12-26 on the same score, as Verovio went from 6.3.0
+ * to 6.5.0, on a page of 2200 by 1400. 6.3.0 went on from 221 MB to 266 MB
+ * while it read; 6.5.0 stood at 221 MB before the reading, after it, after
+ * every page was drawn and after the score was laid out again. At 16 the heap
+ * was made 184 MB and grew while it read.
  */
 export const HEAP_BYTES_PER_CHARACTER = 19;
 

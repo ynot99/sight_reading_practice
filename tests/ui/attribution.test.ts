@@ -68,6 +68,15 @@ describe('what the project says about other people', () => {
     expect(read('public/licenses/gpl-3.0.txt')).toMatch(/^ GNU GENERAL PUBLIC LICENSE Version 3/);
   });
 
+  it('states the licence the engraver was published under, and not an older version of it', () => {
+    // It has changed between two versions of Verovio: "or later" up to 6.3.0, and not since.
+    const { license } = JSON.parse(read('node_modules/verovio/package.json')) as { license: string };
+    expect(license).toMatch(/^LGPL-3\.0-(only|or-later)$/);
+    const orLater = license.endsWith('or-later');
+    expect(README.slice(README.lastIndexOf('## Licence')).includes('version 3 or later')).toBe(orLater);
+    expect(read('public/licenses/verovio.txt').includes('version 3 or later')).toBe(orLater);
+  });
+
   it('names both on the page itself, below every pane of the settings', () => {
     // A file on the site that nothing leads to is a notice nobody reads.
     const page = new DOMParser().parseFromString(HTML, 'text/html');

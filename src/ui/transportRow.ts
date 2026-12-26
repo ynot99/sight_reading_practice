@@ -86,7 +86,7 @@ export class TransportRow {
       return;
     }
     // A run being shown again has the transport until it is stopped.
-    if (controller.replaying) {
+    if (controller.replay.going) {
       this.host.replay.toggleTheReplay();
       return;
     }
@@ -268,7 +268,7 @@ export class TransportRow {
     const paused =
       status === 'paused' ||
       controller.isListeningPaused ||
-      (controller.replaying && !replaySounding && this.host.replay.replayAtMs > 0);
+      (controller.replay.going && !replaySounding && this.host.replay.replayAtMs > 0);
     // What is being practised is settled before a run and not during one: a
     // run is graded, and a passage moved halfway through makes the report a
     // report of nothing in particular. The markers stay on the page saying
@@ -310,7 +310,7 @@ export class TransportRow {
       this.isPreviewing ||
       controller.isListening ||
       controller.isListeningPaused ||
-      controller.replaying
+      controller.replay.going
     );
   }
 

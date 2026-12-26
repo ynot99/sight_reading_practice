@@ -95,7 +95,7 @@ export class ReplayOfTheRun {
     this.host.el.result.append(open);
     // And the way to see it again on the notes, beside the picture of it. His:
     // "See replay щоб перейти у ноти та побачити гру на самих нотах".
-    if (!this.host.runtime.controller.canReplay(roll)) {
+    if (!this.host.runtime.controller.replay.canShow(roll)) {
       return;
     }
     const replay = this.host.doc.createElement('button');
@@ -130,7 +130,7 @@ export class ReplayOfTheRun {
       return false;
     }
     if (piece === this.host.runtime.controller.pieceKey) {
-      return this.host.runtime.controller.canReplay(roll);
+      return this.host.runtime.controller.replay.canShow(roll);
     }
     return this.keptScoreFor(piece) !== null;
   }
@@ -201,7 +201,7 @@ export class ReplayOfTheRun {
     this.endTheReplay();
     // The player is the run's now.
     this.host.takesSheet.letGoOfTheTakeOnTheKeys();
-    if (!this.host.runtime.controller.beginReplay(roll, playedWith)) {
+    if (!this.host.runtime.controller.replay.begin(roll, playedWith)) {
       this.host.scorePage.sayInTheMiddle(
         'This run was played on the piece as it was then, and does not fit it as it is now.',
       );
@@ -234,7 +234,7 @@ export class ReplayOfTheRun {
    * nobody sees.
    */
   showTheReplaysKeys(atMs: number): void {
-    const state = this.host.runtime.controller.replayKeysAt(atMs);
+    const state = this.host.runtime.controller.replay.keysAt(atMs);
     if (state === null) {
       return;
     }
@@ -263,11 +263,11 @@ export class ReplayOfTheRun {
     const from = this.replayAtMs;
     player.setSpeed(this.host.rollPlayback.theRollsSpeed());
     // As it was heard: a run tapped in rhythm only, on the drum its keys were.
-    const through = this.host.runtime.controller.replayWasTapped ? this.host.runtime.hitSound : undefined;
+    const through = this.host.runtime.controller.replay.wasTapped ? this.host.runtime.hitSound : undefined;
     player.play(RUN_REPLAY_ID, rollAsEvents(roll), from, null, through);
     // Those due at once handed over at once, as the notes are: see `clickAheadOfTheRoll`.
     this.replayClicksSent = this.host.rollPlayback.clickTheRunsBeats(roll, clicksBefore(roll, from, this.host.rollPlayback.theRollsGrid()), from);
-    this.host.runtime.controller.replayAt(from);
+    this.host.runtime.controller.replay.showAt(from);
     this.showTheReplaysKeys(from);
     this.host.takesSheet.letTheKeysFollow();
     if (this.replayTick === null) {
@@ -294,7 +294,7 @@ export class ReplayOfTheRun {
     const at = player.positionMs;
     this.replayAtMs = at;
     this.replayClicksSent = this.host.rollPlayback.clickTheRunsBeats(roll, this.replayClicksSent, at);
-    this.host.runtime.controller.replayAt(at);
+    this.host.runtime.controller.replay.showAt(at);
     this.showTheReplaysKeys(at);
     this.describeTheReplaysBar();
     // Over when it has played out, as a run is: the page comes back with the
@@ -317,7 +317,7 @@ export class ReplayOfTheRun {
    */
   replayFromBar(measureIndex: number): void {
     const controller = this.host.runtime.controller;
-    const at = controller.replayMomentOfBar(measureIndex);
+    const at = controller.replay.momentOfBar(measureIndex);
     if (at === null) {
       // By its place in the playing, which is the number printed over it.
       this.host.scorePage.sayInTheMiddle(`The run did not get to bar ${String(measureIndex + 1)}.`);
@@ -343,7 +343,7 @@ export class ReplayOfTheRun {
       this.toggleTheReplay();
       return;
     }
-    controller.replayAt(at);
+    controller.replay.showAt(at);
     this.showTheReplaysKeys(at);
     // Held, the lane stands still, so it is shown once at the new moment.
     if (!this.host.el.replayKeys.hidden && controller.settings.keysShown === 'falling-notes') {
@@ -381,7 +381,7 @@ export class ReplayOfTheRun {
   /** Ends a replay, leaving the run's marks on the page where they were made. */
   endTheReplay(): void {
     // Which the controller says, and `letGoOfTheReplay` hears.
-    this.host.runtime.controller.endReplay();
+    this.host.runtime.controller.replay.end();
     this.letGoOfTheReplay();
   }
 

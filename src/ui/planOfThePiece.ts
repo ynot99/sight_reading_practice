@@ -43,13 +43,13 @@ export class PlanOfThePiece {
   private async startThePlan(): Promise<void> {
     const controller = this.host.runtime.controller;
     if (
-      controller.drillTask !== null &&
+      controller.drill.task !== null &&
       !(await this.host.sheets.ask('Start the plan over? Where it has got to on this piece is forgotten.', null, 'Start over'))
     ) {
       return;
     }
     const bars = Math.max(1, Math.round(Number(this.host.el.drillBars.value) || 4));
-    controller.startTheDrill(bars);
+    controller.drill.start(bars);
     this.host.syncControlsFromSettings();
     // Straight to the music: the plan is set, and what it asks for is said
     // at the top of the screen.
@@ -64,12 +64,12 @@ export class PlanOfThePiece {
   private async stopThePlan(): Promise<void> {
     const controller = this.host.runtime.controller;
     if (
-      controller.drillTask !== null &&
+      controller.drill.task !== null &&
       !(await this.host.sheets.ask('Stop the plan? Where it has got to on this piece is forgotten.', null, 'Stop the plan'))
     ) {
       return;
     }
-    controller.stopTheDrill();
+    controller.drill.stop();
     this.host.el.sheetDrill.hidden = true;
     this.showTheDrill();
   }
@@ -86,11 +86,11 @@ export class PlanOfThePiece {
    */
   showTheDrill(): void {
     const controller = this.host.runtime.controller;
-    const plan = controller.drillPlan;
-    const { at, of } = controller.drillProgress;
+    const plan = controller.drill.plan;
+    const { at, of } = controller.drill.progress;
     this.host.el.drillPill.hidden = of === 0;
     const done = of > 0 && at >= of;
-    const task = controller.drillTask;
+    const task = controller.drill.task;
     const said = done
       ? 'Plan done: the whole piece holds together'
       : task === null
@@ -136,12 +136,12 @@ export class PlanOfThePiece {
    */
   private whereThePieceIsInThePlan(): string {
     const controller = this.host.runtime.controller;
-    const { at, of } = controller.drillProgress;
-    const finishedAtMs = controller.drillFinishedAtMs;
+    const { at, of } = controller.drill.progress;
+    const finishedAtMs = controller.drill.finishedAtMs;
     const said = [
       'Each section slowly with one hand, then the other, then both; then the sections joined up, until the whole piece holds together.',
     ];
-    if (controller.drillTask !== null) {
+    if (controller.drill.task !== null) {
       said.push(`This piece: step ${String(at + 1)} of ${String(of)}.`);
     }
     if (finishedAtMs !== null) {
@@ -171,7 +171,7 @@ export class PlanOfThePiece {
       if (back === null) {
         return;
       }
-      controller.goBackInTheDrill(Number(back.dataset['step']));
+      controller.drill.goBackTo(Number(back.dataset['step']));
       this.host.syncControlsFromSettings();
       this.host.el.sheetDrill.hidden = true;
     });

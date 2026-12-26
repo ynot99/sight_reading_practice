@@ -1434,7 +1434,7 @@ describe('what you played, drawn over the score', () => {
     const { controller } = createController(true);
     await controller.openScore(longExercise({ bars: 8 }));
 
-    const task = controller.startTheDrill(4);
+    const task = controller.drill.start(4);
 
     expect(task).toEqual({
       fromBar: 1,
@@ -1453,24 +1453,24 @@ describe('what you played, drawn over the score', () => {
     // bars again, not the next ones.
     const { controller } = createController(true);
     await controller.openScore(longExercise({ bars: 8 }));
-    controller.startTheDrill(4);
+    controller.drill.start(4);
 
     controller.start()?.abort();
 
-    expect(controller.drillProgress.at).toBe(0);
-    expect(controller.drillTask?.toBar).toBe(4);
+    expect(controller.drill.progress.at).toBe(0);
+    expect(controller.drill.task?.toBar).toBe(4);
   });
 
   it('moves on when the passage was played through', async () => {
     const { controller, midi } = createController(true);
     await controller.openScore(longExercise({ bars: 8 }));
-    controller.startTheDrill(4);
+    controller.drill.start(4);
     const said: (number | null)[] = [];
     controller.events.on('drillChanged', ({ task }) => said.push(task?.fromBar ?? null));
 
     playItThrough(controller, midi);
 
-    expect(controller.drillProgress.at).toBe(1);
+    expect(controller.drill.progress.at).toBe(1);
     expect(said).toEqual([5]);
     // And the settings followed it: the next section is what is in front of
     // the reader now.
@@ -1481,8 +1481,8 @@ describe('what you played, drawn over the score', () => {
   it('says when the whole plan has been played', async () => {
     const { controller, midi } = createController(true);
     await controller.openScore(longExercise({ bars: 4 }));
-    controller.startTheDrill(4);
-    const of = controller.drillProgress.of;
+    controller.drill.start(4);
+    const of = controller.drill.progress.of;
     expect(of).toBe(1);
     let finished = false;
     controller.events.on('drillChanged', ({ task, at }) => {
@@ -1492,15 +1492,15 @@ describe('what you played, drawn over the score', () => {
     playItThrough(controller, midi);
 
     expect(finished).toBe(true);
-    expect(controller.drillTask).toBeNull();
+    expect(controller.drill.task).toBeNull();
     // Kept, every step done, for the page to say so until it is put away;
     // and nothing more is asked of the runs after it.
-    expect(controller.drillProgress).toEqual({ at: of, of });
-    expect(controller.drillPlan).toHaveLength(of);
+    expect(controller.drill.progress).toEqual({ at: of, of });
+    expect(controller.drill.plan).toHaveLength(of);
     playItThrough(controller, midi);
-    expect(controller.drillProgress).toEqual({ at: of, of });
-    controller.stopTheDrill();
-    expect(controller.drillProgress).toEqual({ at: 0, of: 0 });
+    expect(controller.drill.progress).toEqual({ at: of, of });
+    controller.drill.stop();
+    expect(controller.drill.progress).toEqual({ at: 0, of: 0 });
   });
 
   it('takes each section with the left hand first, then the right, then both', async () => {
@@ -1511,9 +1511,9 @@ describe('what you played, drawn over the score', () => {
     const { controller } = createController(true);
     await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
 
-    controller.startTheDrill(1);
+    controller.drill.start(1);
 
-    expect(controller.drillPlan.slice(0, 3).map((task) => task.hand)).toEqual([2, 1, null]);
+    expect(controller.drill.plan.slice(0, 3).map((task) => task.hand)).toEqual([2, 1, null]);
     expect(controller.settings.handStaff).toBe(2);
   });
 
@@ -1527,7 +1527,7 @@ describe('what you played, drawn over the score', () => {
       const { controller, midi } = withThe(progress);
       await controller.openScore(longExercise({ bars: 8, title: 'Berceuse' }));
 
-      controller.startTheDrill(4);
+      controller.drill.start(4);
       expect(progress.of('score:Berceuse')).toEqual({ sectionBars: 4, at: 0, finishedAtMs: null });
 
       playItThrough(controller, midi);
@@ -1542,26 +1542,26 @@ describe('what you played, drawn over the score', () => {
       const { controller } = withThe(progress);
 
       await controller.openScore(longExercise({ bars: 8, title: 'Berceuse' }));
-      expect(controller.drillProgress).toEqual({ at: 1, of: 3 });
+      expect(controller.drill.progress).toEqual({ at: 1, of: 3 });
       expect(controller.settings.rangeFromBar).toBe(5);
 
       await controller.openScore(longExercise({ bars: 8, title: 'Canon' }));
-      expect(controller.drillTask).toBeNull();
-      expect(controller.drillProgress.of).toBe(0);
+      expect(controller.drill.task).toBeNull();
+      expect(controller.drill.progress.of).toBe(0);
 
       await controller.openScore(longExercise({ bars: 8, title: 'Berceuse' }));
-      expect(controller.drillProgress).toEqual({ at: 1, of: 3 });
+      expect(controller.drill.progress).toEqual({ at: 1, of: 3 });
     });
 
     it('keeps the plan in hand when the same piece is opened again', async () => {
       const { controller, midi } = withThe();
       await controller.openScore(longExercise({ bars: 8, title: 'Berceuse' }));
-      controller.startTheDrill(4);
+      controller.drill.start(4);
       playItThrough(controller, midi);
 
       await controller.openScore(longExercise({ bars: 8, title: 'Berceuse' }));
 
-      expect(controller.drillProgress).toEqual({ at: 1, of: 3 });
+      expect(controller.drill.progress).toEqual({ at: 1, of: 3 });
     });
 
     it('cuts the place back to the plan a piece now makes', async () => {
@@ -1572,14 +1572,14 @@ describe('what you played, drawn over the score', () => {
       // Read back with half its bars, it is one section and done.
       await controller.openScore(longExercise({ bars: 4, title: 'Berceuse' }));
 
-      expect(controller.drillTask).toBeNull();
+      expect(controller.drill.task).toBeNull();
     });
 
     it('records the day the plan is played through, and does not take a finished one up', async () => {
       const progress = kept();
       const { controller, midi } = withThe(progress);
       await controller.openScore(longExercise({ bars: 4, title: 'Berceuse' }));
-      controller.startTheDrill(4);
+      controller.drill.start(4);
       const before = Date.now();
 
       playItThrough(controller, midi);
@@ -1587,31 +1587,31 @@ describe('what you played, drawn over the score', () => {
       const saved = progress.of('score:Berceuse');
       expect(saved?.at).toBe(1);
       expect(saved?.finishedAtMs ?? 0).toBeGreaterThanOrEqual(before);
-      expect(controller.drillFinishedAtMs).toBe(saved?.finishedAtMs);
+      expect(controller.drill.finishedAtMs).toBe(saved?.finishedAtMs);
 
       const another = withThe(progress).controller;
       await another.openScore(longExercise({ bars: 4, title: 'Berceuse' }));
-      expect(another.drillTask).toBeNull();
+      expect(another.drill.task).toBeNull();
       // Not in hand at all, not even as done: the page would say "done" over
       // a piece the reader has only opened.
-      expect(another.drillProgress.of).toBe(0);
-      expect(another.drillFinishedAtMs).toBe(saved?.finishedAtMs);
+      expect(another.drill.progress.of).toBe(0);
+      expect(another.drill.finishedAtMs).toBe(saved?.finishedAtMs);
     });
 
     it('forgets where it got to when stopped, but not that it was once played through', async () => {
       const progress = kept();
       const { controller } = withThe(progress);
       await controller.openScore(longExercise({ bars: 8, title: 'Berceuse' }));
-      controller.startTheDrill(4);
+      controller.drill.start(4);
 
-      controller.stopTheDrill();
+      controller.drill.stop();
       expect(progress.of('score:Berceuse')).toBeNull();
 
       progress.keep('score:Berceuse', { sectionBars: 4, at: 3, finishedAtMs: 77 });
-      controller.startTheDrill(2);
+      controller.drill.start(2);
       expect(progress.of('score:Berceuse')).toEqual({ sectionBars: 2, at: 0, finishedAtMs: 77 });
-      const { of } = controller.drillProgress;
-      controller.stopTheDrill();
+      const { of } = controller.drill.progress;
+      controller.drill.stop();
       // Put away as a plan played through, so it is not taken up again.
       expect(progress.of('score:Berceuse')).toEqual({ sectionBars: 2, at: of, finishedAtMs: 77 });
     });
@@ -1620,19 +1620,19 @@ describe('what you played, drawn over the score', () => {
       const progress = kept();
       const { controller, midi } = withThe(progress);
       await controller.openScore(longExercise({ bars: 8, title: 'Berceuse' }));
-      controller.startTheDrill(4);
+      controller.drill.start(4);
       playItThrough(controller, midi);
 
-      expect(controller.goBackInTheDrill(1)).toBeNull();
-      expect(controller.goBackInTheDrill(2)).toBeNull();
-      expect(controller.goBackInTheDrill(-1)).toBeNull();
-      expect(controller.drillProgress.at).toBe(1);
+      expect(controller.drill.goBackTo(1)).toBeNull();
+      expect(controller.drill.goBackTo(2)).toBeNull();
+      expect(controller.drill.goBackTo(-1)).toBeNull();
+      expect(controller.drill.progress.at).toBe(1);
 
       const said: (number | null)[] = [];
       controller.events.on('drillChanged', ({ at }) => said.push(at));
-      expect(controller.goBackInTheDrill(0)?.toBar).toBe(4);
+      expect(controller.drill.goBackTo(0)?.toBar).toBe(4);
 
-      expect(controller.drillProgress.at).toBe(0);
+      expect(controller.drill.progress.at).toBe(0);
       expect(said).toEqual([0]);
       expect(controller.settings.rangeToBar).toBe(4);
       expect(progress.of('score:Berceuse')?.at).toBe(0);
@@ -1641,22 +1641,22 @@ describe('what you played, drawn over the score', () => {
     it('goes back into a plan played through', async () => {
       const { controller, midi } = withThe(kept());
       await controller.openScore(longExercise({ bars: 8, title: 'Berceuse' }));
-      controller.startTheDrill(4);
+      controller.drill.start(4);
       for (let step = 0; step < 3; step += 1) {
         playItThrough(controller, midi);
       }
-      expect(controller.drillTask).toBeNull();
+      expect(controller.drill.task).toBeNull();
 
-      controller.goBackInTheDrill(2);
+      controller.drill.goBackTo(2);
 
-      expect(controller.drillTask?.stage).toBe('whole');
+      expect(controller.drill.task?.stage).toBe('whole');
     });
 
     it('follows the piece through a rename', async () => {
       const progress = kept();
       const { controller, midi } = withThe(progress);
       await controller.openScore(longExercise({ bars: 8, title: 'Old' }));
-      controller.startTheDrill(4);
+      controller.drill.start(4);
 
       controller.followTheRename('Old', 'New');
       playItThrough(controller, midi);
@@ -1669,11 +1669,11 @@ describe('what you played, drawn over the score', () => {
   it('is put away without disturbing what it set', async () => {
     const { controller } = createController(true);
     await controller.openScore(longExercise({ bars: 8 }));
-    controller.startTheDrill(4);
+    controller.drill.start(4);
 
-    controller.stopTheDrill();
+    controller.drill.stop();
 
-    expect(controller.drillTask).toBeNull();
+    expect(controller.drill.task).toBeNull();
     // The passage stays where the drill left it: taking the plan away is not
     // a reason to move the reader somewhere they did not ask to be.
     expect(controller.settings.rangeToBar).toBe(4);
@@ -6234,7 +6234,7 @@ describe('a run shown again on the page', () => {
   it('gives the pedal the run held down between two moments on its own clock', async () => {
     const { controller, roll } = await aRunPlayed();
     const began = rollBeganAtMs(roll);
-    controller.beginReplay(
+    controller.replay.begin(
       {
         ...roll,
         pedal: [
@@ -6245,7 +6245,7 @@ describe('a run shown again on the page', () => {
       { modeId: FLOW_MODE_ID, modes: [] },
     );
     const between = (from: number, until: number): [number, number][] =>
-      controller.replayPedalBetween(from, until).map((span) => [span.fromMs, span.untilMs]);
+      controller.replay.pedalBetween(from, until).map((span) => [span.fromMs, span.untilMs]);
 
     expect(between(1_500, 3_000)).toEqual([]);
     expect(between(1_000, 3_001)).toEqual([
@@ -6276,12 +6276,12 @@ describe('a run shown again on the page', () => {
     }
 
     renderer.played.length = 0;
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: ['rhythm'] });
-    controller.endReplay();
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: ['rhythm'] });
+    controller.replay.end();
     expect(taps()).toEqual([true, true]);
     renderer.played.length = 0;
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
-    controller.endReplay();
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.end();
     expect(taps()).toEqual([undefined, undefined]);
 
     renderer.played.length = 0;
@@ -6328,12 +6328,12 @@ describe('a run shown again on the page', () => {
       throw new Error('expected the run to have been written down');
     }
     renderer.played.length = 0;
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: ['rhythm'] });
-    controller.endReplay();
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: ['rhythm'] });
+    controller.replay.end();
     expect(extras()).toEqual([[3, true, true, '0.10'], [3, true, true, '0.40']]);
     renderer.played.length = 0;
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
-    controller.endReplay();
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.end();
     expect([extras(), renderer.played.length]).toEqual([[], 4]);
   });
 
@@ -6448,21 +6448,21 @@ describe('a run shown again on the page', () => {
     controller.updateSettings({ modeId: WAIT_MODE_ID, survival: false });
     const playedWith = controller.lastPlayedWith;
     expect(playedWith).toEqual({ modeId: FLOW_MODE_ID, modes: ['survival'] });
-    expect(controller.replayPlayedWith).toBeNull();
+    expect(controller.replay.playedWith).toBeNull();
 
-    controller.beginReplay(roll, { modeId: BAR_MODE_ID, modes: ['blind'] });
-    expect(controller.replayPlayedWith).toEqual({ modeId: BAR_MODE_ID, modes: ['blind'] });
+    controller.replay.begin(roll, { modeId: BAR_MODE_ID, modes: ['blind'] });
+    expect(controller.replay.playedWith).toEqual({ modeId: BAR_MODE_ID, modes: ['blind'] });
 
-    controller.endReplay();
-    expect(controller.replayPlayedWith).toBeNull();
+    controller.replay.end();
+    expect(controller.replay.playedWith).toBeNull();
   });
 
   it('rules the run where it reached the lines the page is ruled in', async () => {
     const { controller, roll } = await aRunPlayed();
     controller.updateSettings({ rhythmRuler: 'eighth' });
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
     const ruled = (): [string, number][] =>
-      controller.replayRulingBetween(0, 1_001).map((moment) => [moment.weight, Math.round(moment.atMs)]);
+      controller.replay.rulingBetween(0, 1_001).map((moment) => [moment.weight, Math.round(moment.atMs)]);
 
     expect(ruled()).toEqual([
       ['downbeat', 0],
@@ -6481,9 +6481,9 @@ describe('a run shown again on the page', () => {
   it('rules the run where the click falls where the page is not ruled', async () => {
     const { controller, roll, renderer } = await aRunPlayed();
     controller.updateSettings({ rhythmRuler: 'off', clickPattern: 'pulse' });
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
     const ruled = (): [string, number][] =>
-      controller.replayRulingBetween(0, 1_001).map((moment) => [moment.weight, Math.round(moment.atMs)]);
+      controller.replay.rulingBetween(0, 1_001).map((moment) => [moment.weight, Math.round(moment.atMs)]);
 
     expect(ruled()).toEqual([
       ['downbeat', 0],
@@ -6503,9 +6503,9 @@ describe('a run shown again on the page', () => {
     const { controller, renderer, roll } = await aRunPlayed();
     expect(renderer.played.length).toBeGreaterThan(0);
 
-    expect(controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] })).toBe(true);
+    expect(controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] })).toBe(true);
 
-    expect(controller.replaying).toBe(true);
+    expect(controller.replay.going).toBe(true);
     expect(renderer.played).toEqual([]);
     expect(renderer.cursor.position).toBe(0);
   });
@@ -6515,25 +6515,25 @@ describe('a run shown again on the page', () => {
     controller.updateSettings({ cursorAtRest: false, cursorWhileListening: true });
     expect(renderer.cursor.visible).toBe(false);
 
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
 
     expect(renderer.cursor.visible).toBe(true);
 
-    controller.endReplay();
+    controller.replay.end();
 
     expect(renderer.cursor.visible).toBe(false);
   });
 
   it('draws each mark as its key went down, and the marker where the music was', async () => {
     const { controller, renderer, roll } = await aRunPlayed();
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
 
-    controller.replayAt(500);
+    controller.replay.showAt(500);
 
     expect(at(renderer)).toEqual([`0:${String(MIDI.C3)}`, `0:${String(MIDI.C4)}`]);
     expect(renderer.cursor.position).toBe(0);
 
-    controller.replayAt(1_200);
+    controller.replay.showAt(1_200);
 
     expect(at(renderer)).toContain(`1:${String(MIDI.D4)}`);
     expect(at(renderer)).not.toContain(`1:${String(MIDI.C5)}`);
@@ -6542,10 +6542,10 @@ describe('a run shown again on the page', () => {
 
   it('starts the marks again when the playback is put back', async () => {
     const { controller, renderer, roll } = await aRunPlayed();
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
-    controller.replayAt(1_600);
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.showAt(1_600);
 
-    controller.replayAt(100);
+    controller.replay.showAt(100);
 
     expect(at(renderer)).toEqual([`0:${String(MIDI.C3)}`, `0:${String(MIDI.C4)}`]);
     expect(renderer.cursor.position).toBe(0);
@@ -6554,12 +6554,12 @@ describe('a run shown again on the page', () => {
   it('ends with the whole run on the page, as the run left it', async () => {
     const { controller, renderer, roll } = await aRunPlayed();
     const left = at(renderer);
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
-    controller.replayAt(500);
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.showAt(500);
 
-    controller.endReplay();
+    controller.replay.end();
 
-    expect(controller.replaying).toBe(false);
+    expect(controller.replay.going).toBe(false);
     expect([...at(renderer)].sort()).toEqual([...left].sort());
   });
 
@@ -6567,8 +6567,8 @@ describe('a run shown again on the page', () => {
     // A change of tempo puts the same piece up again, and a page put up again
     // is a clean one.
     const { controller, renderer, roll } = await aRunPlayed();
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
-    controller.replayAt(1_200);
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.showAt(1_200);
     const shown = at(renderer);
 
     await controller.reloadExercise();
@@ -6583,8 +6583,8 @@ describe('a run shown again on the page', () => {
     const { controller, renderer, roll } = await aRunPlayed();
     // The run stopped on its second step; the replay is still on its first.
     expect(controller.session?.currentIndex).toBe(1);
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
-    controller.replayAt(500);
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.showAt(500);
 
     controller.refreshScore();
 
@@ -6604,8 +6604,8 @@ describe('a run shown again on the page', () => {
       truncated: false,
     };
 
-    expect(controller.canReplay(elsewhere)).toBe(false);
-    expect(controller.beginReplay(elsewhere, { modeId: FLOW_MODE_ID, modes: [] })).toBe(false);
+    expect(controller.replay.canShow(elsewhere)).toBe(false);
+    expect(controller.replay.begin(elsewhere, { modeId: FLOW_MODE_ID, modes: [] })).toBe(false);
     expect(at(renderer)).toEqual(left);
   });
 
@@ -6614,14 +6614,14 @@ describe('a run shown again on the page', () => {
     controller.start();
     metronome.advanceSubdivisions(1);
 
-    expect(controller.canReplay(roll)).toBe(false);
+    expect(controller.replay.canShow(roll)).toBe(false);
   });
 
   it('begins no run on a key touched while it is shown', async () => {
     // A key brushed while watching is not the reader deciding to play.
     const { controller, midi, roll } = await aRunPlayed();
     controller.updateSettings({ immediateStart: true });
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
 
     // The whole of the chord a run would begin on.
     midi.noteOn(MIDI.C3);
@@ -6633,18 +6633,18 @@ describe('a run shown again on the page', () => {
 
   it('is over when another piece is opened, or a run begun', async () => {
     const first = await aRunPlayed();
-    first.controller.beginReplay(first.roll, { modeId: FLOW_MODE_ID, modes: [] });
+    first.controller.replay.begin(first.roll, { modeId: FLOW_MODE_ID, modes: [] });
 
     await first.controller.openScore(twoBarExercise({ tempoBpm: 60, title: 'Another' }));
 
-    expect(first.controller.replaying).toBe(false);
+    expect(first.controller.replay.going).toBe(false);
 
     const second = await aRunPlayed();
-    second.controller.beginReplay(second.roll, { modeId: FLOW_MODE_ID, modes: [] });
+    second.controller.replay.begin(second.roll, { modeId: FLOW_MODE_ID, modes: [] });
 
     second.controller.start();
 
-    expect(second.controller.replaying).toBe(false);
+    expect(second.controller.replay.going).toBe(false);
   });
 
   it('says it is over, however it ended', async () => {
@@ -6652,7 +6652,7 @@ describe('a run shown again on the page', () => {
     // to come down with it. His: "нема шляху позбутися намальованого піаніно".
     const ends: Record<string, (rig: Awaited<ReturnType<typeof aRunPlayed>>) => unknown> = {
       stopped: ({ controller }) => {
-        controller.endReplay();
+        controller.replay.end();
       },
       'another piece': ({ controller }) =>
         controller.openScore(twoBarExercise({ tempoBpm: 60, title: 'Another' })),
@@ -6664,7 +6664,7 @@ describe('a run shown again on the page', () => {
     };
     for (const [how, end] of Object.entries(ends)) {
       const rig = await aRunPlayed();
-      rig.controller.beginReplay(rig.roll, { modeId: FLOW_MODE_ID, modes: [] });
+      rig.controller.replay.begin(rig.roll, { modeId: FLOW_MODE_ID, modes: [] });
       let said = 0;
       rig.controller.events.on('replayEnded', () => {
         said += 1;
@@ -6672,10 +6672,10 @@ describe('a run shown again on the page', () => {
 
       await end(rig);
 
-      expect({ how, said, replaying: rig.controller.replaying }).toEqual({ how, said: 1, replaying: false });
+      expect({ how, said, replaying: rig.controller.replay.going }).toEqual({ how, said: 1, replaying: false });
 
       // And once: there is nothing more to end.
-      rig.controller.endReplay();
+      rig.controller.replay.end();
 
       expect({ how, said }).toEqual({ how, said: 1 });
     }
@@ -6691,14 +6691,14 @@ describe('a run shown again on the page', () => {
     controller.start();
     controller.stop();
     controller.listen();
-    controller.endReplay();
+    controller.replay.end();
 
     expect(said).toBe(0);
   });
 
   it('stays through the same piece put up again', async () => {
     const { controller, roll } = await aRunPlayed();
-    controller.beginReplay(roll, { modeId: FLOW_MODE_ID, modes: [] });
+    controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
     let said = 0;
     controller.events.on('replayEnded', () => {
       said += 1;
@@ -6707,7 +6707,7 @@ describe('a run shown again on the page', () => {
     await controller.reloadExercise();
 
     expect(said).toBe(0);
-    expect(controller.replaying).toBe(true);
+    expect(controller.replay.going).toBe(true);
   });
 });
 

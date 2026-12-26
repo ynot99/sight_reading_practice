@@ -78,7 +78,7 @@ describe('a run played back on its page', () => {
       try {
         element<HTMLButtonElement>('run-replay').click();
 
-        expect(runtime.controller.replaying).toBe(true);
+        expect(runtime.controller.replay.going).toBe(true);
         expect(element('score-verdict').hidden).toBe(true);
         expect(renderer.played).toEqual([]);
         // Going at once, as pressing the button asked. His: "коли я починаю
@@ -103,7 +103,7 @@ describe('a run played back on its page', () => {
 
       element<HTMLButtonElement>('focus-stop').click();
 
-      expect(runtime.controller.replaying).toBe(false);
+      expect(runtime.controller.replay.going).toBe(false);
       expect(renderer.played).toHaveLength(left);
     });
 
@@ -204,7 +204,7 @@ describe('a run played back on its page', () => {
         const press = presses.find((one) => one.midi === bar.midi);
         const downAt = (press?.downAtMs ?? Number.NaN) - began;
         expect(bar.bottom, String(bar.midi)).toBeCloseTo(1 - downAt / 3_000, 6);
-        expect(bar.shade, String(bar.midi)).toBe(runtime.controller.replayKeysAt(downAt)?.keys.get(bar.midi));
+        expect(bar.shade, String(bar.midi)).toBe(runtime.controller.replay.keysAt(downAt)?.keys.get(bar.midi));
       }
 
       // At half speed a second of the run takes two of the screen's, and only
@@ -239,7 +239,7 @@ describe('a run played back on its page', () => {
       expect(view.fallingLane.fallingRuling.map((line) => line.weight)).toContain('beat');
       expect(view.fallingLane.fallingRuling).toEqual(
         theFallingRuling(
-          runtime.controller.replayRulingBetween(0, 3_000),
+          runtime.controller.replay.rulingBetween(0, 3_000),
           0,
           3_000,
         ),
@@ -252,7 +252,7 @@ describe('a run played back on its page', () => {
       const { view, runtime } = await aRunPlayed('Bar lines');
       element<HTMLButtonElement>('run-replay').click();
 
-      const reached = runtime.controller.replayMomentOfBar(0);
+      const reached = runtime.controller.replay.momentOfBar(0);
       expect(reached).not.toBeNull();
       expect(view.fallingLane.fallingBarLines.map((line) => [line.label, Number(line.at.toFixed(3))])).toEqual([
         ['1', Number((1 - (reached ?? 0) / 3_000).toFixed(3))],
@@ -271,7 +271,7 @@ describe('a run played back on its page', () => {
         element<HTMLButtonElement>('run-replay').click();
         rig.clock.advance(1_500);
         vi.advanceTimersByTime(100);
-        const reached = runtime.controller.replayMomentOfBar(0);
+        const reached = runtime.controller.replay.momentOfBar(0);
         expect(reached).not.toBeNull();
         expect(reached).not.toBe(player.positionMs);
 
@@ -414,7 +414,7 @@ describe('a run played back on its page', () => {
 
         element<HTMLButtonElement>('focus-replay').click();
 
-        expect(runtime.controller.replaying).toBe(true);
+        expect(runtime.controller.replay.going).toBe(true);
         expect(runtime.controller.session).toBe(before);
         expect(renderer.played).toEqual([]);
         expect(element('focus-play').getAttribute('aria-label')).toBe('Pause');
@@ -470,7 +470,7 @@ describe('a run played back on its page', () => {
         clock.advance(60_000);
         vi.advanceTimersByTime(100);
 
-        expect(runtime.controller.replaying).toBe(false);
+        expect(runtime.controller.replay.going).toBe(false);
         expect(element('replay-keys').hidden).toBe(true);
         expect(element('focus-bar').dataset['playing']).toBe('false');
         expect(renderer.played).toHaveLength(left);
@@ -567,7 +567,7 @@ describe('a run played back on its page', () => {
         vi.useRealTimers();
       }
 
-      expect(rig.runtime.controller.replaying).toBe(false);
+      expect(rig.runtime.controller.replay.going).toBe(false);
       expect(cornerMarks()).toEqual(['bar']);
     });
 
@@ -581,7 +581,7 @@ describe('a run played back on its page', () => {
 
       element<HTMLButtonElement>('reading-replay').click();
       await vi.waitFor(() => {
-        expect(runtime.controller.replaying).toBe(true);
+        expect(runtime.controller.replay.going).toBe(true);
       });
 
       expect(cornerMarks()).toEqual(['wait', 'blind']);
@@ -597,7 +597,7 @@ describe('a run played back on its page', () => {
 
       element<HTMLButtonElement>('reading-replay').click();
       await vi.waitFor(() => {
-        expect(runtime.controller.replaying).toBe(true);
+        expect(runtime.controller.replay.going).toBe(true);
       });
       expect(element('sheet-reading').hidden).toBe(true);
     });
@@ -613,7 +613,7 @@ describe('a run played back on its page', () => {
       element<HTMLButtonElement>('reading-replay').click();
 
       await vi.waitFor(() => {
-        expect(runtime.controller.replaying).toBe(true);
+        expect(runtime.controller.replay.going).toBe(true);
       });
       expect(runtime.controller.pieceKey).toBe('score:Kept');
     });

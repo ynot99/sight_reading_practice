@@ -252,7 +252,7 @@ export class ModesSheet {
     // page is that run's until it is over.
     this.showWhichModesAreOn(
       apply
-        ? this.cardsOf(this.host.runtime.controller.replayPlayedWith ?? { modeId: settings.modeId, modes: modesOn(settings) })
+        ? this.cardsOf(this.host.runtime.controller.replay.playedWith ?? { modeId: settings.modeId, modes: modesOn(settings) })
         : [],
     );
   }

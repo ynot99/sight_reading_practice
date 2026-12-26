@@ -348,7 +348,7 @@ export class ListeningToThePiece {
       this.host.transport.isPreviewing ||
       this.host.runtime.controller.isListening ||
       this.host.runtime.controller.isListeningPaused ||
-      this.host.runtime.controller.replaying ||
+      this.host.runtime.controller.replay.going ||
       this.openingToPlay
     );
   }

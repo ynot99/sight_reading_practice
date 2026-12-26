@@ -387,7 +387,7 @@ describe('the recordings kept', () => {
         element<HTMLButtonElement>('run-replay').click();
         const player = rig.runtime.takePlayer;
         const pressedAt = (): string[] =>
-          [...(rig.runtime.controller.replayKeysAt(player.positionMs)?.keys.keys() ?? [])].map(String).sort();
+          [...(rig.runtime.controller.replay.keysAt(player.positionMs)?.keys.keys() ?? [])].map(String).sort();
         const before = lit().sort();
         let steps = 0;
         while (JSON.stringify(pressedAt()) === JSON.stringify(before) && steps < 100) {

@@ -116,7 +116,7 @@ export class PaceAndSize {
    * Generation is seeded, so the notes are the same ones either way.
    */
   private nudgeTempo(deltaPercent: number): void {
-    if (this.host.runtime.controller.replaying) {
+    if (this.host.runtime.controller.replay.going) {
       this.host.replay.changeTheReplaySpeed(deltaPercent > 0 ? 1 : -1);
       return;
     }
@@ -206,7 +206,7 @@ export class PaceAndSize {
   }
 
   describeTempo(): void {
-    if (this.host.runtime.controller.replaying) {
+    if (this.host.runtime.controller.replay.going) {
       // There is no run to set a tempo for while one is shown again, so the
       // buttons say how fast it is played back.
       this.host.el.focusTempo.value = `${String(Math.round(this.host.rollPlayback.theRollsSpeed() * 100))}%`;

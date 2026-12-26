@@ -140,7 +140,7 @@ export class FallingLane {
     }
     return theFallingNotes(
       this.host.replay.replayRoll !== null
-        ? controller.replayPressesBetween(nowMs, until)
+        ? controller.replay.pressesBetween(nowMs, until)
         : controller
             .playbackKeysDownBetween(nowMs, until)
             .map((note) => ({ ...note, shade: note.staffNumber === LEFT_HAND_STAFF ? ('heard-left' as const) : ('heard' as const) })),
@@ -163,7 +163,7 @@ export class FallingLane {
     const until = nowMs + aheadMs;
     const bars =
       this.host.replay.replayRoll !== null
-        ? controller.replayBarsBetween(nowMs, until)
+        ? controller.replay.barsBetween(nowMs, until)
         : controller.playbackBarsBetween(nowMs, until);
     return theFallingBarLines(
       // Numbered by their places in the playing, as the page numbers them.
@@ -188,7 +188,7 @@ export class FallingLane {
     const until = nowMs + aheadMs;
     return theFallingRuling(
       this.host.replay.replayRoll !== null
-        ? controller.replayRulingBetween(nowMs, until)
+        ? controller.replay.rulingBetween(nowMs, until)
         : controller.playbackRulingBetween(nowMs, until),
       nowMs,
       aheadMs,
@@ -211,7 +211,7 @@ export class FallingLane {
     const until = nowMs + aheadMs;
     return theFallingPedal(
       this.host.replay.replayRoll !== null
-        ? controller.replayPedalBetween(nowMs, until)
+        ? controller.replay.pedalBetween(nowMs, until)
         : controller.playbackPedalBetween(nowMs, until),
       nowMs,
       aheadMs,

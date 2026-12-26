@@ -414,7 +414,7 @@ describe('the drawing played', () => {
 
       // On the notes, from the beginning, and at another speed.
       element<HTMLButtonElement>('run-replay').click();
-      expect(runtime.controller.replaying).toBe(true);
+      expect(runtime.controller.replay.going).toBe(true);
       theBeatIsAskedForNow('shown again');
       element<HTMLButtonElement>('focus-slower').click();
       expect(element<HTMLSelectElement>('roll-speed').value).not.toBe('100');

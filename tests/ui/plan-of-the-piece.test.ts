@@ -46,7 +46,7 @@ describe('the plan of a piece', () => {
 
       expect(element('sheet-drill').hidden).toBe(false);
       const steps = [...element('drill-steps').querySelectorAll('li')];
-      expect(steps).toHaveLength(rig.runtime.controller.drillProgress.of);
+      expect(steps).toHaveLength(rig.runtime.controller.drill.progress.of);
       expect(steps.map((step) => step.dataset['state'])).toEqual([
         'now',
         ...steps.slice(1).map(() => 'later'),
@@ -60,7 +60,7 @@ describe('the plan of a piece', () => {
       await rig.runtime.controller.openScore(longExercise({ bars: 8 }));
       element<HTMLButtonElement>('drill-start').click();
       await new Promise((resolve) => setTimeout(resolve, 0));
-      const { of } = rig.runtime.controller.drillProgress;
+      const { of } = rig.runtime.controller.drill.progress;
       expect(of).toBeGreaterThan(2);
 
       for (let step = 0; step < of; step += 1) {
@@ -107,7 +107,7 @@ describe('the plan of a piece', () => {
 
       element('drill-steps').querySelector<HTMLButtonElement>('button')?.click();
 
-      expect(rig.runtime.controller.drillProgress.at).toBe(0);
+      expect(rig.runtime.controller.drill.progress.at).toBe(0);
       expect(element('drill-pill').textContent).toContain('Plan 1/');
       expect(element<HTMLInputElement>('focus-to').value).toBe('4');
       expect(element('sheet-drill').hidden).toBe(true);
@@ -154,7 +154,7 @@ describe('the plan of a piece', () => {
       expect(element('confirm-yes').textContent).toBe('Stop the plan');
       element<HTMLButtonElement>('confirm-no').click();
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(rig.runtime.controller.drillTask).not.toBeNull();
+      expect(rig.runtime.controller.drill.task).not.toBeNull();
 
       element<HTMLButtonElement>('drill-stop').click();
       element<HTMLButtonElement>('confirm-yes').click();
@@ -162,7 +162,7 @@ describe('the plan of a piece', () => {
 
       expect(element('drill-pill').hidden).toBe(true);
       expect(element('sheet-drill').hidden).toBe(true);
-      expect(rig.runtime.controller.drillTask).toBeNull();
+      expect(rig.runtime.controller.drill.task).toBeNull();
     });
   });
 });

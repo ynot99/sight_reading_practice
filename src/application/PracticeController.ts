@@ -24,7 +24,6 @@ import {
   type TimelineStep,
 } from '../domain/timeline/Timeline.js';
 import { playedNoteOffset, WHERE_IT_LANDED, type PlayedNoteOffsetOptions } from './playedNoteOffset.js';
-import { DEFAULT_SECTION_BARS, drillTaskPassed, planTheDrill, type DrillTask } from './drill/SectionDrill.js';
 import type { DrillProgress } from './drill/DrillProgress.js';
 import type { PlaybackGoesOn } from './PiecesInTurn.js';
 import { TypedEventEmitter, type IEventSource, type Unsubscribe } from '../shared/EventEmitter.js';
@@ -64,22 +63,6 @@ import { worstPassage, type Passage } from '../domain/scoring/troubleSpots.js';
 import { PracticeSession, type NotesComing } from './session/PracticeSession.js';
 import { aKeyWasPlayedIn, ONE_BREATH_MS } from './session/RunRoll.js';
 import type { RunRoll } from './session/RunRoll.js';
-import {
-  replayFits,
-  theKeysDownAt,
-  theMarksOfTheRun,
-  thePedalDownAt,
-  thePedalOfTheRun,
-  thePressesBetween,
-  thePressesOfTheRun,
-  theBarsOfTheRun,
-  theRulingOfTheRun,
-  theStepAt,
-  type KeyShade,
-  type ReplayJudging,
-  type ReplayMark,
-  type ReplayedPress,
-} from './runReplay.js';
 import { machineIsPlaying } from './modes/ListenFrame.js';
 import { playsFreely } from './modes/FreePlayFrame.js';
 import { WAIT_MODE_ID } from './modes/WaitMode.js';
@@ -99,6 +82,8 @@ import type { ControllerEventMap } from './controllerEvents.js';
 import { SurvivalHealth } from './controller/survivalHealth.js';
 import { LadderMoves } from './controller/ladderMoves.js';
 import { RestsOwed } from './controller/restsOwed.js';
+import { DrillOfThePiece } from './controller/drillOfThePiece.js';
+import { RunShownAgain } from './controller/runShownAgain.js';
 
 /** Presses kept for the judging log; a bounded ring, not a history. */
 const JUDGING_LOG_LENGTH = 300;
@@ -233,6 +218,8 @@ export class PracticeController {
   private readonly deps: PracticeControllerDependencies;
   private readonly emitter = new TypedEventEmitter<ControllerEventMap>();
   /** The areas of it that keep something of their own: see `docs/architecture.md`. */
+  readonly replay: RunShownAgain;
+  readonly drill: DrillOfThePiece;
   readonly rests: RestsOwed;
   readonly ladder: LadderMoves;
   readonly survival: SurvivalHealth;
@@ -317,13 +304,6 @@ export class PracticeController {
   private freePlayWatch: Unsubscribe | null = null;
   /** The notes a performance is lighting right now, so they can be put out. */
   private litNotes: { readonly stepIndex: number; readonly midi: number }[] = [];
-  /** The plan being worked through, or `[]` when nothing is being drilled. */
-  private drill: readonly DrillTask[] = [];
-  private drillAt = 0;
-  /** The size of a section in the plan in hand, which is what is kept of it. */
-  private drillSectionBars = DEFAULT_SECTION_BARS;
-  /** The piece the plan in hand is of, as it is kept; `null` for generated material. */
-  private drillPiece: string | null = null;
   /** Wrong notes played at the step the marker is standing on. */
   private missteps = 0;
   /** Notes of the other hand still sounding, so a stop can take them back. */
@@ -345,25 +325,7 @@ export class PracticeController {
    * metronome's - the beat is always worth seeing coming, and the lane rules
    * it at its edges, out of the notes' way, as it always draws the bar lines.
    */
-  private laneRuled: readonly RulerMark[] = [];
-  /**
-   * A run being shown again on the page, and how far into it the page is.
-   * See `beginReplay`.
-   */
-  private replay: {
-    readonly roll: RunRoll;
-    readonly playedWith: PlayedWith;
-    readonly judging: ReplayJudging;
-    readonly marks: readonly ReplayMark[];
-    readonly presses: readonly ReplayedPress[];
-    readonly pedal: readonly PedalDown[];
-    readonly bars: readonly BarStart[];
-    /** When it reached each line of the ruler, for the ruler it was asked of. */
-    ruling: { readonly of: readonly RulerMark[]; readonly moments: readonly RuledMoment[] } | null;
-    drawn: number;
-    drawnUpToMs: number;
-    atStep: number | null;
-  } | null = null;
+  laneRuled: readonly RulerMark[] = [];
   /**
    * When the reader last moved the music on, and where the music was then.
    *
@@ -415,6 +377,8 @@ export class PracticeController {
 
   constructor(dependencies: PracticeControllerDependencies) {
     this.deps = dependencies;
+    this.replay = new RunShownAgain(this, dependencies, this.emitter);
+    this.drill = new DrillOfThePiece(this, dependencies, this.emitter);
     this.rests = new RestsOwed(this, dependencies, this.emitter);
     this.ladder = new LadderMoves(this, dependencies, this.emitter);
     this.survival = new SurvivalHealth(this, dependencies, this.emitter);
@@ -680,7 +644,7 @@ export class PracticeController {
       this.deps.overlay.clearPlayed();
       this.heldMarks = [];
       // Except for a run being shown again, whose marks are what it is for.
-      this.drawTheReplayAgain();
+      this.replay.drawAgain();
     }
 
     // Any of these changes what the run will ask for, or whether saying so
@@ -876,7 +840,7 @@ export class PracticeController {
     this.forgetThePassage();
     this.endThePerformance();
     // And so were these: a new exercise is other notes.
-    this.dropTheReplay();
+    this.replay.drop();
     return this.load(undefined);
   }
 
@@ -944,7 +908,7 @@ export class PracticeController {
     this.openedScore = exercise;
     this.endThePerformance();
     // Its marks were of the piece that was open.
-    this.dropTheReplay();
+    this.replay.drop();
     // Nothing to adopt: the file brings the tempo it is written at, which is
     // what 100% means - and a piece just opened is read at what it says
     // until the reader says otherwise.
@@ -1049,10 +1013,8 @@ export class PracticeController {
     this.applyCursorVisibility();
     // Where a run is being shown again, the marker is the replay's: the run
     // behind it has ended, and its last step is not where the music is now.
-    if (this.replay !== null) {
-      if (this.replay.atStep !== null) {
-        this.deps.cursor.moveTo(this.replay.atStep);
-      }
+    if (this.replay.going) {
+      this.replay.putTheMarkerBack();
       return;
     }
     const index = this.currentSession?.currentIndex ?? -1;
@@ -1207,7 +1169,7 @@ export class PracticeController {
     this.deps.overlay.clearPlayed();
     this.deps.fade.clearFaded();
     this.forgetTheTrouble();
-    this.drawTheReplayAgain();
+    this.replay.drawAgain();
     if (newMusic) {
       // And the marker goes back to the top of it. On music already on the
       // stand it stays where the reader put it: a tempo nudge is not a
@@ -1221,7 +1183,7 @@ export class PracticeController {
     this.applyDimming();
     this.drawTheRuler();
     this.emitter.emit('exerciseLoaded', { exercise, timeline: this.timeline, musicXml });
-    this.takeUpThePiecesPlan();
+    this.drill.takeUp();
     return exercise;
   }
 
@@ -1282,7 +1244,7 @@ export class PracticeController {
     // Each performance is its own: marks left from the last one would be the
     // page answering a question nobody has asked yet.
     this.deps.overlay.clearPlayed();
-    this.dropTheReplay();
+    this.replay.drop();
     // Something is happening to the music now, so a press is a press and not
     // the beginning of a run.
     this.watchForTheOpening();
@@ -1392,226 +1354,6 @@ export class PracticeController {
   }
 
   /**
-   * Takes the piece apart and starts learning it, section by section.
-   *
-   * His line 93, the way Piano Marvel does it. Nothing here is new
-   * machinery: a section is the passage this trainer has always had, a hand
-   * is the hand, a slow tempo is the percentage. What was missing is the
-   * thing that puts them in order and knows when one of them is done - so
-   * that is all this is.
-   *
-   * Built from the whole piece rather than from the passage in front of the
-   * reader: the plan *is* a way of cutting the piece up, and starting it
-   * inside somebody else's cut would give sections of a section.
-   */
-  startTheDrill(sectionBars = DEFAULT_SECTION_BARS): DrillTask | null {
-    const exercise = this.exercise;
-    if (exercise === null) {
-      return null;
-    }
-    this.drillSectionBars = Math.max(1, Math.round(sectionBars));
-    this.drill = this.planOf(exercise, this.drillSectionBars);
-    this.drillAt = 0;
-    this.drillPiece = this.pieceOfThePlan();
-    this.keepTheDrill();
-    this.emitter.emit('drillChanged', { task: this.drillTask, at: 0, of: this.drill.length });
-    return this.applyTheDrill();
-  }
-
-  /**
-   * Puts the drill away. The passage and the hand stay where it left them.
-   *
-   * Where it had got to is forgotten with it - kept, it would be taken up
-   * again the next time the piece is opened, which is the plan the reader
-   * just put away. That it was once played through is not: a piece whose
-   * plan has been finished keeps saying so.
-   */
-  stopTheDrill(): void {
-    if (this.drill.length === 0) {
-      return;
-    }
-    const piece = this.drillPiece;
-    const of = this.drill.length;
-    this.drill = [];
-    this.drillAt = 0;
-    const progress = this.deps.drillProgress;
-    if (piece !== null && progress !== undefined) {
-      const finishedAtMs = progress.of(piece)?.finishedAtMs ?? null;
-      if (finishedAtMs === null) {
-        progress.forget(piece);
-      } else {
-        progress.keep(piece, { sectionBars: this.drillSectionBars, at: of, finishedAtMs });
-      }
-    }
-    this.emitter.emit('drillChanged', { task: null, at: 0, of: 0 });
-  }
-
-  /**
-   * Goes back to an earlier step of the plan - or to any of them, once it
-   * has all been played - and asks for it again. Not forward: a step is
-   * passed by playing it through, which is the whole of the plan.
-   */
-  goBackInTheDrill(step: number): DrillTask | null {
-    if (this.drill.length === 0 || !Number.isInteger(step) || step < 0 || step >= this.drillAt) {
-      return null;
-    }
-    this.drillAt = step;
-    this.keepTheDrill();
-    this.emitter.emit('drillChanged', { task: this.drillTask, at: this.drillAt, of: this.drill.length });
-    return this.applyTheDrill();
-  }
-
-  /** When the plan of the piece that is open was last played through, on the calendar; `null` if never. */
-  get drillFinishedAtMs(): number | null {
-    const piece = this.pieceOfThePlan();
-    return piece === null ? null : (this.deps.drillProgress?.of(piece)?.finishedAtMs ?? null);
-  }
-
-  /**
-   * What a plan is kept under: the piece, by its title, as the readings of it
-   * are. Generated material has none - a plan of it lasts as long as it does.
-   */
-  private pieceOfThePlan(): string | null {
-    return this.openedScore === null ? null : `score:${this.openedScore.title}`;
-  }
-
-  /**
-   * The plan of a piece, for sections of so many bars and the staves it has.
-   *
-   * Its staves handed over low to high, as the plan takes them. Staves are
-   * numbered down the page, so that is the highest number first: given in
-   * counting order, the treble came first and every section began with the
-   * right hand, where it was meant to begin with the left.
-   */
-  private planOf(exercise: Exercise, sectionBars: number): readonly DrillTask[] {
-    const hands = [...new Set(exercise.staves.map((staff) => staff.staffNumber))].sort(
-      (upper, lower) => lower - upper,
-    );
-    return planTheDrill(measureCount(exercise), { sectionBars, hands });
-  }
-
-  /** Writes down where the plan in hand has got to, against its piece. */
-  private keepTheDrill(finishedAtMs?: number): void {
-    const piece = this.drillPiece;
-    const progress = this.deps.drillProgress;
-    if (piece === null || progress === undefined) {
-      return;
-    }
-    progress.keep(piece, {
-      sectionBars: this.drillSectionBars,
-      at: this.drillAt,
-      finishedAtMs: finishedAtMs ?? progress.of(piece)?.finishedAtMs ?? null,
-    });
-  }
-
-  /**
-   * Takes up the plan of the piece just loaded, where it had got to.
-   *
-   * A plan belongs to a piece. Kept in hand across a change of piece, it went
-   * on setting the passage and the hand of the last one over the next; now
-   * each piece has its own, taken up from where it was left - on this visit
-   * or another - and a piece opened again with its plan in hand keeps it.
-   * One played through is not taken up: it is done, and says so where it is
-   * started from.
-   */
-  private takeUpThePiecesPlan(): void {
-    const piece = this.pieceOfThePlan();
-    if (piece === this.drillPiece && this.drill.length > 0) {
-      return;
-    }
-    const hadOne = this.drill.length > 0;
-    this.drill = [];
-    this.drillAt = 0;
-    this.drillPiece = piece;
-    const saved = piece === null ? null : (this.deps.drillProgress?.of(piece) ?? null);
-    const exercise = this.exercise;
-    if (saved !== null && exercise !== null) {
-      const plan = this.planOf(exercise, saved.sectionBars);
-      if (saved.at < plan.length) {
-        this.drill = plan;
-        this.drillAt = saved.at;
-        this.drillSectionBars = saved.sectionBars;
-        this.applyTheDrill();
-      }
-    }
-    if (hadOne || this.drill.length > 0) {
-      this.emitter.emit('drillChanged', { task: this.drillTask, at: this.drillAt, of: this.drill.length });
-    }
-  }
-
-  /** What the drill is asking for, or `null` when nothing is being drilled or it is all done. */
-  get drillTask(): DrillTask | null {
-    return this.drill[this.drillAt] ?? null;
-  }
-
-  /** Every step of the plan in order, done and to come; empty with no plan. */
-  get drillPlan(): readonly DrillTask[] {
-    return this.drill;
-  }
-
-  /** How far through the plan the reader is, for anything that shows it. */
-  get drillProgress(): { readonly at: number; readonly of: number } {
-    return { at: this.drillAt, of: this.drill.length };
-  }
-
-  /**
-   * Sets the passage, the hand and the speed the current task asks for.
-   *
-   * Through `updateSettings`, so that everything watching them - the boxes in
-   * the drawer, the dimming, the printed page - hears about it exactly as it
-   * would if the reader had set them by hand. There is no second way to be
-   * practising bars 5 to 8 with the left hand.
-   */
-  private applyTheDrill(): DrillTask | null {
-    const task = this.drillTask;
-    if (task === null) {
-      return null;
-    }
-    this.updateSettings({
-      rangeFromBar: task.fromBar,
-      rangeToBar: task.toBar,
-      handStaff: task.hand,
-      tempoPercent: task.tempoPercent,
-    });
-    return task;
-  }
-
-  /**
-   * Decides what a finished reading means for the plan.
-   *
-   * Passed, and the plan moves on; short of it, and the same task is asked
-   * for again - which is the whole of "until it is learned perfectly". The
-   * settings are re-applied either way, since a reader may well have moved
-   * the passage or the hand while they were in the middle of it.
-   */
-  private judgeTheDrill(report: PerformanceReport, score: { readonly overall: number }): void {
-    if (this.drillTask === null) {
-      return;
-    }
-    const passed = drillTaskPassed({ completed: report.completed, overall: score.overall });
-    if (passed) {
-      this.drillAt += 1;
-    }
-    // On the calendar, so the piece can say when it was finished.
-    this.keepTheDrill(this.drillAt >= this.drill.length ? Date.now() : undefined);
-    if (this.drillAt >= this.drill.length) {
-      // Finished, and said so: the piece has been through every stage of the
-      // plan, which is the only ending this has. Kept, every step done, until
-      // the reader puts it away - emptied here, the page asking where the
-      // plan stood found nothing, and the ending was never said at all.
-      const of = this.drill.length;
-      this.emitter.emit('drillChanged', { task: null, at: of, of });
-      return;
-    }
-    this.applyTheDrill();
-    this.emitter.emit('drillChanged', {
-      task: this.drillTask,
-      at: this.drillAt,
-      of: this.drill.length,
-    });
-  }
-
-  /**
    * Follows a renamed score through what remembers it by name.
    *
    * Which is the practice history, and only because `practiceKey` writes the
@@ -1625,10 +1367,7 @@ export class PracticeController {
     const was = `score:${fromTitle}`;
     const now = `score:${toTitle}`;
     // Its plan too, which is kept under the same name.
-    this.deps.drillProgress?.rename(was, now);
-    if (this.drillPiece === was) {
-      this.drillPiece = now;
-    }
+    this.drill.followTheRename(was, now);
     this.deps.history?.rekey((key) => {
       // The whole key is the piece, or the piece and then the passage's bars.
       // Nothing else counts: titles have spaces in them, so "Old Man" would
@@ -1685,207 +1424,6 @@ export class PracticeController {
   }
 
   /**
-   * Whether the run being shown again was tapped: played in rhythm only, so
-   * that its keys were taps, drawn as strokes and heard as a drum.
-   */
-  get replayWasTapped(): boolean {
-    return this.replay?.judging.taps === true;
-  }
-
-  /** What the run being shown again was played with, or `null` where none is. */
-  get replayPlayedWith(): PlayedWith | null {
-    return this.replay?.playedWith ?? null;
-  }
-
-  /**
-   * Whether a run's recording can be played back over the music now open.
-   *
-   * Not while a run or a performance has the page, and not where it would draw
-   * on other notes than it was played on: see `replayFits`.
-   */
-  canReplay(roll: RunRoll): boolean {
-    const timeline = this.timeline;
-    const status = this.currentSession?.status;
-    const busy =
-      status === 'running' ||
-      status === 'counting-in' ||
-      status === 'paused' ||
-      this.isListening ||
-      this.isListeningPaused;
-    return timeline !== null && !busy && replayFits(roll, timeline);
-  }
-
-  /**
-   * Gets the page ready to show a run again, as it went.
-   *
-   * The marks come off and the veil with them, and the marker goes to where
-   * the music began; `replayAt` then puts back whatever had happened by a
-   * moment of the run, and `endReplay` the whole of it. His: "See replay щоб
-   * перейти у ноти та побачити гру на самих нотах".
-   *
-   * `playedWith` is what it was played with. Its frame decides whether its
-   * marks were drawn off their beats: that is a question about the run, not
-   * about whatever frame is chosen now. And the whole of it is what the page
-   * says the run was, for as long as it is shown.
-   *
-   * `false`, and nothing touched, where the run cannot be shown here.
-   */
-  beginReplay(roll: RunRoll, playedWith: PlayedWith): boolean {
-    const playedIn = playedWith.modeId;
-    const timeline = this.timeline;
-    if (timeline === null || !this.canReplay(roll)) {
-      return false;
-    }
-    const keepsTime =
-      !machineIsPlaying(playedIn) &&
-      this.deps.modes.has(playedIn) &&
-      this.deps.modes.get(playedIn).requiresMetronome;
-    this.deps.overlay.clearPlayed();
-    this.deps.fade.clearFaded();
-    const judging: ReplayJudging = { keepsTime, tempoBpm: this.tempoBpm, taps: playedWith.modes.includes('rhythm') };
-    this.replay = {
-      roll,
-      playedWith,
-      judging,
-      marks: theMarksOfTheRun(roll, timeline, judging),
-      presses: thePressesOfTheRun(roll, timeline, judging),
-      pedal: thePedalOfTheRun(roll),
-      bars: theBarsOfTheRun(roll, timeline),
-      ruling: null,
-      drawn: 0,
-      drawnUpToMs: 0,
-      atStep: null,
-    };
-    this.applyCursorVisibility();
-    this.watchForTheOpening();
-    this.replayAt(0);
-    return true;
-  }
-
-  /**
-   * Shows the run as it stood a moment into it, on the run's own clock.
-   *
-   * Each mark once, as its key went down, and the marker where the music was.
-   * A moment earlier than the last one asked - a playback put back - starts the
-   * marks again from nothing, since a mark cannot be un-made one at a time.
-   */
-  replayAt(atMs: number): void {
-    const replay = this.replay;
-    const timeline = this.timeline;
-    if (replay === null || timeline === null) {
-      return;
-    }
-    if (atMs < replay.drawnUpToMs) {
-      this.deps.overlay.clearPlayed();
-      replay.drawn = 0;
-    }
-    replay.drawnUpToMs = atMs;
-    let next = replay.marks[replay.drawn];
-    while (next !== undefined && next.atMs <= atMs) {
-      this.deps.overlay.showPlayed(next.mark);
-      replay.drawn += 1;
-      next = replay.marks[replay.drawn];
-    }
-    const step = theStepAt(replay.roll, timeline, atMs) ?? replay.marks[0]?.mark.stepIndex ?? null;
-    if (step !== null && step !== replay.atStep) {
-      replay.atStep = step;
-      this.deps.cursor.moveTo(step);
-    }
-  }
-
-  /**
-   * Ends a replay with the whole run on the page, as it stood when it ended.
-   *
-   * Which is the page a run leaves behind: every mark, where it was made.
-   */
-  endReplay(): void {
-    const replay = this.replay;
-    if (replay === null) {
-      return;
-    }
-    for (const { mark } of replay.marks.slice(replay.drawn)) {
-      this.deps.overlay.showPlayed(mark);
-    }
-    this.replay = null;
-    this.applyCursorVisibility();
-    this.watchForTheOpening();
-    this.emitter.emit('replayEnded', {});
-  }
-
-  /**
-   * Lets a replay go without putting its marks back: the page it was shown on
-   * is being taken for something else, which clears it.
-   */
-  private dropTheReplay(): void {
-    if (this.replay === null) {
-      return;
-    }
-    this.replay = null;
-    this.emitter.emit('replayEnded', {});
-  }
-
-  /** Whether a run is being shown again on the page. */
-  get replaying(): boolean {
-    return this.replay !== null;
-  }
-
-  /**
-   * The keys and the pedal down a moment into the run being shown again, or
-   * `null` where none is. See `theKeysDownAt`.
-   */
-  replayKeysAt(atMs: number): { readonly keys: ReadonlyMap<number, KeyShade>; readonly pedal: boolean } | null {
-    const replay = this.replay;
-    if (replay === null) {
-      return null;
-    }
-    return {
-      keys: theKeysDownAt(replay.presses, atMs),
-      pedal: thePedalDownAt(replay.roll, atMs),
-    };
-  }
-
-  /**
-   * The presses of the run being shown again that are down at some moment
-   * between two, on the run's own clock - none where no run is. See
-   * `thePressesOfTheRun`.
-   */
-  replayPressesBetween(fromMs: number, untilMs: number): readonly ReplayedPress[] {
-    const replay = this.replay;
-    return replay === null ? [] : thePressesBetween(replay.presses, fromMs, untilMs);
-  }
-
-  /**
-   * When the run being shown again reached a bar, on its own clock - `null`
-   * where it never did, or no run is being shown. See `theBarsOfTheRun`.
-   */
-  replayMomentOfBar(measureIndex: number): number | null {
-    return this.replay?.bars.find((bar) => bar.measureIndex === measureIndex)?.atMs ?? null;
-  }
-
-  /**
-   * The bars the run being shown again began between two moments on its own
-   * clock - none where no run is.
-   */
-  replayBarsBetween(fromMs: number, untilMs: number): readonly BarStart[] {
-    return (this.replay?.bars ?? []).filter((bar) => bar.atMs >= fromMs && bar.atMs < untilMs);
-  }
-
-  /**
-   * The lane's lines the run being shown again reached between two moments
-   * on its own clock - none where no run is. See `theRulingOfTheRun`.
-   */
-  replayRulingBetween(fromMs: number, untilMs: number): readonly RuledMoment[] {
-    const replay = this.replay;
-    if (replay === null) {
-      return [];
-    }
-    if (replay.ruling?.of !== this.laneRuled) {
-      replay.ruling = { of: this.laneRuled, moments: theRulingOfTheRun(replay.roll, this.laneRuled) };
-    }
-    return replay.ruling.moments.filter((moment) => moment.atMs >= fromMs && moment.atMs < untilMs);
-  }
-
-  /**
    * The lane's lines a playback reaches between two moments on the clock. See
    * `ExercisePlayer.placesBetween`.
    */
@@ -1930,32 +1468,6 @@ export class PracticeController {
    */
   playbackPedalBetween(fromMs: number, untilMs: number): readonly PedalDown[] {
     return this.player?.pedalDownBetween(fromMs, untilMs) ?? [];
-  }
-
-  /**
-   * When the run being shown again had the pedal down between two moments on
-   * its own clock - none where no run is. See `thePedalOfTheRun`.
-   */
-  replayPedalBetween(fromMs: number, untilMs: number): readonly PedalDown[] {
-    return (this.replay?.pedal ?? []).filter((span) => span.untilMs > fromMs && span.fromMs < untilMs);
-  }
-
-  /**
-   * Puts a replay's marks back on a page that has just been cleared.
-   *
-   * Drawn again from nothing up to where it stood: the page was engraved again,
-   * or cleared for a reason of its own, and the marks it had went with it.
-   */
-  private drawTheReplayAgain(): void {
-    const replay = this.replay;
-    if (replay === null) {
-      return;
-    }
-    const at = replay.drawnUpToMs;
-    replay.drawn = 0;
-    replay.drawnUpToMs = 0;
-    replay.atStep = null;
-    this.replayAt(at);
   }
 
 
@@ -2285,7 +1797,7 @@ export class PracticeController {
    * piece, the setting itself - because the question is always the same one:
    * is there music on the page with nothing happening to it.
    */
-  private watchForTheOpening(): void {
+  watchForTheOpening(): void {
     // Asked here because it is the same question at the same moments: what is
     // happening to the music. Three watchers, one answer, and no chance of one
     // of them being armed at a moment another was not.
@@ -2316,7 +1828,7 @@ export class PracticeController {
       !this.isListeningPaused &&
       // And a run being shown again, for the same reason: a key touched while
       // watching it is not the reader deciding to play.
-      this.replay === null;
+      !this.replay.going;
     if (!wanted) {
       this.listeningForTheOpening?.();
       this.listeningForTheOpening = null;
@@ -2753,7 +2265,7 @@ export class PracticeController {
         if (played) {
           this.ladder.thePageIsKnown();
         }
-        this.judgeTheDrill(report, score);
+        this.drill.judge(report, score);
       }),
     );
     this.sessionSubscriptions.push(
@@ -2796,7 +2308,7 @@ export class PracticeController {
     this.survival.beginAgain();
     this.heldMarks = [];
     // A run begun is the page's again, whatever it was being shown.
-    this.dropTheReplay();
+    this.replay.drop();
     this.deps.overlay.clearPlayed();
     this.deps.fade.clearFaded();
     // What was found by ear in the run before is to be found again.
@@ -3995,7 +3507,7 @@ export class PracticeController {
       this.timeline !== null &&
       !this.isListening &&
       !this.isListeningPaused &&
-      this.replay === null
+      !this.replay.going
     );
   }
 
@@ -4148,7 +3660,7 @@ export class PracticeController {
   private wantsCursorNow(): boolean {
     // A run shown again is the page played to the reader, as a performance is,
     // and the marker is asked about the same way.
-    if (this.isListening || this.isListeningPaused || this.replay !== null) {
+    if (this.isListening || this.isListeningPaused || this.replay.going) {
       return this.currentSettings.cursorWhileListening;
     }
     const status = this.currentSession?.status;
@@ -4169,7 +3681,7 @@ export class PracticeController {
    * Re-engraving used to run this and take the marker away mid-playback -
    * which is what changing the tempo from the stand does.
    */
-  private applyCursorVisibility(): void {
+  applyCursorVisibility(): void {
     // A step that keeps going wrong shows the marker whatever the reader
     // asked for. Practising with every colour off is reading blind on
     // purpose, but blind they cannot tell *where* it went wrong - only that

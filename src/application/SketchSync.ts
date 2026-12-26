@@ -240,11 +240,23 @@ export class SketchSync {
 
   /** Takes a sketch the drive has onto this device, as the drive has it now. */
   async bringHere(id: string): Promise<void> {
-    const theirs = (await this.readTheDrive(this.deps.drive)).there.get(id);
-    if (theirs === undefined) {
+    if ((await this.bringAllHere([id])) === 0) {
       throw new Error('That sketch is no longer on the drive.');
     }
-    this.deps.sketches.takeFromTheDrive(theirs.sketch, theirs.revision);
+  }
+
+  /** Takes these sketches onto this device, all in one reading of the drive, and says how many of them it still had. */
+  async bringAllHere(ids: readonly string[]): Promise<number> {
+    const { there } = await this.readTheDrive(this.deps.drive);
+    let brought = 0;
+    for (const id of ids) {
+      const theirs = there.get(id);
+      if (theirs !== undefined) {
+        this.deps.sketches.takeFromTheDrive(theirs.sketch, theirs.revision);
+        brought += 1;
+      }
+    }
+    return brought;
   }
 
   /**

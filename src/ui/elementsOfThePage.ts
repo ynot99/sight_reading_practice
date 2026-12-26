@@ -68,6 +68,7 @@ export function theElementsOfThePage(doc: Document) {
     driveSync: requireElement<HTMLButtonElement>(doc, 'drive-sync'),
     driveCode: requireElement<HTMLButtonElement>(doc, 'drive-code'),
     driveStatus: requireElement<HTMLElement>(doc, 'drive-status'),
+    driveBringAll: requireElement<HTMLButtonElement>(doc, 'drive-bring-all'),
     driveOnly: requireElement<HTMLUListElement>(doc, 'drive-only'),
     driveSketches: requireElement<HTMLUListElement>(doc, 'drive-sketches'),
     driveSketchesSaid: requireElement<HTMLElement>(doc, 'drive-sketches-said'),

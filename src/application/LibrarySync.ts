@@ -134,13 +134,40 @@ export class LibrarySync {
 
   /** Takes a score the drive has onto this device, with everything said about it. */
   async bringHere(score: DriveScore): Promise<void> {
-    await this.deps.drive.connect();
-    const musicXml = await this.readDocument(score.file, this.deps.drive);
-    if (musicXml === null) {
+    if ((await this.bringAllHere([score])).length > 0) {
       throw new Error(`"${score.title}" is no longer on the drive.`);
     }
-    await this.deps.store.write(storedFrom(score, musicXml));
-    await this.deps.reload();
+  }
+
+  /**
+   * Takes these scores the drive has onto this device, one after another,
+   * telling how many have come as each does. Gives back those whose document
+   * is no longer on the drive, which are passed over.
+   *
+   * What has come before the drive stops answering is kept, and shown.
+   */
+  async bringAllHere(scores: readonly DriveScore[], tell?: (brought: number) => void): Promise<readonly DriveScore[]> {
+    await this.deps.drive.connect();
+    // As it is now: a document taken off the drive since the sync is one to
+    // pass over, and asked for by where it was it would stop the rest.
+    this.files = await this.deps.drive.list();
+    const gone: DriveScore[] = [];
+    let brought = 0;
+    try {
+      for (const score of scores) {
+        const musicXml = await this.readDocument(score.file, this.deps.drive);
+        if (musicXml === null) {
+          gone.push(score);
+          continue;
+        }
+        await this.deps.store.write(storedFrom(score, musicXml));
+        brought += 1;
+        tell?.(brought);
+      }
+    } finally {
+      await this.deps.reload();
+    }
+    return gone;
   }
 
   /**

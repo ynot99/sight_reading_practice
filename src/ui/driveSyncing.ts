@@ -5,7 +5,7 @@ import { howHardItIs } from '../application/ScoreLibrary.js';
 import type { DriveScore } from '../application/LibrarySync.js';
 import type { SyncProgressShown } from '../application/SyncProgress.js';
 import { LOOK_ICON } from './icons.js';
-import { howMuchIsWritten } from './inWords.js';
+import { countOf, howMuchIsWritten } from './inWords.js';
 import { anIconButton } from './dom.js';
 import type { AppView } from './AppView.js';
 
@@ -43,6 +43,13 @@ function theSketchesSynced(sketches: SketchSyncOutcome): string {
     );
   }
   return `${said.join('; ')}.`;
+}
+
+/** So many scores and so many sketches, whichever of the two there are. */
+function scoresAndSketches(scores: number, sketches: number): string {
+  return [scores > 0 ? countOf(scores, 'score') : '', sketches > 0 ? countOf(sketches, 'sketch', 'sketches') : '']
+    .filter((said) => said !== '')
+    .join(' and ');
 }
 
 /** An arrow down onto a line: what the drive has, brought down to this device. */
@@ -86,8 +93,8 @@ export type TheViewOfTheSync = Pick<
  *
  * Its own state is whether a sync is under way, how the last ended or
  * failed, the timers that press the button and take its ending off, and
- * the sketches the drive last had; the sync itself is the runtime's,
- * asked of it through `TheViewOfTheSync`.
+ * the scores and sketches the drive last had; the sync itself is the
+ * runtime's, asked of it through `TheViewOfTheSync`.
  */
 export class DriveSyncing {
   private readonly host: TheViewOfTheSync;
@@ -115,6 +122,8 @@ export class DriveSyncing {
    * moment, and the timer that takes it off; `null` the rest of the time.
    */
   private syncEnded: { readonly how: 'synced' | 'failed'; readonly timer: ReturnType<typeof setTimeout> } | null = null;
+  /** The scores the drive had at the last sync and this device had not: see `scoresNotHere`. */
+  private scoresOnlyOnTheDrive: readonly DriveScore[] = [];
   /** The sketches the drive had at the last sync: see `showTheSketchesOnTheDrive`. */
   private sketchesOnTheDrive: readonly SketchOnTheDrive[] = [];
 
@@ -192,7 +201,8 @@ export class DriveSyncing {
         this.showTheSketchTakenUnderTheEditor();
       }
       this.host.el.driveStatus.textContent = `Synced. Sent ${String(library.sent)}, brought here ${String(library.brought)}. ${theSketchesSynced(sketches)} Settings ${SETTINGS_WENT[settings]}.`;
-      this.showWhatOnlyTheDriveHas(library.onlyOnTheDrive);
+      this.scoresOnlyOnTheDrive = library.onlyOnTheDrive;
+      this.showWhatOnlyTheDriveHas();
       this.sketchesOnTheDrive = sketches.onTheDrive;
       this.host.scoreShelf.renderScores();
       this.host.sketchesList.renderSketches();
@@ -409,6 +419,80 @@ export class DriveSyncing {
     list.replaceChildren(...this.sketchesOnTheDrive.map((entry) => this.aSketchOnTheDrive(entry)));
     list.hidden = list.childElementCount === 0;
     this.host.el.driveSketchesSaid.hidden = list.hidden;
+    this.offerToBringAll();
+  }
+
+  /**
+   * What the drive has and this device has not, told from what is kept here
+   * now rather than from what was asked for: a score the browser would not
+   * take is still not here, whatever the drive gave.
+   */
+  private notHere(): { readonly scores: readonly DriveScore[]; readonly sketches: readonly SketchOnTheDrive[] } {
+    const kept = new Set(this.host.runtime.scores.list().map((score) => score.id));
+    return {
+      scores: this.scoresOnlyOnTheDrive.filter((score) => !kept.has(score.id)),
+      sketches: this.sketchesOnTheDrive.filter((entry) => this.host.runtime.sketches.find(entry.id) === null),
+    };
+  }
+
+  /** Offers to bring all of it at once, where there is more than the one its own row brings. */
+  private offerToBringAll(): void {
+    const { scores, sketches } = this.notHere();
+    this.host.el.driveBringAll.hidden = scores.length + sketches.length < 2;
+    this.host.el.driveBringAll.textContent = `Bring all here: ${scoresAndSketches(scores.length, sketches.length)}`;
+  }
+
+  /**
+   * Brings here everything the drive has and this device has not, saying how
+   * far it has got. What had come before the drive stopped answering is kept,
+   * and the same button brings the rest.
+   */
+  private async bringAllHere(): Promise<void> {
+    const wanted = this.notHere();
+    const { driveBringAll, driveStatus, driveSync, scoreSync } = this.host.el;
+    const buttons = [driveBringAll, driveSync, scoreSync];
+    const all = wanted.scores.length + wanted.sketches.length;
+    const say = (brought: number): void => {
+      driveStatus.textContent = `Bringing here… ${String(brought)} of ${String(all)}`;
+    };
+    for (const button of buttons) {
+      button.disabled = true;
+    }
+    say(0);
+    let stopped: string | null = null;
+    try {
+      // The sketches first: one reading of the drive brings them all.
+      const sketches =
+        wanted.sketches.length === 0
+          ? 0
+          : await this.host.runtime.sketchSync.bringAllHere(wanted.sketches.map((entry) => entry.id));
+      say(sketches);
+      await this.host.runtime.librarySync.bringAllHere(wanted.scores, (scores) => {
+        say(sketches + scores);
+      });
+    } catch (error) {
+      stopped = error instanceof Error ? error.message : 'Google Drive could not be reached.';
+    } finally {
+      for (const button of buttons) {
+        button.disabled = false;
+      }
+    }
+    const left = this.notHere();
+    const came = scoresAndSketches(
+      wanted.scores.length - left.scores.length,
+      wanted.sketches.length - left.sketches.length,
+    );
+    const notCome = scoresAndSketches(left.scores.length, left.sketches.length);
+    driveStatus.textContent = [
+      came === '' ? 'Nothing was brought here.' : `Brought here ${came}.`,
+      notCome === '' ? '' : `Not brought: ${notCome}.`,
+      stopped ?? '',
+    ]
+      .filter((line) => line !== '')
+      .join(' ');
+    this.showWhatOnlyTheDriveHas();
+    this.host.scoreShelf.renderScores();
+    this.host.sketchesList.renderSketches();
   }
 
   /**
@@ -524,7 +608,8 @@ export class DriveSyncing {
   }
 
   /** The scores only the drive has, each to bring here or take off the drive. */
-  private showWhatOnlyTheDriveHas(scores: readonly DriveScore[]): void {
+  private showWhatOnlyTheDriveHas(): void {
+    const { scores } = this.notHere();
     const list = this.host.el.driveOnly;
     list.replaceChildren(
       ...scores.map((score) =>
@@ -539,12 +624,15 @@ export class DriveSyncing {
           remove: () => this.host.runtime.librarySync.deleteFromTheDrive(score),
           notRemoved: 'That score could not be taken off the drive.',
           gone: () => {
+            this.scoresOnlyOnTheDrive = this.scoresOnlyOnTheDrive.filter((each) => each.id !== score.id);
             list.hidden = list.childElementCount === 0;
+            this.offerToBringAll();
           },
         }),
       ),
     );
     list.hidden = scores.length === 0;
+    this.offerToBringAll();
   }
 
   /**
@@ -605,6 +693,10 @@ export class DriveSyncing {
   listen(): void {
     this.host.listen(this.host.el.driveSync, 'click', () => {
       void this.syncWithTheDrive();
+    });
+
+    this.host.listen(this.host.el.driveBringAll, 'click', () => {
+      void this.bringAllHere();
     });
 
     this.host.el.driveCode.hidden = !this.host.runtime.codeSignIn.available;

@@ -111,6 +111,119 @@ describe('syncing with the drive', () => {
       expect(said.some((row) => row.includes('Unknown') && !row.includes('·'))).toBe(true);
     });
 
+    describe('all the drive has, brought at once', () => {
+      /** A drive with these scores and sketches, and a device begun again with nothing kept. */
+      async function onAnEmptyDevice(titles: readonly string[], sketches: readonly string[]) {
+        const rig = createRig();
+        await rig.view.initialize();
+        for (const title of titles) {
+          await rig.drive.write(`${title}.musicxml`, `<score>${title}</score>`, null);
+        }
+        await rig.drive.write(
+          'library.json',
+          JSON.stringify({
+            version: 1,
+            scores: titles.map((title) => ({
+              id: `score:${title}`,
+              title,
+              bars: 8,
+              savedAtMs: 1_000,
+              openedAtMs: 1_000,
+              markedAtMs: 2_000,
+              passages: [],
+              file: `${title}.musicxml`,
+            })),
+          }),
+          null,
+        );
+        const elsewhere = new SketchLibrary(new InMemorySettingsStore(), () => 1_000);
+        for (const title of sketches) {
+          elsewhere.begin({ events: [], beats: [] }, title, 1_000);
+        }
+        await new SketchSync({ drive: rig.drive, sketches: elsewhere }).sync(null);
+        element<HTMLButtonElement>('drive-sync').click();
+        await waitFor(() => element('drive-status').textContent?.startsWith('Synced') === true);
+        return { ...rig, all: element<HTMLButtonElement>('drive-bring-all'), status: element('drive-status') };
+      }
+
+      it('brings every score and sketch on one press, saying how far it has got', async () => {
+        const { all, status, runtime, scoreStore } = await onAnEmptyDevice(['One', 'Two', 'Three'], ['An idea', 'Another']);
+        expect(all.textContent).toBe('Bring all here: 3 scores and 2 sketches');
+        const said: string[] = [];
+        const watching = new MutationObserver(() => said.push(status.textContent ?? ''));
+        watching.observe(status, { childList: true });
+
+        all.click();
+        expect([all.disabled, element<HTMLButtonElement>('drive-sync').disabled]).toEqual([true, true]);
+        await waitFor(() => status.textContent?.startsWith('Brought') === true);
+
+        expect(status.textContent).toBe('Brought here 3 scores and 2 sketches.');
+        expect((await scoreStore.list()).map((score) => score.title).sort()).toEqual(['One', 'Three', 'Two']);
+        expect((await scoreStore.read('score:Two'))?.musicXml).toBe('<score>Two</score>');
+        expect(runtime.sketches.list().map((sketch) => sketch.title).sort()).toEqual(['An idea', 'Another']);
+        // The two sketches in one go, and then the scores one by one.
+        expect(said).toEqual(expect.arrayContaining(['Bringing here… 2 of 5', 'Bringing here… 4 of 5']));
+        expect([all.hidden, element('drive-only').hidden, all.disabled]).toEqual([true, true, false]);
+      });
+
+      it('is not there for one, which has a button of its own, nor for what is here already', async () => {
+        const { all, runtime } = await onAnEmptyDevice(['One'], ['An idea']);
+        expect(all.hidden).toBe(false);
+
+        element('drive-only').querySelector<HTMLButtonElement>('button')?.click();
+        await waitFor(() => element('drive-only').hidden === true);
+        expect(runtime.scores.list()).toHaveLength(1);
+
+        expect(all.hidden).toBe(true);
+      });
+
+      it('keeps what had come where the drive stops answering, and brings the rest on another press', async () => {
+        const { all, status, drive, scoreStore } = await onAnEmptyDevice(['One', 'Two', 'Three'], []);
+        const read = drive.read.bind(drive);
+        const reading = vi.spyOn(drive, 'read').mockImplementation(async (id) => {
+          const text = await read(id);
+          if (text.includes('<score>Three')) {
+            throw new Error('Google Drive could not be reached.');
+          }
+          return text;
+        });
+
+        all.click();
+        await waitFor(() => status.textContent?.startsWith('Brought') === true);
+        expect(status.textContent).toBe('Brought here 1 score. Not brought: 2 scores. Google Drive could not be reached.');
+        expect((await scoreStore.list()).map((score) => score.title)).toEqual(['One']);
+        expect([all.hidden, all.textContent]).toEqual([false, 'Bring all here: 2 scores']);
+
+        reading.mockRestore();
+        all.click();
+        await waitFor(() => status.textContent === 'Brought here 2 scores.');
+        expect(await scoreStore.list()).toHaveLength(3);
+      });
+
+      it('passes over a score whose document is gone from the drive, and says it did not come', async () => {
+        const { all, status, drive, scoreStore } = await onAnEmptyDevice(['One', 'Two', 'Three'], []);
+        // The first of them, so that what is passed over is not only the end.
+        drive.files.delete('One.musicxml');
+
+        all.click();
+        await waitFor(() => status.textContent?.startsWith('Brought') === true);
+
+        expect(status.textContent).toBe('Brought here 2 scores. Not brought: 1 score.');
+        expect((await scoreStore.list()).map((score) => score.title).sort()).toEqual(['Three', 'Two']);
+      });
+
+      it('does not say that a score came which the browser would not keep', async () => {
+        const { all, status, scoreStore } = await onAnEmptyDevice(['One', 'Two'], []);
+        vi.spyOn(scoreStore, 'write').mockResolvedValue(undefined);
+
+        all.click();
+        await waitFor(() => status.textContent?.startsWith('Bringing') === false);
+
+        expect(status.textContent).toBe('Nothing was brought here. Not brought: 2 scores.');
+        expect(all.hidden).toBe(false);
+      });
+    });
+
     it('offers a score only the drive has by two icons, and takes it off the drive when the word is typed', async () => {
       const rig = createRig();
       await rig.view.initialize();

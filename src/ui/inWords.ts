@@ -5,9 +5,9 @@ import type { MidiFileEvent } from '../domain/midi/MidiFile.js';
  * something, how long ago it was, and why a score could not be taken.
  */
 
-/** "1 kept score", "12 kept scores": so many of a thing. */
-export function countOf(many: number, thing: string): string {
-  return `${many} ${thing}${many === 1 ? '' : 's'}`;
+/** "1 kept score", "12 kept scores": so many of a thing, which is `things` where an s is not enough. */
+export function countOf(many: number, thing: string, things = `${thing}s`): string {
+  return `${many} ${many === 1 ? thing : things}`;
 }
 
 /**

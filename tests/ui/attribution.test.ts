@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+// @vitest-environment jsdom
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -49,6 +50,39 @@ describe('what the project says about other people', () => {
     expect(licence).toContain('Salamander Grand Piano V3');
     expect(licence).toContain('Alexander Holm');
     expect(licence).toContain('creativecommons.org/licenses/by/3.0/');
+  });
+
+  it('names the engraver it ships, and carries the licences it is under', () => {
+    // The LGPL asks for the notice and for the text of itself and of the GPL
+    // it adds to, and `public` is what goes to the site as it stands.
+    const licence = README.slice(README.lastIndexOf('## Licence'));
+    expect(licence).toContain('Verovio');
+    expect(licence).toContain('GNU Lesser General Public License');
+    expect(licence).toContain('(public/licenses/verovio.txt)');
+    const notice = read('public/licenses/verovio.txt');
+    expect(notice).toContain('GNU Lesser General Public License');
+    expect(notice).toContain('https://github.com/rism-digital/verovio');
+    expect(notice).toContain('lgpl-3.0.txt');
+    expect(notice).toContain('gpl-3.0.txt');
+    expect(read('public/licenses/lgpl-3.0.txt')).toMatch(/^ GNU LESSER GENERAL PUBLIC LICENSE Version 3/);
+    expect(read('public/licenses/gpl-3.0.txt')).toMatch(/^ GNU GENERAL PUBLIC LICENSE Version 3/);
+  });
+
+  it('names both on the page itself, below every pane of the settings', () => {
+    // A file on the site that nothing leads to is a notice nobody reads.
+    const page = new DOMParser().parseFromString(HTML, 'text/html');
+    const credits = page.querySelector('#sheet-settings .sheet__credits');
+    const said = credits?.textContent ?? '';
+    expect(said).toContain('Verovio (LGPL)');
+    expect(said).toContain('Salamander Grand Piano V3 by Alexander Holm, shortened (CC BY 3.0)');
+    // In no pane, or it would be hidden with the others whenever that one is not showing.
+    expect(credits?.closest('[data-pane], .settings-body')).toBeNull();
+    const links = [...(credits?.querySelectorAll('a') ?? [])];
+    const ours = links.map((link) => link.getAttribute('href') ?? '').filter((to) => !/^https?:/.test(to));
+    expect(ours).toEqual(['licenses/verovio.txt']);
+    expect(ours.filter((to) => !existsSync(resolve(process.cwd(), 'public', to)))).toEqual([]);
+    // Opened in this window, a link would take the page and the run on it away.
+    expect(links.filter((link) => link.getAttribute('target') !== '_blank')).toEqual([]);
   });
 
   it('says the same thing beside the recordings', () => {

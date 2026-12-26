@@ -80,12 +80,17 @@ npm run dev        # http://localhost:5173
 
 ## Licence
 
-MIT.
+MIT, in [LICENSE](LICENSE). Two things the program ships with are not ours to
+license.
 
-The bundled piano is not ours to license. The recordings in
-`public/samples/piano/` are a reduction of the **Salamander Grand Piano V3**
-by **Alexander Holm** — a Yamaha C5 sampled at sixteen velocity layers —
-published under [Creative Commons Attribution
+**The engraver.** The notes are drawn by [Verovio](https://www.verovio.org),
+under the GNU Lesser General Public License, version 3 or later. What that
+means here, and the licence itself, are in
+[`public/licenses/`](public/licenses/verovio.txt).
+
+**The piano.** The recordings in `public/samples/piano/` are a reduction of the
+**Salamander Grand Piano V3** by **Alexander Holm** — a Yamaha C5 sampled at
+sixteen velocity layers — published under [Creative Commons Attribution
 3.0](http://creativecommons.org/licenses/by/3.0/), and taken here from the
 subset [Tone.js publishes](https://tonejs.github.io/audio/salamander). The
 original library is at

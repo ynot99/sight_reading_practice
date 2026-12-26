@@ -6092,6 +6092,18 @@ body[data-playing='true'] .score__modes {
   font-size: 15px;
 }
 
+/* Small print under a sheet: whose work it stands on. It never gives up its room to what scrolls above it. */
+.sheet__credits {
+  flex: none;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sheet__credits a {
+  color: inherit;
+}
+
 .sheet__actions {
   display: flex;
   /* Four buttons do not fit a phone's width in one row. */

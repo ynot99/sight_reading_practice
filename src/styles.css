@@ -6092,7 +6092,7 @@ body[data-playing='true'] .score__modes {
   font-size: 15px;
 }
 
-/* Small print under a sheet: whose work it stands on. It never gives up its room to what scrolls above it. */
+/* Small print under a sheet: where the program comes from, and whose work it stands on. It never gives up its room to what scrolls above it. */
 .sheet__credits {
   flex: none;
   margin: 0;

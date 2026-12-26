@@ -94,6 +94,14 @@ describe('what the project says about other people', () => {
     expect(links.filter((link) => link.getAttribute('target') !== '_blank')).toEqual([]);
   });
 
+  it('leads from the page to where the program itself is kept', () => {
+    // Found by its page alone, it had no sign that its source is open, nor
+    // anywhere to say that something in it is wrong.
+    const page = new DOMParser().parseFromString(HTML, 'text/html');
+    const link = page.querySelector('#sheet-settings .sheet__credits a[href="https://github.com/ynot99/sight_reading_practice"]');
+    expect(link?.textContent).toBe('GitHub');
+  });
+
   it('says the same thing beside the recordings', () => {
     // Two statements of one fact drift apart. These are checked against each
     // other rather than kept in step by hand.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BACKUP_KIND, BackupService, readBackup } from '../../src/application/Backup.js';
 import { InMemorySettingsStore } from '../../src/application/ports/ISettingsStore.js';
+import { takesTogether } from '../../src/application/shelvesPutTogether.js';
 import { InMemoryScoreStore, type StoredScore } from '../../src/application/ports/IScoreStore.js';
 import { ManualClock } from '../../src/infrastructure/testing/ManualClock.js';
 
@@ -20,15 +21,22 @@ function rig() {
   const settings = new InMemorySettingsStore();
   const takes = new InMemorySettingsStore();
   const scoreStore = new InMemoryScoreStore();
+  /** What the takes held each time everything was read again. */
+  const reread: unknown[] = [];
   const service = new BackupService({
     stores: new Map([
       ['settings', settings],
       ['takes', takes],
     ]),
+    together: new Map([['takes', takesTogether]]),
     scoreStore,
     clock: new ManualClock(5_000),
+    reread: () => {
+      reread.push(takes.read());
+      return Promise.resolve();
+    },
   });
-  return { settings, takes, scoreStore, service };
+  return { settings, takes, scoreStore, service, reread };
 }
 
 describe('carrying everything off this device', () => {
@@ -129,6 +137,22 @@ describe('putting a backup back', () => {
     expect(target.settings.read()).toEqual({ practice: { tempoBpm: 84 } });
     expect(await target.scoreStore.read('score-1')).not.toBeNull();
     expect(summary).toEqual({ stores: 1, scoresAdded: 1, scoresAlreadyHere: 0 });
+  });
+
+  it('adds the recordings to those kept since, and has everything read again from there', async () => {
+    const source = rig();
+    source.takes.write({ takes: [{ id: 'backed up', savedAtMs: 1 }] });
+    const document = await source.service.create();
+
+    const target = rig();
+    target.takes.write({ takes: [{ id: 'kept since', savedAtMs: 2 }] });
+    await target.service.restore(document);
+
+    const both = { takes: [{ id: 'backed up', savedAtMs: 1 }, { id: 'kept since', savedAtMs: 2 }] };
+    expect(target.takes.read()).toEqual(both);
+    // Read again once it is there: what still held the library as it was
+    // would write that over it at the next change.
+    expect(target.reread).toEqual([both]);
   });
 
   it('leaves a score kept since the backup alone', async () => {

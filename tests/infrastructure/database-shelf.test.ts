@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { TAKES_STORAGE_KEY } from '../../src/infrastructure/storage/LocalStorageSettingsStore.js';
 import { openShelf, type ShelfDatabase } from '../../src/infrastructure/storage/DatabaseShelf.js';
 import type { StorageLike } from '../../src/infrastructure/storage/LocalStorageSettingsStore.js';
 
-const KEY = 'app/takes';
+const KEY = TAKES_STORAGE_KEY;
 
 /** The small store, as a map. */
 function smallStore(entries: Record<string, string> = {}): StorageLike & {
@@ -87,16 +88,19 @@ describe('a shelf moved out of the small store', () => {
     expect(shelf.read()).toEqual({ takes: [7] });
   });
 
-  it('takes the small store as the newest word when both hold the shelf', async () => {
-    // A visit that could not open the database wrote to the small store, so
-    // what is there came after what the database holds.
-    const small = smallStore({ [KEY]: JSON.stringify({ takes: ['newer'] }) });
-    const kept = database({ [KEY]: { takes: ['older'] } });
+  it('adds what a visit without the database kept to what the database holds', async () => {
+    // Such a visit saw an empty shelf and wrote down the one recording made
+    // on it: put in the place of the database's, it cost all the rest.
+    const older = { id: 'older', savedAtMs: 1 };
+    const newer = { id: 'newer', savedAtMs: 2 };
+    const small = smallStore({ [KEY]: JSON.stringify({ takes: [newer] }) });
+    const kept = database({ [KEY]: { takes: [older] } });
 
     const shelf = await openShelf(kept, small, KEY);
 
-    expect(shelf.read()).toEqual({ takes: ['newer'] });
-    expect(kept.entries.get(KEY)).toEqual({ takes: ['newer'] });
+    expect(shelf.read()).toEqual({ takes: [older, newer] });
+    expect(kept.entries.get(KEY)).toEqual({ takes: [older, newer] });
+    expect(small.entries.has(KEY)).toBe(false);
   });
 
   it('answers at once from what it holds, and sends every change to the database', async () => {

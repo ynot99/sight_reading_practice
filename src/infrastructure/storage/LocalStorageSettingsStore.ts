@@ -1,4 +1,13 @@
 import type { ISettingsStore } from '../../application/ports/ISettingsStore.js';
+import {
+  plansTogether,
+  readingsTogether,
+  sketchesTogether,
+  takesTogether,
+  timeTogether,
+  versionsTogether,
+  type PutTogether,
+} from '../../application/shelvesPutTogether.js';
 
 /** The slice of `Storage` used here, so tests need no browser. */
 export interface StorageLike {
@@ -45,6 +54,20 @@ export const KEPT_STORAGE_KEYS: readonly string[] = [
   SKETCH_VERSIONS_STORAGE_KEY,
   DRILL_STORAGE_KEY,
 ];
+
+/**
+ * How two copies of what is kept at a key are put together, for every key but
+ * the settings': see `shelvesPutTogether.ts`. One left out would be written
+ * over by a restore, which a test here is against.
+ */
+export const PUT_TOGETHER: ReadonlyMap<string, PutTogether> = new Map([
+  [HISTORY_STORAGE_KEY, readingsTogether],
+  [TIME_STORAGE_KEY, timeTogether],
+  [TAKES_STORAGE_KEY, takesTogether],
+  [SKETCHES_STORAGE_KEY, sketchesTogether],
+  [SKETCH_VERSIONS_STORAGE_KEY, versionsTogether],
+  [DRILL_STORAGE_KEY, plansTogether],
+]);
 
 /**
  * Settings kept in the browser, on this device only.

@@ -395,8 +395,10 @@ export function createRig(
   const takePlayer = new TakePlayer({ instrument, clock });
   const backup = new BackupService({
     stores: new Map([['settings', store]]),
+    together: new Map(),
     scoreStore,
     clock,
+    reread: () => scores.load(),
   });
 
   // Its own, so a test can put readings in it and see them listed.

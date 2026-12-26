@@ -1,6 +1,6 @@
 import type { ISettingsStore } from '../../application/ports/ISettingsStore.js';
 import { request, type IndexedDbFactory } from './IndexedDbScoreStore.js';
-import { LocalStorageSettingsStore, type StorageLike } from './LocalStorageSettingsStore.js';
+import { LocalStorageSettingsStore, PUT_TOGETHER, type StorageLike } from './LocalStorageSettingsStore.js';
 
 /**
  * A database of its own rather than a second store in the scores' one: adding
@@ -105,11 +105,13 @@ class DatabaseShelf implements ISettingsStore {
 /**
  * Opens a shelf in the database, moving it out of the small store first.
  *
- * Whatever the small store still holds under the key is the newest word on it:
- * either it has never been moved, or a visit that could not open the database
- * wrote there instead. So it is moved even over what the database already
- * holds, and taken out of the small store only once the database has it -
- * never the other way round, which could lose it. Where there is no database,
+ * Whatever the small store still holds under the key is newer than the
+ * database's: either it has never been moved, or a visit that could not open
+ * the database wrote there instead. Such a visit saw an empty shelf and wrote
+ * down only what was begun on it, so the two are put together: moved over the
+ * database's, one recording would have taken the place of a hundred. It is
+ * taken out of the small store only once the database has it - never the
+ * other way round, which could lose it. Where there is no database,
  * or it will not take the shelf, the shelf stays where it was and is kept
  * there as it always was.
  */
@@ -124,13 +126,15 @@ export async function openShelf(
   }
   const moving = small.read();
   if (moving !== null) {
+    let whole: unknown;
     try {
-      await database.put(key, moving);
+      whole = PUT_TOGETHER.get(key)?.(moving, await database.get(key)) ?? moving;
+      await database.put(key, whole);
     } catch {
       return small;
     }
     small.clear();
-    return new DatabaseShelf(database, key, moving);
+    return new DatabaseShelf(database, key, whole);
   }
   try {
     return new DatabaseShelf(database, key, (await database.get(key)) ?? null);

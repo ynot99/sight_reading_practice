@@ -2,6 +2,7 @@ import type { IClock } from './ports/IClock.js';
 import type { ISettingsStore } from './ports/ISettingsStore.js';
 import type { IScoreStore, StoredScore } from './ports/IScoreStore.js';
 import { theMarksReadOff } from './scoreMarks.js';
+import type { PutTogether } from './shelvesPutTogether.js';
 
 export const BACKUP_KIND = 'sight-reading-practice.backup';
 export const BACKUP_VERSION = 1;
@@ -38,8 +39,15 @@ export interface RestoreSummary {
 export interface BackupServiceDependencies {
   /** Every key-value store, by the key it is kept under. */
   readonly stores: ReadonlyMap<string, ISettingsStore>;
+  /**
+   * How what a store holds and what a backup holds of it are put together, by
+   * the same key. A store with no answer here is replaced: see `restore`.
+   */
+  readonly together: ReadonlyMap<string, PutTogether>;
   readonly scoreStore: IScoreStore;
   readonly clock: IClock;
+  /** Reads every store again, once a backup has been put back into them. */
+  readonly reread: () => Promise<void>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -112,13 +120,17 @@ export function readBackup(value: unknown): BackupDocument {
  */
 export class BackupService {
   private readonly stores: ReadonlyMap<string, ISettingsStore>;
+  private readonly together: ReadonlyMap<string, PutTogether>;
   private readonly scoreStore: IScoreStore;
   private readonly clock: IClock;
+  private readonly reread: () => Promise<void>;
 
   constructor(dependencies: BackupServiceDependencies) {
     this.stores = dependencies.stores;
+    this.together = dependencies.together;
     this.scoreStore = dependencies.scoreStore;
     this.clock = dependencies.clock;
+    this.reread = dependencies.reread;
   }
 
   async create(): Promise<BackupDocument> {
@@ -153,17 +165,20 @@ export class BackupService {
    *
    * Settings are replaced and libraries are merged, which is the difference
    * between the two kinds of thing: there is one answer to "which level am I
-   * on" and the file has it, while a score kept since the backup was written
-   * is not something a restore has any business deleting. A score already
-   * here is left exactly as it is, so restoring the same file twice changes
-   * nothing the second time.
+   * on" and the file has it, while a score or a recording kept since the
+   * backup was written is not something a restore has any business deleting.
+   * What is already here is left exactly as it is, so restoring the same file
+   * twice changes nothing the second time.
+   *
+   * And everything is read again from where it was put. Whatever held the
+   * library as it was before would write that over it at its next change.
    */
   async restore(document: BackupDocument): Promise<RestoreSummary> {
     let written = 0;
     for (const [key, store] of this.stores) {
       const value = document.stores[key];
       if (value !== undefined) {
-        store.write(value);
+        store.write(this.together.get(key)?.(store.read(), value) ?? value);
         written += 1;
       }
     }
@@ -178,6 +193,7 @@ export class BackupService {
       await this.scoreStore.write(score);
       added += 1;
     }
+    await this.reread();
 
     return { stores: written, scoresAdded: added, scoresAlreadyHere: alreadyHere };
   }

@@ -63,6 +63,7 @@ export type TheViewOfTheBackup = Pick<
   | 'listen'
   | 'runtime'
   | 'scoreShelf'
+  | 'sketchesList'
   | 'syncControlsFromSettings'
   | 'takesSheet'
 >;
@@ -283,11 +284,10 @@ export class BackupAndLogs {
 
       const restored = this.host.runtime.settings.load();
       this.host.runtime.controller.updateSettings(restored.practice);
-      this.host.runtime.takes.load();
-      await this.host.runtime.scores.load();
       this.host.syncControlsFromSettings();
       this.host.takesSheet.renderTakes();
       this.host.scoreShelf.renderScores();
+      this.host.sketchesList.renderSketches();
 
       const already =
         summary.scoresAlreadyHere === 0

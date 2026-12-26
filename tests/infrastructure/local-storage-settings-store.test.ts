@@ -4,6 +4,7 @@ import {
   DEFAULT_STORAGE_KEY,
   KEPT_STORAGE_KEYS,
   LocalStorageSettingsStore,
+  PUT_TOGETHER,
   type StorageLike,
 } from '../../src/infrastructure/storage/LocalStorageSettingsStore.js';
 
@@ -114,6 +115,14 @@ describe('what a backup has to carry', () => {
 
     expect(declared.length).toBeGreaterThan(0);
     expect([...KEPT_STORAGE_KEYS].sort()).toEqual(declared.sort());
+  });
+
+  it('says of every one but the settings how two copies of it are put together', () => {
+    // One without an answer is written over by a restore, and with it all
+    // that was kept since the backup.
+    expect([...PUT_TOGETHER.keys()].sort()).toEqual(
+      KEPT_STORAGE_KEYS.filter((key) => key !== DEFAULT_STORAGE_KEY).sort(),
+    );
   });
 
   it('gives each of them a key of its own', () => {

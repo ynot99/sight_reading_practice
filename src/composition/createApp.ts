@@ -89,6 +89,7 @@ import {
   DRILL_STORAGE_KEY,
   HISTORY_STORAGE_KEY,
   KEPT_STORAGE_KEYS,
+  PUT_TOGETHER,
   SKETCHES_STORAGE_KEY,
   SKETCH_VERSIONS_STORAGE_KEY,
   TAKES_STORAGE_KEY,
@@ -520,7 +521,21 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
   if (uncarried.length > 0) {
     throw new Error(`The backup would not carry: ${uncarried.join(', ')}.`);
   }
-  const backup = new BackupService({ stores: kept, scoreStore, clock });
+  const backup = new BackupService({
+    stores: kept,
+    together: PUT_TOGETHER,
+    scoreStore,
+    clock,
+    reread: async () => {
+      takes.load();
+      sketchVersions.load();
+      sketches.load();
+      history.load();
+      timeToday.load();
+      drillProgress.load();
+      await scores.load();
+    },
+  });
 
   const restored = settings.load();
   metronome.setVolume(restored.audio.metronomeVolume);

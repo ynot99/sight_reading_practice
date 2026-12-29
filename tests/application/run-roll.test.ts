@@ -594,7 +594,7 @@ describe('the beat a run was measured against', () => {
       { kind: 'noteOff', atMs: 1_400, midi: MIDI.C4 },
     ];
     const played: MidiFileEvent[] = [
-      // A little before its nought, as a downbeat is often struck.
+      // A little before its nought, as a downbeat is often struck: on it.
       { kind: 'noteOn', atMs: -30, midi: MIDI.E4, velocity: 0.8 },
       { kind: 'sustain', atMs: 0, value: 1 },
       // Over the C already there: left out.
@@ -608,13 +608,13 @@ describe('the beat a run was measured against', () => {
     ];
     const { events, pasted } = takeWithThePlayingRecorded(there, played, 1_000, 600);
     expect(pasted).toEqual([
-      { midi: MIDI.E4, downAtMs: 970 },
+      { midi: MIDI.E4, downAtMs: 1_000 },
       { midi: MIDI.G4, downAtMs: 1_450 },
     ]);
     expect(events).toEqual([
-      { kind: 'noteOn', atMs: 970, midi: MIDI.E4, velocity: 0.8 },
       { kind: 'sustain', atMs: 1_000, value: 1 },
       { kind: 'noteOn', atMs: 1_000, midi: MIDI.C4, velocity: 0.5 },
+      { kind: 'noteOn', atMs: 1_000, midi: MIDI.E4, velocity: 0.8 },
       { kind: 'noteOff', atMs: 1_300, midi: MIDI.E4 },
       { kind: 'sustain', atMs: 1_350, value: 0 },
       { kind: 'noteOff', atMs: 1_400, midi: MIDI.C4 },
@@ -645,6 +645,29 @@ describe('the beat a run was measured against', () => {
     expect(theNotesRecorded(there, down, 0, 5_000).map((note) => note.lengthMs)).toEqual([900]);
     // A key still down in what is there sounds on: one struck after it is left out.
     expect(theNotesRecorded([{ kind: 'noteOn', atMs: 0, midi: MIDI.C4, velocity: 0.5 }], down, 0, 500)).toEqual([]);
+  });
+
+  it('records nothing before the moment it is recorded from: what was struck early for it is struck on it', () => {
+    const key = (midi: number, downAtMs: number, upAtMs: number): MidiFileEvent[] => [
+      { kind: 'noteOn', atMs: downAtMs, midi, velocity: 0.6 },
+      { kind: 'noteOff', atMs: upAtMs, midi },
+    ];
+    const recorded = (...played: MidiFileEvent[][]): number[][] =>
+      theNotesRecorded([], played.flat().sort((one, other) => one.atMs - other.atMs), 0, 2_000).map((note) => [note.midi, note.afterMs, note.lengthMs]);
+
+    // Held on, it ends where it was let go of.
+    expect(recorded(key(60, -120, 400))).toEqual([[60, 0, 400]]);
+    // Let go of before the beginning, or right after: as long as it was, up to what can be heard.
+    expect(recorded(key(60, -120, -40))).toEqual([[60, 0, 80]]);
+    expect(recorded(key(60, -140, 10))).toEqual([[60, 0, 100]]);
+    // Struck again meanwhile, it ends there; and of two struck early, the last is the one.
+    expect(recorded(key(60, -120, -20), key(60, 50, 300))).toEqual([[60, 0, 50], [60, 50, 250]]);
+    expect(recorded(key(60, -140, -100), key(60, -50, 300))).toEqual([[60, 0, 300]]);
+    // Another key's is nothing to it.
+    expect(recorded(key(60, -120, 300), key(64, -50, 300))).toEqual([[60, 0, 300], [64, 0, 300]]);
+    // The pedal put down early for the first beat, too.
+    const { events } = takeWithThePlayingRecorded([], [{ kind: 'sustain', atMs: -60, value: 1 }, ...key(60, -10, 200), { kind: 'sustain', atMs: 250, value: 0 }], 1_000, 600);
+    expect(Math.min(...events.map((event) => event.atMs))).toBe(1_000);
   });
 
   it('slices whole bars between two moments, either way round, across the whole run', () => {

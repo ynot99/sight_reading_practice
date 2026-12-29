@@ -14,7 +14,7 @@ import type { AppView } from './AppView.js';
 /** How far a sketch's beat is carried on past its end to be clicked under a recording: a quarter of an hour of common time at 120. */
 const RECORDED_BARS_PAST_THE_END = 500;
 
-/** How early a key may be struck and still be recorded, where there is no beat to say: as a downbeat is often struck. */
+/** How early a key may be struck, or a note sung, and still be the first beat's: as a downbeat often is. */
 const EARLY_BY_AT_MOST_MS = 150;
 
 /** How long what the microphone came to is said over the drawing, where nothing was heard. */
@@ -213,8 +213,10 @@ export class SketchRecording {
         atMs: beginsAtMs + (each.atMs - origin - fromMs),
         weight: (each.beat === 0 ? 'downbeat' : 'beat') as BeatWeight,
       }));
-    // A key struck a little before the first beat, as a downbeat often is, is the first beat's.
-    const earliest = beginsAtMs - (beatMs > 0 ? beatMs / 2 : EARLY_BY_AT_MOST_MS);
+    // Listened to a little before the first beat, for the note begun early for it; what is heard then is
+    // written on the beat, and nothing before it: see `theNotesRecorded`. No more than half a beat, or a
+    // note of the count-in would be taken for it.
+    const earliest = beginsAtMs - Math.min(EARLY_BY_AT_MOST_MS, beatMs > 0 ? beatMs / 2 : EARLY_BY_AT_MOST_MS);
     const played: MidiFileEvent[] = [];
     const hear = (event: MidiFileEvent): void => {
       if (event.atMs < earliest) {
@@ -373,7 +375,7 @@ export class SketchRecording {
     recording: { readonly beginsAtMs: number; readonly fromMs: number },
     roll: { readonly highest: number; readonly beganAtMs: number },
   ): VoiceShown {
-    const line = sung.voice.theLineFrom(sung.fromMs);
+    const line = sung.voice.theLineFrom(recording.beginsAtMs);
     const fromMs = recording.fromMs + line.fromMs - recording.beginsAtMs;
     const last = line.pitches
       .slice(-WHERE_A_VOICE_IS)

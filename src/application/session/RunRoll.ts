@@ -1759,11 +1759,28 @@ export function takeWithTheNotesPasted(
   return { events: taken, pasted };
 }
 
+/** The least a note struck before the beginning of a recording is left with, where it was held as long: enough to be heard and to be taken hold of. */
+const AN_EARLY_NOTE_LASTS_MS = 100;
+
+/**
+ * A key of some playing, from its beginning on: one struck a little before
+ * it, as a downbeat often is, is struck on it. It ends where it was let go
+ * of; let go of before the beginning or right after, it is as long as it was,
+ * up to a length that can be heard.
+ */
+function noEarlierThanTheBeginning(key: KeyOfTheTake): KeyOfTheTake {
+  if (key.downAtMs >= 0) {
+    return key;
+  }
+  const upAtMs = key.upAtMs === null ? null : Math.max(key.upAtMs, Math.min(key.upAtMs - key.downAtMs, AN_EARLY_NOTE_LASTS_MS));
+  return { ...key, downAtMs: 0, upAtMs };
+}
+
 /**
  * The notes some playing recorded into a take from a moment on comes to, as
  * far as a moment it has got to: each timed from the playing's own nought,
- * which falls on that moment; a key still down, as far as the moment it
- * has got to. Over what is there, as a piano is played over itself: a key
+ * which falls on that moment, and none before it (`noEarlierThanTheBeginning`);
+ * a key still down, as far as the moment it has got to. Over what is there, as a piano is played over itself: a key
  * struck again ends the note before it, so a note held into one of its
  * pitch already there ends where that one begins, and a key struck while
  * one of its pitch there is still sounding is left out. One answer for
@@ -1776,13 +1793,19 @@ export function theNotesRecorded(
   untilMs: number,
 ): readonly NoteCopied[] {
   const there = theKeysOfTheTake(events);
-  return theKeysOfTheTake(played).flatMap((key): NoteCopied[] => {
+  const struck = theKeysOfTheTake(played).map((key) => noEarlierThanTheBeginning(key));
+  return struck.flatMap((key, at): NoteCopied[] => {
     const startsAt = atMs + key.downAtMs;
     const ofItsPitch = there.filter((each) => each.midi === key.midi);
     if (ofItsPitch.some((each) => each.downAtMs <= startsAt && startsAt < (each.upAtMs ?? Number.POSITIVE_INFINITY))) {
       return [];
     }
-    const next = Math.min(...ofItsPitch.map((each) => each.downAtMs).filter((downAtMs) => downAtMs > startsAt));
+    // The next of its pitch ends it, whichever it is of: one there, or one struck again after it was moved to the beginning.
+    const again = struck.slice(at + 1).filter((each) => each.midi === key.midi).map((each) => atMs + each.downAtMs);
+    if (again.some((downAtMs) => downAtMs <= startsAt)) {
+      return [];
+    }
+    const next = Math.min(...ofItsPitch.map((each) => each.downAtMs).filter((downAtMs) => downAtMs > startsAt), ...again);
     const endsAt = Math.min(atMs + (key.upAtMs ?? untilMs), next);
     return [{ afterMs: key.downAtMs, lengthMs: Math.max(0, endsAt - startsAt), midi: key.midi, velocity: key.velocity }];
   });
@@ -1801,7 +1824,7 @@ export function takeWithThePlayingRecorded(
   stoppedAtMs: number,
 ): { readonly events: readonly MidiFileEvent[]; readonly pasted: readonly KeyNamed[] } {
   const notes = theNotesRecorded(events, played, atMs, stoppedAtMs);
-  const pedal = played.flatMap((event) => (event.kind === 'sustain' ? [{ ...event, atMs: Math.round(atMs + event.atMs) }] : []));
+  const pedal = played.flatMap((event) => (event.kind === 'sustain' ? [{ ...event, atMs: Math.round(atMs + Math.max(0, event.atMs)) }] : []));
   const lastPedal = pedal[pedal.length - 1];
   const held = lastPedal !== undefined && damperIsDown(lastPedal.value);
   const released: MidiFileEvent[] = held ? [{ kind: 'sustain', atMs: Math.round(atMs + stoppedAtMs), value: 0 }] : [];

@@ -69,9 +69,12 @@ describe('recording into a sketch', () => {
       ]);
       expect(player.playing).toBeNull();
       expect(listening).toBe(1);
-      // Struck a little before the first beat: the first beat's. Earlier: not recorded.
+      // Struck a little before the first beat: the first beat's, and on it. Earlier: not recorded.
       midi.noteOn(64, pressedAt + 1_000);
       midi.noteOff(64, pressedAt + 1_100);
+      // Less than half a beat early, and more than a downbeat ever is: the count-in's, too.
+      midi.noteOn(62, pressedAt + 1_800);
+      midi.noteOff(62, pressedAt + 1_880);
       midi.noteOn(67, pressedAt + 1_900);
       clock.set(pressedAt + 2_000);
       vi.advanceTimersByTime(2_000);
@@ -89,7 +92,7 @@ describe('recording into a sketch', () => {
       midi.noteOff(60, pressedAt + 2_200);
       clock.set(pressedAt + 2_750);
       midi.noteOn(65, pressedAt + 2_750);
-      expect(live()).toEqual(['67:1900-2200', '65:2750-2750']);
+      expect(live()).toEqual(['67:2000-2200', '65:2750-2750']);
       clock.set(pressedAt + 2_000);
       for (let step = 0; step < 10; step += 1) {
         clock.advance(100);
@@ -98,7 +101,7 @@ describe('recording into a sketch', () => {
       expect(metronome.clicks.map((click) => (click.atMs ?? 0) - pressedAt).slice(4, 7)).toEqual([2_000, 2_500, 3_000]);
       expect(headAt(element('roll-body'))).toBe('3.000');
       // Played so far, where it goes: a key still down as far as the cursor.
-      expect(live()).toEqual(['67:1900-2200', '65:2750-3000']);
+      expect(live()).toEqual(['67:2000-2200', '65:2750-3000']);
       // Pressed again: written in from the cursor, a key and the pedal still down let go of there.
       record.click();
       expect(live()).toEqual([]);
@@ -108,12 +111,12 @@ describe('recording into a sketch', () => {
     expect(record.getAttribute('aria-pressed')).toBe('false');
     expect(player.playing).toBeNull();
     expect(listening).toBe(0);
-    expect([struck(64), struck(67), struck(65)]).toEqual([[], [1_900], [2_750]]);
+    expect([struck(64), struck(62), struck(67), struck(65)]).toEqual([[], [], [2_000], [2_750]]);
     expect(pedal()).toEqual([
       [2_300, 1],
       [3_000, 0],
     ]);
-    expect(chosen()).toEqual([1_900, 2_750]);
+    expect(chosen()).toEqual([2_000, 2_750]);
     // One change, put back as one.
     element<HTMLButtonElement>('roll-undo').click();
     expect([struck(67), struck(65), pedal()]).toEqual([[], [], []]);
@@ -414,6 +417,35 @@ describe('singing into a sketch', () => {
     }
     element<HTMLButtonElement>('roll-undo').click();
     expect(written()).toEqual([]);
+  });
+
+  it('begins at the cursor: a note sung a little early for the first beat is on it, and no line is before it', async () => {
+    const { view, clock, microphone, sing, written } = await aSketchToSingInto(1);
+    vi.useFakeTimers();
+    try {
+      sing.click();
+      await answered();
+      const pressedAt = clock.now();
+      // Sung a tenth of a second before the beat the count-in ends on, two seconds from the press.
+      const sound = aVoiceSinging([{ midi: 57, longMs: 400, restMs: 100 }, { midi: 55, longMs: 300, restMs: 200 }], { beforeMs: 1_900 });
+      let before = 0;
+      for (let at = 0; at + A_PIECE <= sound.length; at += A_PIECE) {
+        const pieceAtMs = (at / RATE) * 1000;
+        clock.set(pressedAt + pieceAtMs + (A_PIECE / RATE) * 1000);
+        vi.advanceTimersByTime((A_PIECE / RATE) * 1000);
+        microphone.sound({ samples: sound.subarray(at, at + A_PIECE), samplesASecond: RATE, atMs: pressedAt + pieceAtMs });
+        const line = view.sketchRecording.voiceBeingRecorded;
+        before = Math.min(before, line === null || line.rows.length === 0 ? 0 : line.fromMs);
+      }
+      expect(before).toBe(0);
+      sing.click();
+    } finally {
+      vi.useRealTimers();
+    }
+    const [first, second] = written();
+    expect([first?.[0], first?.[1], second?.[0]]).toEqual([57, 0, 55]);
+    expect(Math.abs((first?.[2] ?? 0) - 300)).toBeLessThanOrEqual(30);
+    expect(Math.abs((second?.[1] ?? 0) - 400)).toBeLessThanOrEqual(30);
   });
 
   it('says why nothing is heard, for a while, and records nothing', async () => {

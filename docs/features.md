@@ -614,7 +614,8 @@ The beats of a count-in that are left stand in the middle of the drawing, for a
 voice and for an instrument alike, as they do over the music before a run. The
 cursor is not sent back to walk up to its place instead: most recordings begin
 at the beginning, where there is nowhere to send it, and a cursor walking says
-that what is played is being recorded.
+that what is played is being recorded. Nothing is written before the cursor
+either: a note begun a little early for the first beat is put on it.
 
 It is written for the rhythm first. A pitch wrong by a semitone is mended by a
 drag, and a note left out takes everything after it out of place; so every

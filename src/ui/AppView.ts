@@ -216,6 +216,7 @@ export class AppView {
     this.todaysPractice.letGo();
     this.takesSheet.letGo();
     this.rollPlayback.letGo();
+    this.sketchRecording.letGo();
     this.replay.letGo();
     this.listening.letGo();
     this.drawing.forgetTheMapFrame();

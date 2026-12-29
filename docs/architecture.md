@@ -23,6 +23,7 @@ drawn in [How it works](how-it-works.md#the-layers).
 | `src/domain/midi/`             | What was played or drawn, as events: takes, sketches, drums, MIDI files   |
 | `src/domain/harmony/`          | Chords and scales: what they are called, and what goes with what          |
 | `src/domain/solfege/`          | The questions of the solfege exercises                                    |
+| `src/domain/singing/`          | A voice followed moment by moment, and the notes it comes to              |
 | **Application**                | What the program does, asking for what it needs through ports             |
 | `src/application/`             | `PracticeController`, the scores, takes and sketches kept, settings, sync |
 | `src/application/controller/`  | The areas of `PracticeController`, a file to each                         |
@@ -31,10 +32,11 @@ drawn in [How it works](how-it-works.md#the-layers).
 | `src/application/ladder/`      | The grades and the rungs through them                                     |
 | `src/application/drill/`       | Learning a piece section by section                                       |
 | `src/application/solfege/`     | A round of a solfege exercise                                             |
+| `src/application/singing/`     | A voice being recorded into a sketch                                      |
 | `src/application/ports/`       | What the application needs, said as interfaces                            |
 | **Infrastructure**             | The only code that touches the browser and its devices                    |
 | `src/infrastructure/midi/`     | Keyboards: over MIDI, the computer's own, on the screen                   |
-| `src/infrastructure/audio/`    | The click, the piano, the drums, soundfonts                               |
+| `src/infrastructure/audio/`    | The click, the piano, the drums, soundfonts, and the microphone           |
 | `src/infrastructure/rendering/`| Verovio, in a worker of its own, and what is drawn over its page          |
 | `src/infrastructure/notation/` | Opening a file: MusicXML, `.mxl` or `.mid`                                |
 | `src/infrastructure/storage/`  | What the browser keeps between visits                                     |
@@ -96,7 +98,7 @@ that list is the place to start reading one.
 | **The MIDI editor and viewer** |  |
 | What is shown, drawn and played | `drawingShown.ts`, `drawingOnTheScreen.ts`, `playingTheDrawing.ts`, `musicOfTheDrawing.ts` |
 | Moving over the drawing | `pointerOnTheDrawing.ts`, `rollNavigation.ts`, `rollScroller.ts` |
-| What is drawn, worked out and painted | `rollView.ts`, `rollPainter.ts`, `rollTiming.ts`, `theChangeInView.ts` |
+| What is drawn, worked out and painted | `rollView.ts`, `rollPainter.ts`, `voicePainter.ts`, `rollTiming.ts`, `theChangeInView.ts` |
 | The sketch, and editing it | `sketchShown.ts`, `sketchEditing.ts`, `sketchRecording.ts`, `chosenNotes.ts`, `sketchChoices.ts` |
 | The ruler and the strip | `sliceOnTheRuler.ts`, `changesAtABeat.ts`, `drumLoopEditing.ts`, `keysOnTheStrip.ts` |
 | The chords and the key | `chordsBeside.ts`, `chordFinder.ts`, `chordChart.ts`, `circleView.ts`, `keyMetreAndPace.ts`, `keyInTheLists.ts` |

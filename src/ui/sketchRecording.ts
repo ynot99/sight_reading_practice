@@ -1,8 +1,13 @@
 import type { BeatWeight } from '../application/ports/IMetronome.js';
+import type { WhyNothingIsHeard } from '../application/ports/IMicrophone.js';
 import { rollAsEvents, rollBeganAtMs, takeWithThePlayingRecorded, theNotesRecorded } from '../application/session/RunRoll.js';
+import { VoiceRecorded } from '../application/singing/VoiceRecorded.js';
 import { theBeatOfTheClickAt, theClickOfTheTake, type MidiFileEvent } from '../domain/midi/MidiFile.js';
+import { midiToLabel } from '../domain/model/Pitch.js';
+import { VOICE_FRAME_MS } from '../domain/singing/VoiceFollower.js';
 import { asItWas } from './sketchEditing.js';
 import type { NoteShownAhead } from './rollPainter.js';
+import type { VoiceShown } from './voicePainter.js';
 import { MILLISECONDS_A_MINUTE, ROLL_CLICK_LEAD_MS, RUN_ROLL_ID, SLICE_EDGE_MS, TAKE_TICK_MS } from './rollTiming.js';
 import type { AppView } from './AppView.js';
 
@@ -11,6 +16,31 @@ const RECORDED_BARS_PAST_THE_END = 500;
 
 /** How early a key may be struck and still be recorded, where there is no beat to say: as a downbeat is often struck. */
 const EARLY_BY_AT_MOST_MS = 150;
+
+/** How long what the microphone came to is said over the drawing, where nothing was heard. */
+const SAID_FOR_MS = 6_000;
+
+/** How much of a voice says where it is now, in moments of it: enough that a slip of the voice does not scroll the drawing after it. */
+const WHERE_A_VOICE_IS = 10;
+
+/** What is said where a microphone hears nothing, and what to do about it. */
+const WHY_NOTHING_IS_HEARD: Readonly<Record<WhyNothingIsHeard, string>> = {
+  'not allowed': 'The microphone is not allowed here: let this page use it in the browser',
+  'none there': 'No microphone was found',
+  'would not begin': 'The microphone would not begin',
+};
+
+/** A voice recorded in place of an instrument, and how to let go of the microphone that hears it. */
+interface Singing {
+  readonly voice: VoiceRecorded;
+  readonly stop: () => void;
+}
+
+/** The voice of a recording under way, and the moment from which on it is listened to. */
+interface VoiceUnderWay {
+  readonly voice: VoiceRecorded;
+  readonly fromMs: number;
+}
 
 /**
  * What recording into a sketch asks of the view: the sketch shown and how it
@@ -32,7 +62,9 @@ export type TheViewOfTheRecording = Pick<
  * Recording what is played into the sketch being edited: counted in, heard
  * over what is written and its beat, shown as it is played, and written in
  * as one change when it stops - the keys into the notes, or the drums struck
- * on the letters into the drums while they are written.
+ * on the letters into the drums while they are written. A voice is recorded
+ * the same way: shown as a line while it is sung, and written in as the notes
+ * it comes to.
  *
  * Its own state is the recording under way and what it has come to so far;
  * the sketch, its drawing and the transport stay the view's, asked of it
@@ -57,11 +89,20 @@ export class SketchRecording {
     readonly clicks: readonly { readonly atMs: number; readonly weight: BeatWeight }[];
     nextClick: number;
     readonly stopListening: () => void;
+    /** `null` where an instrument is recorded. */
+    readonly sung: VoiceUnderWay | null;
     begins: ReturnType<typeof setTimeout> | null;
     tick: ReturnType<typeof setInterval> | null;
   } | null = null;
   /** The notes played into a recording under way, where they go, painted as they are played: see `showWhatIsBeingRecorded`. */
   private notesShown: readonly NoteShownAhead[] = [];
+  /** The voice sung into a recording under way, where it goes. */
+  private voiceShown: VoiceShown | null = null;
+  /** Whether the microphone has been asked for and has not answered yet. */
+  private asking = false;
+  /** Whether the view has gone, and nothing is to be begun any more. */
+  private gone = false;
+  private saidUntil: ReturnType<typeof setTimeout> | null = null;
 
   constructor(host: TheViewOfTheRecording) {
     this.host = host;
@@ -75,6 +116,11 @@ export class SketchRecording {
   /** The notes the recording under way comes to, where they go, painted as they are played. */
   get notesBeingRecorded(): readonly NoteShownAhead[] {
     return this.notesShown;
+  }
+
+  /** The voice under way as a line, painted as it is sung; `null` where none is. */
+  get voiceBeingRecorded(): VoiceShown | null {
+    return this.voiceShown;
   }
 
   /**
@@ -99,11 +145,49 @@ export class SketchRecording {
    * drum, and among the drums it would be a row of the kit by chance.
    */
   recordIntoTheSketch(): void {
+    this.begin(null);
+  }
+
+  /**
+   * Records a voice into the sketch being edited, as an instrument is, once
+   * the microphone is let: asked for at the press, since the browser may
+   * have to ask the singer, and the count-in is only begun when it hears.
+   */
+  async singIntoTheSketch(): Promise<void> {
+    const sketchId = this.host.drawingShown.theOtherRollShowing?.sketch?.id;
+    if (this.asking || this.recording !== null || sketchId === undefined || this.host.musicDrawn.theDrumsAreWritten()) {
+      return;
+    }
+    this.say(null);
+    this.asking = true;
+    const voice = new VoiceRecorded();
+    const answer = await this.host.runtime.microphone.listen((sound) => {
+      voice.hear(sound);
+      if (this.recording?.sung?.voice === voice) {
+        this.showWhatIsBeingRecorded();
+      }
+    });
+    this.asking = false;
+    if (!answer.heard) {
+      if (!this.gone) {
+        this.say(WHY_NOTHING_IS_HEARD[answer.why]);
+      }
+      return;
+    }
+    // The sketch may have been shut, or an instrument begun on, or the page left, while the singer was asked.
+    const goesOn = !this.gone && this.recording === null && this.host.drawingShown.theOtherRollShowing?.sketch?.id === sketchId;
+    if (!goesOn || !this.begin({ voice, stop: answer.stop })) {
+      answer.stop();
+    }
+  }
+
+  /** Begins a recording of the instrument, or of a voice, where a sketch is being edited; and whether it did. */
+  private begin(singing: Singing | null): boolean {
     const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
     const stored = sketch === undefined ? null : this.host.runtime.sketches.find(sketch.id);
     if (showing === null || sketch === undefined || !sketch.editing || stored === null) {
-      return;
+      return false;
     }
     if (this.host.runtime.takePlayer.playing === RUN_ROLL_ID) {
       this.host.rollPlayback.holdTheRoll();
@@ -141,9 +225,10 @@ export class SketchRecording {
         this.showWhatIsBeingRecorded();
       }
     };
-    const drums = sketch.drums;
-    const stopListening = this.host.runtime.midi.subscribe((event) => {
-      if (drums) {
+    // The keys are not recorded with the drums, nor beside a voice: a key struck to find the note is not sung.
+    const deaf = sketch.drums || singing !== null;
+    const stopHearingTheKeys = this.host.runtime.midi.subscribe((event) => {
+      if (deaf) {
         return;
       }
       const atMs = event.timestampMs;
@@ -163,7 +248,11 @@ export class SketchRecording {
       hear,
       clicks,
       nextClick: 0,
-      stopListening,
+      stopListening: () => {
+        stopHearingTheKeys();
+        singing?.stop();
+      },
+      sung: singing === null ? null : { voice: singing.voice, fromMs: earliest },
       begins: null,
       tick: null,
     };
@@ -173,6 +262,7 @@ export class SketchRecording {
       this.goOnRecording();
     }, beginsAtMs - now);
     this.sayWhetherItRecords();
+    return true;
   }
 
   /**
@@ -235,7 +325,76 @@ export class SketchRecording {
             fromMs: recording.fromMs + note.afterMs,
             untilMs: recording.fromMs + note.afterMs + note.lengthMs,
           }));
+    this.voiceShown =
+      recording === null || recording.sung === null || scene === null || showing === null
+        ? null
+        : this.theVoiceSoFar(recording.sung, recording, { highest: scene.highest, beganAtMs: rollBeganAtMs(showing.roll) });
     this.host.drawing.paintTheRoll();
+  }
+
+  /**
+   * The line of the voice under way, where it goes in the drawing; its note
+   * now said over it, and brought onto the screen where it is out of sight -
+   * a voice is where it is, whatever rows the drawing was left at.
+   */
+  private theVoiceSoFar(
+    sung: VoiceUnderWay,
+    recording: { readonly beginsAtMs: number; readonly fromMs: number },
+    roll: { readonly highest: number; readonly beganAtMs: number },
+  ): VoiceShown {
+    const line = sung.voice.theLineFrom(sung.fromMs);
+    const fromMs = recording.fromMs + line.fromMs - recording.beginsAtMs;
+    const last = line.pitches
+      .slice(-WHERE_A_VOICE_IS)
+      .filter((midi) => midi !== null)
+      .sort((one, other) => one - other);
+    const midi = last[last.length >> 1];
+    this.host.el.rollVoice.hidden = false;
+    this.host.el.rollVoiceNote.textContent = midi === undefined ? '' : midiToLabel(Math.round(midi));
+    if (midi !== undefined && last.length > WHERE_A_VOICE_IS / 2) {
+      const untilMs = roll.beganAtMs + fromMs + line.pitches.length * VOICE_FRAME_MS;
+      this.host.sketchShown.bringIntoView([{ fromMs: untilMs - WHERE_A_VOICE_IS * VOICE_FRAME_MS, untilMs, midi: Math.round(midi) }]);
+    }
+    return { fromMs, rows: line.pitches.map((pitch) => (pitch === null ? null : roll.highest - pitch)) };
+  }
+
+  /** Says something of the microphone over the drawing for a while, or takes away what is said. */
+  private say(what: string | null): void {
+    if (this.saidUntil !== null) {
+      clearTimeout(this.saidUntil);
+      this.saidUntil = null;
+    }
+    this.host.el.rollVoice.hidden = what === null;
+    this.host.el.rollVoiceNote.textContent = what ?? '';
+    if (what !== null) {
+      this.saidUntil = setTimeout(() => {
+        this.say(null);
+      }, SAID_FOR_MS);
+    }
+  }
+
+  /** Lets go of what is recorded, of the microphone and of what is said of it, when the view goes. */
+  letGo(): void {
+    this.gone = true;
+    if (this.recording !== null) {
+      this.letGoOfWhatIsHeard(this.recording);
+      this.recording = null;
+    }
+    this.say(null);
+  }
+
+  private letGoOfWhatIsHeard(recording: {
+    readonly stopListening: () => void;
+    readonly begins: ReturnType<typeof setTimeout> | null;
+    readonly tick: ReturnType<typeof setInterval> | null;
+  }): void {
+    recording.stopListening();
+    if (recording.begins !== null) {
+      clearTimeout(recording.begins);
+    }
+    if (recording.tick !== null) {
+      clearInterval(recording.tick);
+    }
   }
 
   /**
@@ -251,13 +410,8 @@ export class SketchRecording {
     }
     this.recording = null;
     this.showWhatIsBeingRecorded();
-    recording.stopListening();
-    if (recording.begins !== null) {
-      clearTimeout(recording.begins);
-    }
-    if (recording.tick !== null) {
-      clearInterval(recording.tick);
-    }
+    this.say(null);
+    this.letGoOfWhatIsHeard(recording);
     this.host.runtime.metronomeClick.takeBackTheClicks();
     if (this.host.runtime.takePlayer.playing === RUN_ROLL_ID) {
       this.host.runtime.takePlayer.stop();
@@ -272,7 +426,15 @@ export class SketchRecording {
       return;
     }
     const origin = rollBeganAtMs(showing.roll);
-    const { events, pasted } = takeWithThePlayingRecorded(stored.events, recording.played, recording.fromMs + origin, stoppedAtMs);
+    const { sung } = recording;
+    const played =
+      sung === null
+        ? recording.played
+        : sung.voice.asPlayedFrom(sung.fromMs).map((event) => ({ ...event, atMs: event.atMs - recording.beginsAtMs }));
+    if (sung !== null && played.length === 0) {
+      this.say('No voice was heard');
+    }
+    const { events, pasted } = takeWithThePlayingRecorded(stored.events, played, recording.fromMs + origin, stoppedAtMs);
     this.host.rollPlayback.rollPlacedAtMs = recording.fromMs;
     this.host.rollPlayback.rollAtMs = recording.fromMs + stoppedAtMs;
     if (events !== stored.events) {
@@ -281,17 +443,30 @@ export class SketchRecording {
     this.host.rollPlayback.describeTheRoll();
   }
 
-  /** The record button pressed while it records - counting in or under way - and saying what a press would do. */
+  /** The button of what is being recorded pressed while it is - counting in or under way - and both saying what a press would do. */
   sayWhetherItRecords(): void {
-    const recording = this.recording !== null;
+    const singing = this.recording !== null && this.recording.sung !== null;
+    const recording = this.recording !== null && !singing;
     const bars = this.host.runtime.controller.settings.countInBars;
-    const what = this.host.musicDrawn.theDrumsAreWritten() ? 'Record the drums, struck on the letters Q to O or Z to the full stop,' : 'Record into the sketch';
+    const countedIn = bars > 0 ? `, after ${String(bars)} ${bars === 1 ? 'bar' : 'bars'} counted in` : '';
+    const drums = this.host.musicDrawn.theDrumsAreWritten();
+    this.host.el.rollSing.setAttribute('aria-pressed', String(singing));
+    this.host.el.rollSing.title = singing
+      ? 'Stop recording, and write in what was sung'
+      : drums
+        ? 'A voice is written as notes: go back to them from the drums to sing'
+        : `Sing into the sketch from the cursor${countedIn}. In headphones, or the click and the sketch are heard for your voice.`;
+    this.host.el.rollSing.setAttribute('aria-label', this.host.el.rollSing.title);
+    if (drums) {
+      this.host.el.rollSing.dataset['idle'] = 'true';
+    } else {
+      delete this.host.el.rollSing.dataset['idle'];
+    }
+    const what = drums ? 'Record the drums, struck on the letters Q to O or Z to the full stop,' : 'Record into the sketch';
     this.host.el.rollRecord.setAttribute('aria-pressed', String(recording));
     this.host.el.rollRecord.title = recording
       ? 'Stop recording, and write in what was played'
-      : bars > 0
-        ? `${what} from the cursor, after ${String(bars)} ${bars === 1 ? 'bar' : 'bars'} counted in`
-        : `${what} from the cursor`;
+      : `${what} from the cursor${countedIn}`;
     this.host.el.rollRecord.setAttribute('aria-label', this.host.el.rollRecord.title);
   }
 }

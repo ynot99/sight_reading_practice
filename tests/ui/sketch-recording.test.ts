@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import { theKeysOfTheTake } from '../../src/application/session/RunRoll.js';
+import { aVoiceSinging } from '../support/aVoice.js';
 import { Recorder } from '../support/recordingCanvas.js';
 import { createRig, tapTheDrawing, element, headAt, editTheSketch, onAFreshPage } from '../support/theView.js';
 
@@ -258,5 +260,197 @@ describe('recording into a sketch', () => {
         }
       }
     }
+  });
+});
+
+describe('singing into a sketch', () => {
+  const RATE = 48_000;
+  const A_PIECE = 1_024;
+
+  /** A sketch of eight middle Cs, half a second each, open to be edited, and its button for a voice. */
+  async function aSketchToSingInto(countInBars = 0) {
+    const rig = createRig();
+    await rig.view.initialize();
+    rig.runtime.controller.updateSettings({ countInBars });
+    const sketch = rig.sketches.begin(
+      {
+        events: Array.from({ length: 8 }, (_, at) => [
+          { kind: 'noteOn' as const, atMs: at * 500, midi: 60, velocity: 0.5 },
+          { kind: 'noteOff' as const, atMs: at * 500 + 400, midi: 60 },
+        ]).flat(),
+        beats: [0, 500].map((atMs, beat) => ({ atMs, beat, beatsInBar: 4 })),
+      },
+      'Sung',
+      1,
+    );
+    element<HTMLButtonElement>('focus-scores').click();
+    element<HTMLButtonElement>('scores-show-sketches').click();
+    await editTheSketch();
+    const written = (): (readonly [number, number, number])[] =>
+      theKeysOfTheTake(rig.sketches.find(sketch.id)?.events ?? []).flatMap((key) =>
+        key.midi === 60 ? [] : [[key.midi, key.downAtMs, key.upAtMs ?? 0] as const],
+      );
+    return { ...rig, sing: element<HTMLButtonElement>('roll-sing'), written };
+  }
+
+  /** Lets what the microphone was asked for be answered. */
+  const answered = async (): Promise<void> => {
+    for (let turn = 0; turn < 5; turn += 1) {
+      await Promise.resolve();
+    }
+  };
+
+  it('writes in what was sung from the cursor after a count-in, shown as a line while it is sung, as one change', async () => {
+    const { view, clock, metronome, midi, microphone, sing, written } = await aSketchToSingInto(1);
+    const record = element<HTMLButtonElement>('roll-record');
+    const said = element('roll-voice');
+    expect([sing.hidden, sing.dataset['away'], sing.dataset['idle']]).toEqual([false, undefined, undefined]);
+    expect(sing.title).toMatch(/^Sing into the sketch from the cursor, after 1 bar counted in\. In headphones/);
+    const zoom = Number(element<HTMLInputElement>('roll-zoom').value);
+    tapTheDrawing({ pointerType: 'mouse', button: 0, clientX: 1.05 * zoom, clientY: 20 });
+
+    vi.useFakeTimers();
+    try {
+      metronome.clicks.length = 0;
+      sing.click();
+      // Nothing counts in until the microphone hears.
+      expect(metronome.clicks).toEqual([]);
+      await answered();
+      const pressedAt = clock.now();
+      expect([sing.getAttribute('aria-pressed'), record.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+      expect(sing.title).toBe('Stop recording, and write in what was sung');
+      expect(metronome.clicks).toHaveLength(4);
+      expect(microphone.listening).toBe(1);
+      // Hummed through the count-in, which is not recorded; then a third and a tone, on the beats.
+      const sound = aVoiceSinging([
+        { midi: 50, longMs: 900, restMs: 1_100 },
+        { midi: 55, longMs: 350, restMs: 150 },
+        { midi: 59, longMs: 350, restMs: 150 },
+        { midi: 57, longMs: 800, restMs: 200 },
+      ]);
+      const seen: (string | null)[] = [];
+      for (let at = 0; at + A_PIECE <= sound.length; at += A_PIECE) {
+        const pieceAtMs = (at / RATE) * 1000;
+        clock.set(pressedAt + pieceAtMs + (A_PIECE / RATE) * 1000);
+        vi.advanceTimersByTime((A_PIECE / RATE) * 1000);
+        microphone.sound({ samples: sound.subarray(at, at + A_PIECE), samplesASecond: RATE, atMs: pressedAt + pieceAtMs });
+        seen.push(said.textContent?.trim() ?? null);
+      }
+      // A key struck to find the note is not sung.
+      midi.noteOn(72, clock.now());
+      midi.noteOff(72, clock.now());
+      expect(view.rollNotesBeingRecorded).toEqual([]);
+      // The note it is on said as it is sung, and its line where it goes.
+      expect([...new Set(seen)].filter((name) => name !== '')).toEqual(expect.arrayContaining(['G3', 'B3', 'A3']));
+      const line = view.sketchRecording.voiceBeingRecorded;
+      const highest = view.rollScene?.highest ?? 0;
+      const at = (ms: number): number => Math.round(highest - (line?.rows[Math.round((ms - (line?.fromMs ?? 0)) / 10)] ?? 0));
+      // The cursor stands at the second beat, a second in, where its first note was sung.
+      expect([at(1_150), at(1_650), at(2_300)]).toEqual([55, 59, 57]);
+      expect(written()).toEqual([]);
+      sing.click();
+      expect(view.sketchRecording.voiceBeingRecorded).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(microphone.listening).toBe(0);
+    expect(sing.getAttribute('aria-pressed')).toBe('false');
+    expect(said.hidden).toBe(true);
+    expect(written().map(([midiSung]) => midiSung)).toEqual([55, 59, 57]);
+    for (const [each, [from, until]] of [[1_000, 1_350], [1_500, 1_850], [2_000, 2_800]].entries()) {
+      expect(Math.abs((written()[each]?.[1] ?? 0) - (from ?? 0))).toBeLessThanOrEqual(30);
+      expect(Math.abs((written()[each]?.[2] ?? 0) - (until ?? 0))).toBeLessThanOrEqual(30);
+    }
+    element<HTMLButtonElement>('roll-undo').click();
+    expect(written()).toEqual([]);
+  });
+
+  it('says why nothing is heard, for a while, and records nothing', async () => {
+    const { metronome, microphone, sing, written } = await aSketchToSingInto();
+    const said = element('roll-voice');
+    vi.useFakeTimers();
+    try {
+      microphone.refused = 'not allowed';
+      metronome.clicks.length = 0;
+      sing.click();
+      await answered();
+      expect([said.hidden, said.textContent?.trim()]).toEqual([false, 'The microphone is not allowed here: let this page use it in the browser']);
+      expect([sing.getAttribute('aria-pressed'), metronome.clicks.length]).toEqual(['false', 0]);
+      vi.advanceTimersByTime(10_000);
+      expect(said.hidden).toBe(true);
+
+      // Let, and nobody sings.
+      microphone.refused = null;
+      sing.click();
+      await answered();
+      microphone.sound({ samples: new Float32Array(RATE), samplesASecond: RATE, atMs: 0 });
+      sing.click();
+      expect([said.hidden, said.textContent?.trim()]).toEqual([false, 'No voice was heard']);
+      expect(written()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lets go of the microphone where the sketch was shut while it was asked for, and where the page goes', async () => {
+    const { view, microphone, sing } = await aSketchToSingInto();
+    sing.click();
+    // Pressed twice before it answers, it is asked for once.
+    sing.click();
+    expect(microphone.listening).toBe(1);
+    element<HTMLButtonElement>('roll-edit').click();
+    await answered();
+    expect([microphone.listening, view.sketchRecording.isRecording]).toEqual([0, false]);
+
+    element<HTMLButtonElement>('roll-edit').click();
+    sing.click();
+    await answered();
+    expect(microphone.listening).toBe(1);
+    view.dispose();
+    expect(microphone.listening).toBe(0);
+  });
+
+  it('goes on with nothing on a page that was left while it recorded', async () => {
+    const { view, sing } = await aSketchToSingInto(1);
+    vi.useFakeTimers();
+    try {
+      sing.click();
+      await answered();
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      view.dispose();
+      expect([view.sketchRecording.isRecording, vi.getTimerCount()]).toEqual([false, 0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('begins nothing on a page that was left while the singer was asked', async () => {
+    const { view, metronome, microphone, sing } = await aSketchToSingInto(1);
+    vi.useFakeTimers();
+    try {
+      metronome.clicks.length = 0;
+      sing.click();
+      view.dispose();
+      await answered();
+      expect([microphone.listening, view.sketchRecording.isRecording, metronome.clicks.length, vi.getTimerCount()]).toEqual([0, false, 0, 0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is not offered where the browser has no microphone for a page, and rests while the drums are written', async () => {
+    const { microphone, sing } = await aSketchToSingInto();
+    element<HTMLButtonElement>('roll-drums').click();
+    expect([sing.dataset['idle'], sing.title]).toEqual(['true', 'A voice is written as notes: go back to them from the drums to sing']);
+    sing.click();
+    await answered();
+    expect(microphone.listening).toBe(0);
+    element<HTMLButtonElement>('roll-drums').click();
+    expect(sing.dataset['idle']).toBeUndefined();
+
+    microphone.offered = false;
+    element<HTMLButtonElement>('roll-edit').click();
+    element<HTMLButtonElement>('roll-edit').click();
+    expect(sing.hidden).toBe(true);
   });
 });

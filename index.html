@@ -801,6 +801,18 @@
               </svg>
             </button>
             <!--
+              The same with a voice: sung from the cursor and written in as
+              the notes it comes to. There only where the browser offers a
+              page a microphone, which is asked for at the press.
+            -->
+            <button id="roll-sing" type="button" class="button" title="Sing into the sketch from the cursor"
+              aria-label="Sing into the sketch from the cursor" aria-pressed="false" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+                class="take-transport__icon">
+                <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z" />
+              </svg>
+            </button>
+            <!--
               The run, kept where the takes are kept. It is the same kind of
               thing: a stream of notes with times on it, played by the same
               player and written to the same file format. His: "MIDI viewer -
@@ -1013,6 +1025,13 @@
               one carries a keyboard, since either may stand alone.
             -->
             <div class="roll-chord-names">
+              <!-- The note a voice is on while it is sung, or why the microphone hears nothing. -->
+              <output id="roll-voice" class="roll-chord" title="What the microphone hears" aria-live="polite" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z" />
+                </svg>
+                <span id="roll-voice-note"></span>
+              </output>
               <output id="roll-chord-held" class="roll-chord" title="The chord the keys held make"
                 aria-live="polite" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

@@ -26,6 +26,7 @@ install.
 **Writing**
 
 - A sketch editor: draw or record notes and drums, on bars, with undo.
+- Sing a melody into it, and it is written as notes.
 - Chords beside it: those of the key, the circle of fifths, and a list of every
   chord that has the notes you chose.
 - A sketch can be read as a score or saved as a MIDI file.

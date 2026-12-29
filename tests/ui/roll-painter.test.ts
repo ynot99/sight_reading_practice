@@ -47,6 +47,7 @@ const INKS: RollInks = {
   chord: 'chord',
   chordEdge: 'chord-edge',
   chordName: 'chord-name',
+  voice: 'voice',
   velocity: 'velocity',
   font: 'serif',
 };

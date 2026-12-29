@@ -61,6 +61,7 @@ import { FakeScoreRenderer } from '../../src/infrastructure/testing/FakeScoreRen
 import { ManualClock } from '../../src/infrastructure/testing/ManualClock.js';
 import { ManualMetronome } from '../../src/infrastructure/testing/ManualMetronome.js';
 import { MockMidiAdapter } from '../../src/infrastructure/testing/MockMidiAdapter.js';
+import { ScriptedMicrophone } from '../../src/infrastructure/testing/ScriptedMicrophone.js';
 import { RecordingPitchPlayer } from '../../src/infrastructure/testing/RecordingPitchPlayer.js';
 import { RecordingHitSound } from '../../src/infrastructure/testing/RecordingHitSound.js';
 import { InMemorySettingsStore } from '../../src/application/ports/ISettingsStore.js';
@@ -185,6 +186,7 @@ export interface Rig {
   readonly drumKit: RecordingPitchPlayer;
   readonly metronome: ManualMetronome;
   readonly midi: MockMidiAdapter;
+  readonly microphone: ScriptedMicrophone;
   readonly renderer: FakeScoreRenderer;
   readonly clock: ManualClock;
   readonly store: InMemorySettingsStore;
@@ -404,6 +406,7 @@ export function createRig(
   recorder.followTheClick(controller.events);
 
   const takePlayer = new TakePlayer({ instrument, clock });
+  const microphone = new ScriptedMicrophone();
   const backup = new BackupService({
     stores: new Map([
       [DEFAULT_STORAGE_KEY, store],
@@ -483,6 +486,7 @@ export function createRig(
     recorder,
     takePlayer,
     midi,
+    microphone,
     backup,
     storage,
     trail,
@@ -544,6 +548,7 @@ export function createRig(
     drumKit,
     metronome,
     midi,
+    microphone,
     renderer,
     clock,
     store,

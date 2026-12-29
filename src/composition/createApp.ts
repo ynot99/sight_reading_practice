@@ -21,6 +21,7 @@ import type {
   IMidiDeviceDirectory,
   IMidiSource,
 } from '../application/ports/IMidiSource.js';
+import type { IMicrophone } from '../application/ports/IMicrophone.js';
 import type {
   IClosingCursors,
   IPageRung,
@@ -128,6 +129,7 @@ import {
 } from '../domain/scoring/strategies.js';
 import { keepAudioAwake } from '../infrastructure/audio/keepAudioAwake.js';
 import { WebAudioMetronome, createAudioContextFactory } from '../infrastructure/audio/WebAudioMetronome.js';
+import { WebMicrophone } from '../infrastructure/audio/WebMicrophone.js';
 import { WebAudioHitSound } from '../infrastructure/audio/WebAudioHitSound.js';
 import { WebAudioDrumKit } from '../infrastructure/audio/WebAudioDrumKit.js';
 import { AudioClockReading } from '../infrastructure/audio/audioTime.js';
@@ -217,6 +219,8 @@ export interface AppRuntime {
   readonly takePlayer: TakePlayer;
   /** Every input at once - the instrument, the computer's keys and the keys on the screen - as the recorder hears them: what is recorded into a sketch. */
   readonly midi: IMidiSource;
+  /** What a voice is recorded into a sketch by, asked for only when one is. */
+  readonly microphone: IMicrophone;
   /** Carries everything off this device, since an installed app cannot see the tab's. */
   readonly backup: BackupService;
   /** What the device keeps for the trainer, and whether it will be kept. */
@@ -626,6 +630,7 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
     recorder,
     takePlayer,
     midi,
+    microphone: new WebMicrophone(audioContextFactory, reading, typeof navigator === 'undefined' ? undefined : navigator.mediaDevices),
     backup,
     storage,
     trail: new KeptTrail(browserStorage()),

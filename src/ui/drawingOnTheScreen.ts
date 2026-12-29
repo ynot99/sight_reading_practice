@@ -41,6 +41,7 @@ import {
   type RollHeads,
 } from './rollView.js';
 import { DRUM_KIT, theDrumOf } from '../domain/midi/drums.js';
+import { paintTheVoice } from './voicePainter.js';
 import type { AppView } from './AppView.js';
 
 /**
@@ -641,6 +642,10 @@ export class DrawingOnTheScreen {
       this.host.chordsBeside.notesShownAhead,
       this.host.sketchRecording.notesBeingRecorded,
     );
+    const voice = this.host.sketchRecording.voiceBeingRecorded;
+    if (voice !== null) {
+      paintTheVoice(sized(canvases.grid, scrolled.viewWidePx, scrolled.viewTallPx), voice, view, this.rollInks.voice);
+    }
     paintTheRuler(sized(canvases.ruler, scrolled.viewWidePx, look.rulerTallPx), scene, view, this.rollInks, density);
     paintTheChords(sized(canvases.chords, scrolled.viewWidePx, look.chordsTallPx), scene, view, this.rollInks, density);
     paintThePedal(sized(canvases.pedal, scrolled.viewWidePx, look.pedalTallPx), scene, view, this.rollInks, density);

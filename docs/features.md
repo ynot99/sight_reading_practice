@@ -603,6 +603,34 @@ on export, for the same reason an `Exercise` and not its MusicXML is what this
 project keeps. Nothing is quantised: free playing has no tempo to discover, and
 a guess that moved the notes would not be a capture.
 
+## Singing into a sketch
+
+A melody comes to a head sooner than to the hands, and was sung into a recorder
+and then searched for key by key. The microphone beside the record button takes
+it from there: counted in, sung from the cursor over what is written, seen as a
+line while it is sung, and written in as notes when it stops, as one change.
+
+It is written for the rhythm first. A pitch wrong by a semitone is mended by a
+drag, and a note left out takes everything after it out of place; so every
+syllable heard is a note, at about its pitch where the voice was still sliding.
+The notes stay where they were sung, as those of an instrument do, and `Q` puts
+them on the grid.
+
+What it can and cannot do was measured on forty singers whose notes two
+musicians had written out ([vocadito](https://zenodo.org/records/5578807)): it
+finds 85% of the notes' beginnings where the musicians agree with each other on
+85%, and 77% with the pitch against their 79%. One voice at a time, and
+best on syllables - *ta ta ta*: the same note twice on one breath is one note.
+
+The pitch is found by the difference function of YIN (A. de Cheveigné and H.
+Kawahara, 2002), and the notes by the cheapest way along it, where a slide or a
+tremble costs less than going to another key. The singer's own tuning is let
+off first: without an instrument to hold on to, a voice is in tune with itself.
+
+Nothing of the sound is kept or sent anywhere. It is asked for without the
+cleaning a browser does for calls, which takes a held note for a hum; so it
+needs headphones, or it hears the click.
+
 ## A backup of each device
 
 Scores, sketches and settings are the same on every device through the reader's

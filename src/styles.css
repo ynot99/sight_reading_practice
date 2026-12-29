@@ -3062,6 +3062,8 @@ textarea {
    * light ones, light on the dark.
    */
   --roll-ink-velocity: color-mix(in srgb, var(--text) 75%, transparent);
+  /* A voice as it is sung, a line over everything: the text's own colour, for the same reasons. */
+  --roll-ink-voice: var(--text);
   display: grid;
   grid-template-columns: var(--roll-keys) minmax(0, 1fr);
   grid-template-rows: var(--roll-ruler) minmax(0, 1fr) var(--roll-chords) var(--roll-pedal);

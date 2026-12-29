@@ -19,7 +19,7 @@ import {
   theNextLineOfTheGrid,
   theLineOfTheGridUnder,
 } from '../application/session/RunRoll.js';
-import { whatWasChanged, whereToSeeTheChange, type SketchDrawn } from './theChangeInView.js';
+import { whatWasChanged, whereToSeeTheChange, type SketchDrawn, type ThingChanged } from './theChangeInView.js';
 import { theKeysOfTheChord } from '../domain/harmony/circleOfFifths.js';
 import { theNotesAndTheDrumsSwapped } from '../domain/midi/drums.js';
 import { takeWithTheDrumLoopsKeptInStep } from '../domain/midi/drumLoops.js';
@@ -155,10 +155,11 @@ export class SketchShown {
       this.host.el.rollRedo,
       this.host.el.rollMark,
       this.host.el.rollRecord,
+      this.host.el.rollSing,
       this.host.el.rollDrums,
       this.host.el.rollDrumsHeard,
     ]) {
-      button.hidden = sketch === undefined;
+      button.hidden = sketch === undefined || (button === this.host.el.rollSing && !this.host.runtime.microphone.offered);
       if (editing) {
         delete button.dataset['away'];
       } else {
@@ -563,14 +564,22 @@ export class SketchShown {
   showWhereTheSketchChanged(was: SketchDrawn): void {
     const showing = this.host.drawingShown.theOtherRollShowing;
     const now = showing?.sketch === undefined ? null : this.theSketchAsDrawn(showing.sketch.id);
+    if (showing !== null && now !== null) {
+      // Measured as the sketch changed was drawn again, just before.
+      this.bringIntoView(whatWasChanged(was, now));
+    }
+  }
+
+  /** Scrolls the drawing to some things in it, where none of them is on the screen: see `whereToSeeTheChange`. */
+  bringIntoView(things: readonly ThingChanged[]): void {
+    const showing = this.host.drawingShown.theOtherRollShowing;
     const scene = this.host.drawing.drawnScene;
-    if (showing === null || now === null || scene === null) {
+    if (showing === null || scene === null) {
       return;
     }
-    // Measured as the sketch changed was drawn again, just before.
     const scrolled = this.host.drawing.rollScroller;
     const to = whereToSeeTheChange(
-      whatWasChanged(was, now),
+      things,
       { x: scrolled.x, y: scrolled.y, widePx: scrolled.viewWidePx, tallPx: scrolled.viewTallPx },
       {
         beganAtMs: rollBeganAtMs(showing.roll),
@@ -608,6 +617,14 @@ export class SketchShown {
         this.host.sketchRecording.writeInWhatWasRecorded();
       } else {
         this.host.sketchRecording.recordIntoTheSketch();
+      }
+    });
+
+    this.host.listen(this.host.el.rollSing, 'click', () => {
+      if (this.host.sketchRecording.isRecording) {
+        this.host.sketchRecording.writeInWhatWasRecorded();
+      } else {
+        void this.host.sketchRecording.singIntoTheSketch();
       }
     });
 

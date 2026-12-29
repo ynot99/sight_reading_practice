@@ -65,6 +65,8 @@ export interface RollInks {
   readonly chord: string;
   readonly chordEdge: string;
   readonly chordName: string;
+  /** The line of a voice as it is sung: no verdict, so the text's. */
+  readonly voice: string;
   /** The bar along the top of a note that says how hard it was struck: no verdict, so the text's. */
   readonly velocity: string;
   /** The typeface of the bar numbers, which is the page's. */
@@ -102,6 +104,7 @@ export const INKS: Readonly<Record<Exclude<keyof RollInks, 'font'>, string>> = {
   chord: 'chord',
   chordEdge: 'chord-edge',
   chordName: 'chord-name',
+  voice: 'voice',
   velocity: 'velocity',
 };
 

@@ -610,6 +610,12 @@ and then searched for key by key. The microphone beside the record button takes
 it from there: counted in, sung from the cursor over what is written, seen as a
 line while it is sung, and written in as notes when it stops, as one change.
 
+The beats of a count-in that are left stand in the middle of the drawing, for a
+voice and for an instrument alike, as they do over the music before a run. The
+cursor is not sent back to walk up to its place instead: most recordings begin
+at the beginning, where there is nowhere to send it, and a cursor walking says
+that what is played is being recorded.
+
 It is written for the rhythm first. A pitch wrong by a semitone is mended by a
 drag, and a note left out takes everything after it out of place; so every
 syllable heard is a note, at about its pitch where the voice was still sliding.

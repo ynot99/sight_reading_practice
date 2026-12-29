@@ -263,6 +263,57 @@ describe('recording into a sketch', () => {
   });
 });
 
+describe('the beats left before a recording', () => {
+  it('are counted down over the drawing as they are clicked, in the sketch\'s own metre, and gone when it begins or is stopped', async () => {
+    const { view, sketches, runtime, clock, metronome } = createRig();
+    await view.initialize();
+    runtime.controller.updateSettings({ countInBars: 1 });
+    // Five beats to a bar, four tenths of a second each.
+    sketches.begin({ events: [], beats: [0, 400].map((atMs, beat) => ({ atMs, beat, beatsInBar: 5 })) }, 'In five', 1);
+    element<HTMLButtonElement>('focus-scores').click();
+    element<HTMLButtonElement>('scores-show-sketches').click();
+    await editTheSketch();
+    const record = element<HTMLButtonElement>('roll-record');
+    const count = element('roll-count');
+    const shown = (): string | null => (count.hidden ? null : count.textContent);
+    vi.useFakeTimers();
+    try {
+      const pressedAt = clock.now();
+      /** Lets the time go by, the timers late by what a busy page keeps them. */
+      const at = (ms: number, late = 0): string | null => {
+        clock.set(pressedAt + ms + late);
+        vi.advanceTimersByTime(400);
+        return shown();
+      };
+      expect(shown()).toBeNull();
+      metronome.clicks.length = 0;
+      record.click();
+      expect(shown()).toBe('5');
+      expect(metronome.clicks).toHaveLength(5);
+      expect([at(400), at(800, 60), at(1_200), at(1_600)]).toEqual(['4', '3', '2', '1']);
+      expect(view.sketchRecording.isRecording).toBe(true);
+      // The first beat of the recording: nothing left to count.
+      expect(at(2_000)).toBeNull();
+      record.click();
+
+      // Stopped while it counts, the number goes with it.
+      record.click();
+      expect(shown()).toBe('5');
+      element<HTMLButtonElement>('roll-stop').click();
+      expect(shown()).toBeNull();
+      vi.advanceTimersByTime(5_000);
+      expect(shown()).toBeNull();
+
+      runtime.controller.updateSettings({ countInBars: 0 });
+      record.click();
+      expect(shown()).toBeNull();
+      record.click();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('singing into a sketch', () => {
   const RATE = 48_000;
   const A_PIECE = 1_024;

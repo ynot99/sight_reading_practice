@@ -323,6 +323,7 @@ export function theElementsOfThePage(doc: Document) {
     rollStop: requireElement<HTMLButtonElement>(doc, 'roll-stop'),
     rollRecord: requireElement<HTMLButtonElement>(doc, 'roll-record'),
     rollSing: requireElement<HTMLButtonElement>(doc, 'roll-sing'),
+    rollCount: requireElement<HTMLOutputElement>(doc, 'roll-count'),
     rollVoice: requireElement<HTMLOutputElement>(doc, 'roll-voice'),
     rollVoiceNote: requireElement<HTMLElement>(doc, 'roll-voice-note'),
     rollStopIcon: requireElement<SVGPathElement>(doc, 'roll-stop-icon'),

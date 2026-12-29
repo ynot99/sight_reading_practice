@@ -91,6 +91,7 @@ export class SketchRecording {
     readonly stopListening: () => void;
     /** `null` where an instrument is recorded. */
     readonly sung: VoiceUnderWay | null;
+    /** Waiting for the next beat of the count-in, or for the end of it: see `waitForTheBeginning`. */
     begins: ReturnType<typeof setTimeout> | null;
     tick: ReturnType<typeof setInterval> | null;
   } | null = null;
@@ -256,13 +257,43 @@ export class SketchRecording {
       begins: null,
       tick: null,
     };
-    const recording = this.recording;
-    recording.begins = setTimeout(() => {
-      recording.begins = null;
-      this.goOnRecording();
-    }, beginsAtMs - now);
+    this.waitForTheBeginning(beatMs);
     this.sayWhetherItRecords();
     return true;
+  }
+
+  /**
+   * Waits for the recording to begin a beat at a time, saying how many are
+   * left as each is clicked: heard alone, a count-in is a riddle to whoever
+   * does not remember how many beats they set. Told from the clock at every
+   * beat, so a timer that goes off late puts none of the rest out.
+   */
+  private waitForTheBeginning(beatMs: number): void {
+    const recording = this.recording;
+    if (recording === null) {
+      return;
+    }
+    const leftMs = recording.beginsAtMs - this.host.runtime.clock.now();
+    const beats = beatMs > 0 ? Math.max(0, Math.round(leftMs / beatMs)) : 0;
+    this.showTheCount(beats);
+    recording.begins = setTimeout(
+      () => {
+        if (beats > 1) {
+          this.waitForTheBeginning(beatMs);
+          return;
+        }
+        recording.begins = null;
+        this.showTheCount(0);
+        this.goOnRecording();
+      },
+      leftMs - Math.max(0, beats - 1) * beatMs,
+    );
+  }
+
+  /** The beats left before a recording begins, over the drawing: nothing where there are none. */
+  private showTheCount(beats: number): void {
+    this.host.el.rollCount.textContent = beats === 0 ? '' : String(beats);
+    this.host.el.rollCount.hidden = beats === 0;
   }
 
   /**
@@ -389,6 +420,7 @@ export class SketchRecording {
     readonly tick: ReturnType<typeof setInterval> | null;
   }): void {
     recording.stopListening();
+    this.showTheCount(0);
     if (recording.begins !== null) {
       clearTimeout(recording.begins);
     }

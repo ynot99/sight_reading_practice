@@ -1287,6 +1287,13 @@ describe('the stylesheet', () => {
     }
   });
 
+  it('counts a recording in over the drawing without taking a touch from it', () => {
+    const count = rules().find((rule) => rule.selector === '.roll-count');
+
+    expect(count?.body).toMatch(/pointer-events\s*:\s*none/);
+    expect(count?.body).toMatch(/position\s*:\s*absolute/);
+  });
+
   it('lets a touch through the middle of the page to the music under it', () => {
     // The card covering the score is transparent and covers all of it, so
     // taking touches would kill the two gestures the page is read with - a

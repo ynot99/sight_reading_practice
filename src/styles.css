@@ -2207,6 +2207,20 @@ textarea {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
+/*
+ * The beats left before a recording, in the middle of the drawing: the
+ * countdown there is before a run, in the same look, and like it taking no
+ * touch.
+ */
+.roll-count {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
 .roll-stage {
   /*
    * The inks of a note no verdict colours, here rather than on the drawing,

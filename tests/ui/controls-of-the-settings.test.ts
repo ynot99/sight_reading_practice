@@ -270,10 +270,13 @@ describe('the controls that are each one setting', () => {
       // instruction, so it goes the moment it stops being true.
       const { view, runtime, audioWaking } = createRig();
       await view.initialize();
+      // From the first visit: whoever opens the page is told that it listens.
+      expect(element('score-listening').hidden).toBe(false);
+
+      runtime.controller.updateSettings({ immediateStart: false });
       expect(element('score-listening').hidden).toBe(true);
 
       runtime.controller.updateSettings({ immediateStart: true });
-
       expect(element('score-listening').hidden).toBe(false);
       // And what it says depends on whether the device can answer at once.
       expect(element('score-listening-text').textContent).toBe('Play to start');

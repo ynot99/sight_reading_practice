@@ -298,10 +298,20 @@ describe('the modes a run is played in', () => {
     await view.initialize();
     const carrier = (id: string): HTMLElement =>
       element(id).closest('label, .control-group') as HTMLElement;
-    element<HTMLButtonElement>('modes-grid').querySelector<HTMLButtonElement>('[data-mode="rhythm"]')?.click();
+    const hear = element<HTMLInputElement>('hear-other-hand');
+    const rhythm = element('modes-grid').querySelector<HTMLButtonElement>('[data-mode="rhythm"]');
+    // Until the reader says, a hand not played is heard, and the music of a rhythm to be read is not.
+    expect(hear.checked).toBe(true);
+    rhythm?.click();
 
     expect([runtime.controller.settings.rhythmOnly, runtime.controller.settings.handStaff]).toEqual([true, null]);
     expect(carrier('hear-other-hand').dataset['idle']).toBeUndefined();
+    expect(hear.checked).toBe(false);
+
+    // Said once, it is said for both.
+    hear.checked = true;
+    hear.dispatchEvent(new Event('change'));
+    expect([hear.checked, runtime.controller.settings.hearTheOtherHand]).toEqual([true, true]);
   });
 
   it('asks each mode in one place: its square, and no box in the settings', async () => {

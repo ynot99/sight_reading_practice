@@ -2928,10 +2928,15 @@ export class PracticeController {
         : rulerMarks(timeline, 'metronome', this.currentSettings.clickPattern);
   }
 
+  /** Whether the notes the reader does not play are sounded for them: as they said, or a hand's and not a tapped rhythm's. */
+  get soundsWhatTheReaderDoesNot(): boolean {
+    return this.currentSettings.hearTheOtherHand ?? !this.keysAreTaps;
+  }
+
   /** Whether there is another hand to hear at all. */
   private wantsTheOtherHand(): boolean {
     return (
-      this.currentSettings.hearTheOtherHand &&
+      this.soundsWhatTheReaderDoesNot &&
       (this.playedUnder.handStaff !== null || this.keysAreTaps) &&
       this.exercise !== null
     );

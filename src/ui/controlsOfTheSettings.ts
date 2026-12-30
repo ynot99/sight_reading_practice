@@ -544,7 +544,7 @@ export class ControlsOfTheSettings {
     // looking for.
     this.host.el.pageTurns.disabled = !settings.pagedScore;
     this.host.runtime.renderer.turnPagesWithTheMusic(settings.pageTurns !== 'manual');
-    this.host.el.hearOtherHand.checked = settings.hearTheOtherHand;
+    this.host.el.hearOtherHand.checked = this.host.runtime.controller.soundsWhatTheReaderDoesNot;
     this.host.el.markListening.checked = settings.markWhileListening;
     this.host.el.showPlaybackNotes.checked = settings.showPlaybackNotes;
     this.host.el.rollScrollPlayback.checked = settings.rollScrollPlayback;

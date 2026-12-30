@@ -236,7 +236,8 @@ lasting identity to improve on.
 **Start when you play the first notes** listens to the keyboard while nothing
 is running and begins the run the moment the opening the page asks for has
 been played — with no count-in, since the reader has just set the tempo
-themselves by playing it. Their hands are already on the keys, and reaching
+themselves by playing it. It is on to begin with, and the corner of the page says
+that it listens. Their hands are already on the keys, and reaching
 for the tablet to begin and reaching back is most of what starting costs. The
 chord that started it is *credited*, not asked for again: it goes through the
 same path as any press landing just ahead of the first beat. What it waits
@@ -505,8 +506,8 @@ before the first note; the beats of the count before that are the reader
 keeping time with the click, and are only heard. Since a tap plays none of the
 notes, "Hear the hand I am not playing" sounds both hands there: the music
 whose rhythm is being tapped, on the beat with the click, or with each tap
-where the music waits. It is off unless asked for, since a rhythm heard is a
-rhythm no longer read.
+where the music waits. Unless asked for it is silent there, since a rhythm heard
+is a rhythm no longer read.
 
 ## The click
 
@@ -850,7 +851,7 @@ against silence is practising something the piece never asks for: the part only
 means what it means against the other one. It is not a second performance - the
 same pulse and the same cursor cannot serve two masters - but the step itself,
 sounded as the music reaches it, under the reader's own playing rather than
-beside it.
+beside it. Until you say otherwise it is heard whenever one hand is chosen.
 
 **The click can follow the reader** instead of counting at them. In a mode that
 waits there is no pulse, so asking for a click used to start one, which is a

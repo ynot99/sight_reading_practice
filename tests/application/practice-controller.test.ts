@@ -2119,10 +2119,13 @@ describe('hearing the hand you are not reading', () => {
     }
 
     it('sounds nothing unless asked, and nothing of a hand being read by its keys', async () => {
-      const unasked = await tapping({ handStaff: null, modeId: FLOW_MODE_ID, hearTheOtherHand: false });
-      unasked.controller.start();
-      unasked.metronome.advanceSubdivisions(2);
-      expect(sounded(unasked.instrument)).toEqual([]);
+      // Nor with nothing said of it yet, one hand or both: a rhythm heard is no longer read.
+      for (const [hearTheOtherHand, handStaff] of [[false, null], [null, null], [null, 1]] as const) {
+        const unasked = await tapping({ handStaff, modeId: FLOW_MODE_ID, hearTheOtherHand });
+        unasked.controller.start();
+        unasked.metronome.advanceSubdivisions(2);
+        expect(sounded(unasked.instrument)).toEqual([]);
+      }
 
       // Both hands read by their keys: there is no other hand, to sound or to
       // follow.
@@ -3118,7 +3121,18 @@ describe('hearing the hand you are not reading', () => {
     expect(instrument.played).toEqual([]);
   });
 
-  it('is silent until it is asked for', async () => {
+  it('is heard from the first, before the reader has said anything of it', async () => {
+    const { controller, midi, instrument, clock } = createController(true);
+    await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
+    controller.updateSettings({ handStaff: 1 });
+    controller.start();
+
+    midi.noteOn(p('C4').midi, clock.now());
+
+    expect(instrument.played.map((note) => note.midi)).toEqual([MIDI.C3]);
+  });
+
+  it('is silent where the reader said so', async () => {
     const { controller, midi, instrument, clock } = await readingTheTreble();
     controller.updateSettings({ hearTheOtherHand: false });
     controller.start();
@@ -5911,6 +5925,7 @@ describe('the last run that reached an end', () => {
     it('does nothing at all while the setting is off', async () => {
       const { controller, midi, clock } = createController(true, undefined, {
         modeId: FLOW_MODE_ID,
+        immediateStart: false,
       });
       await controller.loadNewExercise();
 

@@ -118,10 +118,12 @@ export interface PracticeSettings {
    *
    * Practising one hand against silence is practising something the piece
    * never asks for: the part only means what it means against the other one.
-   * Off by default, because an accompaniment nobody asked for is a surprise
-   * in the middle of a run.
+   * `null` until the reader says: then it is heard, since whoever chooses a
+   * hand would not know to look for it - and not where the keys are taps,
+   * where it would be the whole music, and a rhythm heard is a rhythm no
+   * longer read.
    */
-  readonly hearTheOtherHand: boolean;
+  readonly hearTheOtherHand: boolean | null;
   /**
    * Whether playing along with a performance is marked on the page.
    *
@@ -378,7 +380,8 @@ export interface PracticeSettings {
    * opening the page asks for has been played the run begins - with no
    * count-in, since the reader has just set the tempo themselves by playing
    * it. Their hands are already on the keys; reaching for the tablet to
-   * begin, and reaching back, is most of what starting costs.
+   * begin, and reaching back, is most of what starting costs. On to begin
+   * with, and the page says so in its corner.
    */
   readonly immediateStart: boolean;
   /**
@@ -518,7 +521,7 @@ export function theSettingsToBeginWith(preset: ExercisePreset, modeId: string): 
     clickPattern: 'pulse',
     clickNotesOf: 'my-hand',
     handStaff: null,
-    hearTheOtherHand: false,
+    hearTheOtherHand: null,
     markWhileListening: false,
     showPlaybackNotes: false,
     rollScrollPlayback: false,
@@ -557,7 +560,7 @@ export function theSettingsToBeginWith(preset: ExercisePreset, modeId: string): 
     stopAtAMistake: false,
     blind: false,
     zoom: 0.85,
-    immediateStart: false,
+    immediateStart: true,
     pageTurns: 'preview',
     rhythmRuler: 'off',
     // A new exercise, which is what opening this has always done.

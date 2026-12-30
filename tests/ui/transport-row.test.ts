@@ -673,17 +673,17 @@ describe('the row a run is driven from', () => {
       const { view, runtime } = createRig();
       await view.initialize();
       const box = element<HTMLInputElement>('immediate-start');
+      expect([box.checked, runtime.controller.settings.immediateStart]).toEqual([true, true]);
+
+      box.checked = false;
+      box.dispatchEvent(new Event('change'));
+
       expect(runtime.controller.settings.immediateStart).toBe(false);
 
       box.checked = true;
       box.dispatchEvent(new Event('change'));
 
       expect(runtime.controller.settings.immediateStart).toBe(true);
-
-      box.checked = false;
-      box.dispatchEvent(new Event('change'));
-
-      expect(runtime.controller.settings.immediateStart).toBe(false);
     });
 
     describe('the hand switches beside the staves', () => {

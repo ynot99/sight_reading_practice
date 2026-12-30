@@ -10,11 +10,11 @@
  * the bar in osu! is for, and it is the one thing about timing this program
  * could not say. His: "hit error bar як в osu".
  *
- * Its edges are the reader's own tolerance, and not a number invented here. The
- * window they set is already the line between a press that counted and one that
- * did not, so the strip means "the whole of what was allowed" and a mark
- * against its edge means "that one only just landed". Widen the window and the
- * strip widens with it, saying the same thing about a looser reading.
+ * Its edges are the window the run was judged in, and not a number invented
+ * here. It is already the line between a press that counted and one that did
+ * not, so the strip means "the whole of what was allowed" and a mark against its
+ * edge means "that one only just landed". A reading kept while the window could
+ * be set keeps the one it was judged in.
  */
 
 import type { NoteTier } from './noteTiers.js';

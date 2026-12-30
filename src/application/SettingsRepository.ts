@@ -475,7 +475,6 @@ export function decodePracticeSettings(
     handStaff: readHand(value['handStaff']),
     hearTheOtherHand: readBoolean(value['hearTheOtherHand']),
     showRepeatNumbers: readBoolean(value['showRepeatNumbers']),
-    rushingCounts: readBoolean(value['rushingCounts']),
     markWhileListening: readBoolean(value['markWhileListening']),
     showPlaybackNotes: readBoolean(value['showPlaybackNotes']),
     rollScrollPlayback: readBoolean(value['rollScrollPlayback']),
@@ -503,7 +502,6 @@ export function decodePracticeSettings(
     clickWhen: storedWhen === 'never' ? undefined : storedWhen,
     clickOn: readBoolean(value['clickOn']) ?? (storedWhen === 'never' ? false : undefined),
     metronomeTap: readMetronomeTap(value['metronomeTap']),
-    matchToleranceMs: readNumber(value['matchToleranceMs'], 1, 60_000),
     // Bounded either way: the way in can only add delay, but a keyboard stamped
     // at the source can arrive fractionally ahead of when the page notices.
     inputLatencyMs: readInteger(value['inputLatencyMs'], -200, 800),
@@ -522,7 +520,6 @@ export function decodePracticeSettings(
     darkSystemTheme: readDarkSystemTheme(value['darkSystemTheme']),
     playedNotes: readPlayedNotes(value['playedNotes'], value['showPlayedNotes']),
     survival: readBoolean(value['survival']),
-    playingAhead: value['playingAhead'] === 'moves-on' ? 'moves-on' : undefined,
     offerToSync: readBoolean(value['offerToSync']),
     yourName: readName(value['yourName']),
     readAheadSteps: readReadAhead(value['readAheadSteps'], value['fadePassedNotes']),
@@ -565,7 +562,6 @@ export function encodePracticeSettings(settings: PracticeSettings): Record<strin
     handStaff: settings.handStaff,
     hearTheOtherHand: settings.hearTheOtherHand,
     showRepeatNumbers: settings.showRepeatNumbers,
-    rushingCounts: settings.rushingCounts,
     markWhileListening: settings.markWhileListening,
     showPlaybackNotes: settings.showPlaybackNotes,
     rollScrollPlayback: settings.rollScrollPlayback,
@@ -584,10 +580,6 @@ export function encodePracticeSettings(settings: PracticeSettings): Record<strin
     clickWhen: settings.clickWhen,
     clickOn: settings.clickOn,
     metronomeTap: settings.metronomeTap,
-    // `Infinity` has no JSON representation; the slider cannot reach it anyway.
-    matchToleranceMs: Number.isFinite(settings.matchToleranceMs)
-      ? settings.matchToleranceMs
-      : undefined,
     inputLatencyMs: settings.inputLatencyMs,
     pitchClassOnly: settings.pitchClassOnly,
     rhythmOnly: settings.rhythmOnly,
@@ -600,7 +592,6 @@ export function encodePracticeSettings(settings: PracticeSettings): Record<strin
     darkSystemTheme: settings.darkSystemTheme,
     playedNotes: settings.playedNotes,
     survival: settings.survival,
-    playingAhead: settings.playingAhead,
     offerToSync: settings.offerToSync,
     yourName: settings.yourName,
     readAheadSteps: settings.readAheadSteps,

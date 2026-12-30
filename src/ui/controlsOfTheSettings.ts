@@ -529,8 +529,6 @@ export class ControlsOfTheSettings {
     this.host.el.previewValue.value = String(settings.previewSeconds);
     this.host.el.countIn.value = String(settings.countInBars);
     this.host.el.countInValue.value = String(settings.countInBars);
-    this.host.el.tolerance.value = String(settings.matchToleranceMs);
-    this.host.el.toleranceValue.value = String(settings.matchToleranceMs);
     this.host.el.latency.value = String(settings.inputLatencyMs);
     this.host.el.zoom.value = String(Math.round(settings.zoom * 100));
     this.host.el.zoomValue.value = this.host.el.zoom.value;
@@ -561,7 +559,6 @@ export class ControlsOfTheSettings {
     this.host.doc.body.dataset['repeats'] = settings.showRepeatNumbers ? 'shown' : 'hidden';
     this.host.runtime.renderer.setPaged(settings.pagedScore);
     this.host.el.pitchClass.checked = settings.pitchClassOnly;
-    this.host.el.playingAhead.value = settings.playingAhead;
     this.host.el.offerToSync.checked = settings.offerToSync;
     this.host.el.yourName.value = settings.yourName;
     this.host.el.immediateStart.checked = settings.immediateStart;
@@ -581,7 +578,6 @@ export class ControlsOfTheSettings {
     this.host.el.pageTurns.disabled = !settings.pagedScore;
     this.host.runtime.renderer.turnPagesWithTheMusic(settings.pageTurns !== 'manual');
     this.host.el.hearOtherHand.checked = settings.hearTheOtherHand;
-    this.host.el.rushingCounts.checked = settings.rushingCounts;
     this.host.el.markListening.checked = settings.markWhileListening;
     this.host.el.showPlaybackNotes.checked = settings.showPlaybackNotes;
     this.host.el.rollScrollPlayback.checked = settings.rollScrollPlayback;
@@ -687,27 +683,8 @@ export class ControlsOfTheSettings {
       this.host.syncControlsFromSettings();
     });
 
-    this.host.listen(this.host.el.rushingCounts, 'change', () => {
-      controller.updateSettings({ rushingCounts: this.host.el.rushingCounts.checked });
-      this.host.syncControlsFromSettings();
-    });
-
-    this.host.listen(this.host.el.tolerance, 'input', () => {
-      this.host.el.toleranceValue.value = this.host.el.tolerance.value;
-      controller.updateSettings({
-        matchToleranceMs: Number.parseInt(this.host.el.tolerance.value, 10),
-      });
-    });
-
     this.host.listen(this.host.el.pitchClass, 'change', () => {
       controller.updateSettings({ pitchClassOnly: this.host.el.pitchClass.checked });
-    });
-
-    this.host.listen(this.host.el.playingAhead, 'change', () => {
-      controller.updateSettings({
-        playingAhead: this.host.el.playingAhead.value === 'moves-on' ? 'moves-on' : 'a-mistake',
-      });
-      this.host.syncControlsFromSettings();
     });
 
     this.host.listen(this.host.el.immediateStart, 'change', () => {

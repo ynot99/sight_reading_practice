@@ -1,4 +1,4 @@
-import type { ChordMatcher, MatchPolicy, NoteVerdict } from '../../domain/matching/ChordMatcher.js';
+import { DEFAULT_MATCH_POLICY, type ChordMatcher, type MatchPolicy, type NoteVerdict } from '../../domain/matching/ChordMatcher.js';
 import type { StepStatus } from '../../domain/scoring/PerformanceReport.js';
 import type { ExerciseTimeline, TimelineStep } from '../../domain/timeline/Timeline.js';
 import type { IClock } from '../ports/IClock.js';
@@ -93,47 +93,16 @@ export interface SessionOptions {
    * only honest place.
    */
   readonly inputLatencyMs: number;
-  /**
-   * What a press belonging to a later beat means.
-   *
-   * His, and he asked for both answers: some readers play a note early to
-   * *get* to it, and some are learning not to. Where the music waits, the
-   * difference is the whole of what the mode is teaching - so it is the
-   * reader's to say rather than this program's to decide.
-   *
-   * `a-mistake` is what it has always been: the beat goes on waiting and the
-   * press is a wrong note against it. `moves-on` leaves the beat behind
-   * unplayed and takes the press as the beginning of the next one.
-   */
-  readonly playingAhead: PlayingAhead;
-  /**
-   * What a press before the written moment means.
-   *
-   * His, and only where he is playing one hand and hearing the other: the
-   * music waits for him, so late costs nothing, but the accompaniment does
-   * not wait - and a reader who beats it is not playing with it. Where there
-   * is no other hand sounding there is nothing to be early against, and this
-   * says `allowed`.
-   */
-  readonly rushing: Rushing;
 }
 
-/** @see SessionOptions.playingAhead */
-export type PlayingAhead = 'a-mistake' | 'moves-on';
-
-/** @see SessionOptions.rushing */
-export type Rushing = 'allowed' | 'a-mistake';
-
 export const DEFAULT_SESSION_OPTIONS: SessionOptions = {
-  matchPolicy: { toleranceMs: 250, pitchClassOnly: false },
+  matchPolicy: DEFAULT_MATCH_POLICY,
   countInBars: 1,
   expectedStaff: null,
   click: 'pulse',
   clickWhen: 'always',
   earlyWindowMs: 120,
   inputLatencyMs: 0,
-  playingAhead: 'a-mistake',
-  rushing: 'allowed',
 };
 
 /**
@@ -155,15 +124,6 @@ export interface PracticeContext {
 
   /** Clock time at which the current step became active. */
   readonly stepEnteredAtMs: number;
-  /**
-   * Clock time the current step is *written* to arrive at, or `null`.
-   *
-   * Measured from the last step the reader owed and actually played, which is
-   * the same anchor the accompaniment is placed from: what they hear and what
-   * they are judged by then agree by construction. `null` before there is
-   * such a step, where nothing has yet said what o'clock the music is at.
-   */
-  readonly stepDueAtMs: number | null;
   /** Clock time of musical position zero for this run. */
   readonly runStartedAtMs: number;
 
@@ -171,17 +131,6 @@ export interface PracticeContext {
   positionTicks(tick: MetronomeTick): number;
   /** Clock time at which a musical position is due. */
   scheduledTimeMs(ticks: number): number;
-
-  /**
-   * Whether a press is the reader moving on rather than a wrong note.
-   *
-   * True only where they asked for that, where this beat neither wants the
-   * note nor prints it as an ornament, and where the beat after this one
-   * does. One beat and no further, which is the rule the late presses
-   * already follow: the note says which beat was meant, and a note two beats
-   * off is a reader who has lost their place rather than one who is ahead.
-   */
-  movesOnTo(midi: number): boolean;
 
   /**
    * Stops the pulse until the reader reaches `untilTicks`.

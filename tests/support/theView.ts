@@ -398,7 +398,6 @@ export function createRig(
     initialSettings: {
       countInBars: 0,
       clickOn: false,
-      matchToleranceMs: Number.POSITIVE_INFINITY,
       ...restored.practice,
     },
   });

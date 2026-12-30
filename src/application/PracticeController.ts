@@ -63,7 +63,7 @@ import { machineIsPlaying } from './modes/ListenFrame.js';
 import { WAIT_MODE_ID } from './modes/WaitMode.js';
 import { BAR_MODE_ID } from './modes/BarMode.js';
 import { FLOW_MODE_ID } from './modes/FlowMode.js';
-import { ChordMatcher, type NoteVerdict } from '../domain/matching/ChordMatcher.js';
+import { CHORD_WINDOW_MS, ChordMatcher, type NoteVerdict } from '../domain/matching/ChordMatcher.js';
 import type { HealthMeterOptions } from '../domain/scoring/HealthMeter.js';
 import type { PracticeLadder } from './ladder/PracticeLadder.js';
 import { timeTheStart } from '../shared/timeTheStart.js';
@@ -397,7 +397,7 @@ export class PracticeController {
       velocities: roll.presses.map((press) => press.velocity),
       keepsTime: this.keepsTime,
       owedAtMs: this.whereTheJudgedEntriesFall(report),
-      toleranceMs: this.currentSettings.matchToleranceMs,
+      toleranceMs: CHORD_WINDOW_MS,
     });
   }
 
@@ -1747,7 +1747,7 @@ export class PracticeController {
         : new ChordMatcher(
             expectedFor(step, this.playedUnder.handStaff),
             {
-              toleranceMs: this.currentSettings.matchToleranceMs,
+              toleranceMs: CHORD_WINDOW_MS,
               pitchClassOnly: this.playedUnder.pitchClassOnly,
               anyPitch: this.playedUnder.rhythmOnly,
             },
@@ -1760,7 +1760,7 @@ export class PracticeController {
    *
    * Judged by the same matcher a run would judge it with, so the chord that
    * starts the run is exactly the chord the run then asks for - including
-   * the reader's own tolerance, their octave rule, and the ornaments the
+   * the chord window, the reader's octave rule, and the ornaments the
    * page offers but does not demand. A wrong note is not punished: nothing
    * is being graded yet, and the matcher simply goes on waiting.
    *
@@ -1884,7 +1884,7 @@ export class PracticeController {
       scoring: this.deps.scorings.get(mode.defaultScoringId),
       options: {
         matchPolicy: {
-          toleranceMs: this.currentSettings.matchToleranceMs,
+          toleranceMs: CHORD_WINDOW_MS,
           pitchClassOnly: this.playedUnder.pitchClassOnly,
           anyPitch: taps,
         },
@@ -1893,12 +1893,6 @@ export class PracticeController {
         stopAfterIndex: passage.to,
         expectedStaff: this.playedUnder.handStaff,
         inputLatencyMs: this.currentSettings.inputLatencyMs,
-        playingAhead: this.currentSettings.playingAhead,
-        // Gated on there being an accompaniment at all: without one there is
-        // no sounding music to be ahead of, and a waiting mode's whole
-        // promise is that it does not mind how long the reader takes.
-        rushing:
-          this.currentSettings.rushingCounts && this.wantsTheOtherHand() ? 'a-mistake' : 'allowed',
         click: this.currentSettings.clickPattern,
         clickNotesOf: this.currentSettings.clickNotesOf,
         clickSilences: this.currentSettings.clickSilences,
@@ -2003,7 +1997,7 @@ export class PracticeController {
         // Before the marks have their say, and deliberately: this exists for
         // the reader who has turned them off.
         this.noteTheTrouble(verdict);
-        // A wrong note, and only that: a rushed one is the right key, off its
+        // A wrong note, and only that: a late one is the right key, off its
         // moment, and the reading goes on.
         if (verdict === 'wrong' && this.playedUnder.stopAtAMistake) {
           // After the mark is noted and before it is drawn: stopping fires

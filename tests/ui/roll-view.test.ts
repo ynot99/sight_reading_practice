@@ -327,14 +327,11 @@ describe('drawing a run as a piano roll', () => {
     // colour mean three different things.
     const scene = sceneOf(
       roll({
-        presses: [
-          press({ midi: MIDI.C4, verdict: 'rushed' }),
-          press({ midi: MIDI.C4 + 4, verdict: 'late' }),
-        ],
+        presses: [press({ midi: MIDI.C4 + 4, verdict: 'late' })],
       }),
     );
 
-    expect(scene.notes.map((note) => note.shade)).toEqual(['correct', 'correct']);
+    expect(scene.notes.map((note) => note.shade)).toEqual(['correct']);
   });
 
   it('reddens a beat the reader overtook, and gives it no band', () => {

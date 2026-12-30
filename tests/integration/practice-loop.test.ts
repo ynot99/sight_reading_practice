@@ -64,7 +64,6 @@ function createRig(initial: Parameters<PracticeController['updateSettings']>[0] 
       measures: 4,
       countInBars: 0,
       clickOn: false,
-      matchToleranceMs: Number.POSITIVE_INFINITY,
       ...initial,
     },
   });
@@ -196,7 +195,6 @@ describe('end-to-end practice loop', () => {
     const { controller, midi, metronome } = createRig({
       modeId: FLOW_MODE_ID,
       countInBars: 1,
-      matchToleranceMs: 250,
     });
     await controller.loadNewExercise();
 
@@ -230,7 +228,6 @@ describe('end-to-end practice loop', () => {
     const { controller, midi, metronome, clock } = createRig({
       modeId: FLOW_MODE_ID,
       countInBars: 1,
-      matchToleranceMs: 400,
     });
     await controller.loadNewExercise();
 

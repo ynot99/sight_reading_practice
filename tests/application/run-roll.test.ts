@@ -311,12 +311,12 @@ describe('writing a run down', () => {
   it('attaches a verdict to the press it was given for', () => {
     const roller = new RollRecorder();
     roller.keyDown(down(MIDI.C4, 100));
-    roller.judged(verdict(MIDI.C4, { verdict: 'rushed', stepIndex: 3, deviationMs: -80 }));
+    roller.judged(verdict(MIDI.C4, { verdict: 'late', stepIndex: 3, deviationMs: 280 }));
 
     const press = roller.roll().presses[0];
-    expect(press?.verdict).toBe('rushed');
+    expect(press?.verdict).toBe('late');
     expect(press?.stepIndex).toBe(3);
-    expect(press?.deviationMs).toBe(-80);
+    expect(press?.deviationMs).toBe(280);
   });
 
   it('gives a late verdict to the press that was waiting for it', () => {

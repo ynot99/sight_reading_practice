@@ -68,9 +68,7 @@ type IdleControl =
   | 'key'
   | 'time-signature'
   | 'measures'
-  | 'playing-ahead'
   | 'hear-other-hand'
-  | 'rushing-counts'
   | 'click-when'
   | 'dark-system-theme';
 
@@ -90,7 +88,6 @@ type IdleControl =
 function whyItIsIdle(
   control: IdleControl,
   settings: PracticeSettings,
-  keepsTime: boolean,
   opened: boolean,
 ): string | null {
   switch (control) {
@@ -104,18 +101,12 @@ function whyItIsIdle(
     case 'time-signature':
     case 'measures':
       return opened ? 'A score is on the stand; this writes the exercises.' : null;
-    case 'playing-ahead':
-      return keepsTime ? 'Under a pulse the beat says where a press belongs, not the reader.' : null;
     // Where only the rhythm is read the reader plays none of the notes, so
     // both hands are the ones they are not playing, and this sounds the music.
     case 'hear-other-hand':
       return settings.handStaff === null && !settings.rhythmOnly
         ? 'Both hands are being read, so there is no other one to hear.'
         : null;
-    case 'rushing-counts':
-      return settings.hearTheOtherHand && (settings.handStaff !== null || settings.rhythmOnly)
-        ? null
-        : 'Nothing of the other hand is sounding to be ahead of.';
     case 'click-when':
       return settings.clickOn ? null : 'The metronome is off. The switch at the top turns it on.';
     case 'dark-system-theme':
@@ -335,7 +326,6 @@ export class ModesSheet {
    */
   dimWhatHasNothingToSay(): void {
     const settings = this.host.runtime.controller.settings;
-    const keepsTime = this.host.runtime.controller.survival.keepsTime;
     const opened = this.host.runtime.controller.openedExercise !== null;
     const controls: readonly (readonly [IdleControl, HTMLElement])[] = [
       ['preset', this.host.el.preset],
@@ -343,9 +333,7 @@ export class ModesSheet {
       ['key', this.host.el.key],
       ['time-signature', this.host.el.timeSignature],
       ['measures', this.host.el.measures],
-      ['playing-ahead', this.host.el.playingAhead],
       ['hear-other-hand', this.host.el.hearOtherHand],
-      ['rushing-counts', this.host.el.rushingCounts],
       ['click-when', this.host.el.dropout],
       ['dark-system-theme', this.host.el.darkSystemTheme],
     ];
@@ -354,7 +342,7 @@ export class ModesSheet {
       if (!(carrier instanceof HTMLElement)) {
         continue;
       }
-      const why = whyItIsIdle(name, settings, keepsTime, opened);
+      const why = whyItIsIdle(name, settings, opened);
       if (why === null) {
         delete carrier.dataset['idle'];
         carrier.removeAttribute('title');

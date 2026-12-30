@@ -133,12 +133,9 @@ describe('the sheet of the settings', () => {
     expect(element('ruler-cursor').closest('.control-group')).toBe(ruler);
     expect(inPane('reading')).toEqual(['show-played', 'read-ahead', 'preview', 'cursor-rest', 'dim-unplayed']);
     expect(inPane('judging')).toEqual([
-      'tolerance',
-      'playing-ahead',
       'pitch-class',
       'immediate-start',
       'hear-other-hand',
-      'rushing-counts',
     ]);
     expect(inPane('sound')).toEqual([
       'instrument-volume',

@@ -21,296 +21,39 @@ function waitHarness(overrides: Partial<Parameters<typeof createHarness>[0]> = {
   });
 }
 
-describe('a press that beats the hand the reader is hearing', () => {
-  /**
-   * Two bars of crotchets at 60bpm, so every beat is written a second apart.
-   *
-   * The matching tolerance stays infinite, as it is everywhere in a waiting
-   * mode - a chord being learned takes as long as it takes - which is exactly
-   * why the window here is the early window instead.
-   */
-  function against(rushing: 'allowed' | 'a-mistake'): Harness {
-    return createHarness({
-      exercise: longExercise({ bars: 2, tempoBpm: 60 }),
-      mode: new WaitMode(),
-      options: {
-        countInBars: 0,
-        clickWhen: 'never',
-        earlyWindowMs: 120,
-        matchPolicy: { toleranceMs: Number.POSITIVE_INFINITY, pitchClassOnly: false },
-        rushing,
-      },
-    });
-  }
-
-  function noteAt(harness: Harness, index: number): number {
-    return harness.timeline.steps[index]?.expectedMidi[0] ?? 0;
-  }
-
-  it('counts against the step where the reader asked for it', () => {
-    // His: late is allowed, early is not. The mode waits for him, but the
-    // hand he is hearing does not - it is placed a written second after his
-    // last press - and a note struck at once has gone past it.
-    const harness = against('a-mistake');
-    harness.session.start();
-    harness.midi.noteOn(noteAt(harness, 0), 0);
-
-    harness.midi.noteOn(noteAt(harness, 1), 0);
-
-    expect(harness.of('noteJudged').map((one) => one.verdict)).toEqual(['correct', 'rushed']);
-    // The note that was asked for, so the run moves on - and Good rather
-    // than Perfect, which is what it costs: the right key, off its moment.
-    // Not a wrong note as well; one press is one thing.
-    const [first, second] = harness.of('stepCompleted').map((one) => one.result);
-    expect(first?.hits.map((hit) => hit.tier)).toEqual(['perfect']);
-    expect(second?.hits.map((hit) => hit.tier)).toEqual(['good']);
-    expect(second?.wrong).toEqual([]);
-    // The music waits here, so there is no moment for a note to be off by.
-    expect(second?.hits.map((hit) => hit.deviationMs)).toEqual([null]);
-    expect(second?.hits[0]?.windowMs).toBeUndefined();
-  });
-
-  it('leaves the reader as long as they like to be late', () => {
-    // The other half of the same sentence, and the promise a waiting mode
-    // makes: nothing here can be late, so nothing here is punished for it.
-    const harness = against('a-mistake');
-    harness.session.start();
-    harness.midi.noteOn(noteAt(harness, 0), 0);
-
-    harness.midi.noteOn(noteAt(harness, 1), 4_000);
-
-    expect(harness.of('noteJudged').map((one) => one.verdict)).toEqual(['correct', 'correct']);
-    expect(harness.of('stepCompleted').map((one) => one.result.status)).toEqual([
-      'correct',
-      'correct',
-    ]);
-  });
-
-  it('says nothing at all where there is no hand to be ahead of', () => {
-    // Off is off, and off is also what the controller passes whenever the
-    // accompaniment is silent: with nothing sounding there is nothing to be
-    // early against, and a mode that waits has no other clock to offer.
-    const harness = against('allowed');
-    harness.session.start();
-    harness.midi.noteOn(noteAt(harness, 0), 0);
-
-    harness.midi.noteOn(noteAt(harness, 1), 0);
-
-    expect(harness.of('noteJudged').map((one) => one.verdict)).toEqual(['correct', 'correct']);
-  });
-
-  it('cannot rush the note the run opens on', () => {
-    // Nothing has yet said what o'clock the music is at: the written clock is
-    // set by the reader's last press, and there has not been one.
-    const harness = against('a-mistake');
-    harness.session.start();
-
-    harness.midi.noteOn(noteAt(harness, 0), 0);
-
-    expect(harness.of('noteJudged').map((one) => one.verdict)).toEqual(['correct']);
-  });
-
-  it('lets a press land a little ahead without holding it against them', () => {
-    // Nobody plays exactly with anything. The window is the early window,
-    // which is this program's one answer to how far before a moment a press
-    // still counts as aimed at it - and not the matching tolerance, which in
-    // a waiting mode is infinite on purpose.
-    const harness = against('a-mistake');
-    harness.session.start();
-    harness.midi.noteOn(noteAt(harness, 0), 0);
-
-    harness.midi.noteOn(noteAt(harness, 1), 900);
-
-    expect(harness.of('noteJudged').map((one) => one.verdict)).toEqual(['correct', 'correct']);
-  });
-
-  it('holds one that is further ahead than that', () => {
-    const harness = against('a-mistake');
-    harness.session.start();
-    harness.midi.noteOn(noteAt(harness, 0), 0);
-
-    harness.midi.noteOn(noteAt(harness, 1), 600);
-
-    expect(harness.of('noteJudged').map((one) => one.verdict)).toEqual(['correct', 'rushed']);
-  });
-
-  it('holds a press that is early against the reader, not against the page', () => {
-    // The mutation this exists for: due read off the run's own clock instead
-    // of the reader's last press. A reader five seconds behind the page who
-    // then plays the next note a tenth of a second later has gone straight
-    // past the accompaniment - and against the run's clock they are five
-    // seconds late, which would say the opposite.
-    const harness = against('a-mistake');
-    harness.session.start();
-    harness.midi.noteOn(noteAt(harness, 0), 5_000);
-
-    harness.midi.noteOn(noteAt(harness, 1), 5_100);
-
-    expect(harness.of('noteJudged').map((one) => one.verdict)).toEqual(['correct', 'rushed']);
-  });
-
-  it('measures the written second from where the reader put it', () => {
-    // The anchor is the press, not the run's own clock - the same anchor the
-    // accompaniment is placed from. A reader five seconds behind the page is
-    // not rushing the next note; they are playing it in time with the hand
-    // that followed them there.
-    const harness = against('a-mistake');
-    harness.session.start();
-    harness.midi.noteOn(noteAt(harness, 0), 5_000);
-
-    harness.midi.noteOn(noteAt(harness, 1), 6_000);
-
-    expect(harness.of('noteJudged').map((one) => one.verdict)).toEqual(['correct', 'correct']);
-  });
-});
-
-describe('a press aimed at a later beat', () => {
+describe('a press in a frame that waits', () => {
   /** Two bars of crotchets, so there is always a next beat to reach for. */
-  function ahead(playingAhead: 'a-mistake' | 'moves-on'): Harness {
-    return createHarness({
-      exercise: longExercise({ bars: 2, tempoBpm: 60 }),
-      mode: new WaitMode(),
-      options: {
-        countInBars: 0,
-        clickWhen: 'never',
-        matchPolicy: { toleranceMs: Number.POSITIVE_INFINITY, pitchClassOnly: false },
-        playingAhead,
-      },
-    });
-  }
-
-  it('is a wrong note where the reader is learning not to play early', () => {
-    // What it has always been, and still the default: the beat goes on
-    // waiting and the press is held against it.
-    const harness = ahead('a-mistake');
-    harness.session.start();
-    const next = harness.timeline.steps[1]?.expectedMidi[0] ?? 0;
-
-    harness.midi.noteOn(next, harness.clock.now());
-
-    expect(harness.session.currentIndex).toBe(0);
-    expect(harness.of('noteJudged')[0]?.verdict).toBe('wrong');
-  });
-
-  it('moves on to it where the reader asked for that', () => {
-    // His: pressing the next note to get to it. The beat left behind is
-    // finished the ordinary way, so it comes out missed - the music went past
-    // it, which here is exactly what happened - and the press itself is the
-    // right note of the beat it was aimed at rather than a wrong one.
-    const harness = ahead('moves-on');
-    harness.session.start();
-    const next = harness.timeline.steps[1]?.expectedMidi[0] ?? 0;
-
-    harness.midi.noteOn(next, harness.clock.now());
-
-    // Two beats finish on the one press: the one left behind, and the one it
-    // was aimed at - which is a single note, so playing it completes it.
-    expect(harness.of('stepCompleted').map((one) => one.result.status)).toEqual([
-      'missed',
-      'correct',
-    ]);
-    expect(harness.of('noteJudged')[0]?.verdict).toBe('correct');
-  });
-
-  it('stays where it is for a note belonging to no beat nearby', () => {
-    // One beat and no further, which is the rule the late presses already
-    // follow: a note two beats off is a reader who has lost their place
-    // rather than one who is ahead.
-    const harness = ahead('moves-on');
-    harness.session.start();
-    const far = harness.timeline.steps[2]?.expectedMidi[0] ?? 0;
-
-    harness.midi.noteOn(far, harness.clock.now());
-
-    expect(harness.session.currentIndex).toBe(0);
-    expect(harness.of('noteJudged')[0]?.verdict).toBe('wrong');
-  });
-
-  it('moves on by the hand being practised, not by the other one', () => {
-    // His question: does this fight "hear the other hand"? It cannot - that
-    // setting only *sounds* notes and never reaches the judging - but the two
-    // do meet at the hand filter, which is worth saying out loud. What counts
-    // as the next beat's note is what this hand is asked for there; the other
-    // hand's note of that beat is not the reader's to play, so pressing it is
-    // not moving on.
-    const both: Exercise = {
-      ...twoBarExercise(),
-      staves: [
-        {
-          staffNumber: 1,
-          voice: 1,
-          clef: 'treble',
-          clefChanges: [],
-          measures: [
-            bar(
-              noteEntry(p('C4'), Duration.QUARTER),
-              noteEntry(p('D4'), Duration.QUARTER),
-              noteEntry(p('E4'), Duration.QUARTER),
-              noteEntry(p('F4'), Duration.QUARTER),
-            ),
-          ],
-        },
-        {
-          staffNumber: 2,
-          voice: 2,
-          clef: 'bass',
-          clefChanges: [],
-          measures: [
-            bar(
-              noteEntry(p('C3'), Duration.QUARTER),
-              noteEntry(p('D3'), Duration.QUARTER),
-              noteEntry(p('E3'), Duration.QUARTER),
-              noteEntry(p('F3'), Duration.QUARTER),
-            ),
-          ],
-        },
-      ],
-    };
-    const rightHandOnly = (): Harness =>
-      createHarness({
-        exercise: both,
-        mode: new WaitMode(),
-        options: {
-          countInBars: 0,
-          clickWhen: 'never',
-          matchPolicy: { toleranceMs: Number.POSITIVE_INFINITY, pitchClassOnly: false },
-          playingAhead: 'moves-on',
-          expectedStaff: 1,
-        },
-      });
-
-    const own = rightHandOnly();
-    own.session.start();
-    own.midi.noteOn(p('D4').midi, own.clock.now());
-
-    expect(own.of('stepCompleted').map((one) => one.result.status)).toEqual(['missed', 'correct']);
-
-    const other = rightHandOnly();
-    other.session.start();
-    other.midi.noteOn(p('D3').midi, other.clock.now());
-
-    expect(other.session.currentIndex).toBe(0);
-    expect(other.of('stepCompleted')).toHaveLength(0);
-  });
-
-  it('does not move on past the end of the passage', () => {
+  function waiting(): Harness {
     const harness = createHarness({
       exercise: longExercise({ bars: 2, tempoBpm: 60 }),
       mode: new WaitMode(),
-      options: {
-        countInBars: 0,
-        clickWhen: 'never',
-        matchPolicy: { toleranceMs: Number.POSITIVE_INFINITY, pitchClassOnly: false },
-        playingAhead: 'moves-on',
-        stopAfterIndex: 0,
-      },
+      options: { countInBars: 0, clickWhen: 'never' },
     });
     harness.session.start();
-    const beyond = harness.timeline.steps[1]?.expectedMidi[0] ?? 0;
+    return harness;
+  }
 
-    harness.midi.noteOn(beyond, harness.clock.now());
+  const noteAt = (harness: Harness, index: number): number => harness.timeline.steps[index]?.expectedMidi[0] ?? 0;
 
-    expect(harness.of('noteJudged')[0]?.verdict).toBe('wrong');
+  it('is a wrong note where it belongs to the next beat, the music still waiting at this one', () => {
+    const harness = waiting();
+
+    harness.midi.noteOn(noteAt(harness, 1), harness.clock.now());
+
+    expect(harness.session.currentIndex).toBe(0);
+    expect(harness.of('noteJudged').map((one) => one.verdict)).toEqual(['wrong']);
+  });
+
+  it('is right however soon or late after the last one it comes', () => {
+    // Written a second apart: at once, on its beat, and long after it.
+    for (const afterMs of [0, 1_000, 9_000]) {
+      const harness = waiting();
+      harness.midi.noteOn(noteAt(harness, 0), 5_000);
+
+      harness.midi.noteOn(noteAt(harness, 1), 5_000 + afterMs);
+
+      expect(harness.of('noteJudged').map((one) => one.verdict), `${String(afterMs)} ms after`).toEqual(['correct', 'correct']);
+    }
   });
 });
 

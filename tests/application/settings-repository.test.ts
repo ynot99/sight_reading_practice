@@ -44,7 +44,6 @@ const SETTINGS: PracticeSettings = {
   clickOn: false,
   metronomeTap: 'turns-it-off-and-on',
   inputLatencyMs: 0,
-  matchToleranceMs: 180,
   pitchClassOnly: true,
   rhythmOnly: true,
   previewSeconds: 8,
@@ -54,7 +53,6 @@ const SETTINGS: PracticeSettings = {
   darkSystemTheme: 'light-dark-dialogs',
   playedNotes: 'at-end',
   survival: true,
-  playingAhead: 'moves-on',
   offerToSync: true,
   readAheadSteps: 2,
   zoom: 1.2,
@@ -63,7 +61,6 @@ const SETTINGS: PracticeSettings = {
   pageTurns: 'manual',
   hearTheOtherHand: true,
   showRepeatNumbers: false,
-  rushingCounts: false,
   markWhileListening: true,
   showPlaybackNotes: true,
   rollScrollPlayback: true,
@@ -116,7 +113,6 @@ describe('practice settings codec', () => {
     expect(restored.tempoPercent).toBe(84);
     expect(restored.countInBars).toBe(2);
     expect(restored.clickWhen).toBe('cycle-2');
-    expect(restored.matchToleranceMs).toBe(180);
     expect(restored.pitchClassOnly).toBe(true);
     expect(restored.offerToSync).toBe(true);
     expect(restored.cursorWhileRunning).toBe(false);
@@ -341,15 +337,6 @@ describe('practice settings codec', () => {
     expect(decodePracticeSettings('corrupt', KNOWN)).toEqual({});
     expect(decodePracticeSettings(42, KNOWN)).toEqual({});
     expect(decodePracticeSettings([], KNOWN)).toEqual({});
-  });
-
-  it('omits a tolerance that JSON cannot express', () => {
-    const encoded = encodePracticeSettings({
-      ...SETTINGS,
-      matchToleranceMs: Number.POSITIVE_INFINITY,
-    });
-    expect(encoded['matchToleranceMs']).toBeUndefined();
-    expect(decodePracticeSettings(encoded, KNOWN).matchToleranceMs).toBeUndefined();
   });
 });
 

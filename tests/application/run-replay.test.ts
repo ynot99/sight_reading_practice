@@ -101,19 +101,19 @@ describe('the marks a run left, and when', () => {
       press({ downAtMs: PLAYED_AT, stepIndex: 0, deviationMs: 20 }),
       press({ downAtMs: PLAYED_AT + 1_300, stepIndex: 1, deviationMs: 300 }),
       // Far enough ahead to be drawn ahead: a tenth of the gap is drawn on the note.
-      press({ downAtMs: PLAYED_AT + 1_700, stepIndex: 2, verdict: 'rushed', deviationMs: -300 }),
+      press({ downAtMs: PLAYED_AT + 1_700, stepIndex: 2, deviationMs: -300 }),
       press({ downAtMs: PLAYED_AT + 2_000, stepIndex: 2, verdict: 'wrong', midi: MIDI.C5 }),
     ]);
 
-    const [inTheWindow, late, rushed, wrong] = theMarksOfTheRun(run, timeline, IN_TIME).map(
+    const [inTheWindow, late, early, wrong] = theMarksOfTheRun(run, timeline, IN_TIME).map(
       (each) => each.mark,
     );
 
     expect(inTheWindow?.tier).toBe('perfect');
     expect(late?.tier).toBe('good');
     expect(late?.offset ?? 0).toBeGreaterThan(0);
-    expect(rushed?.tier).toBe('good');
-    expect(rushed?.offset ?? 0).toBeLessThan(0);
+    expect(early?.tier).toBe('good');
+    expect(early?.offset ?? 0).toBeLessThan(0);
     expect(wrong?.correct).toBe(false);
     expect(wrong?.tier).toBeUndefined();
   });

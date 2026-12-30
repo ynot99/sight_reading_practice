@@ -1,4 +1,3 @@
-import type { PlayingAhead } from './session/PracticeContext.js';
 import type { KeySignature } from '../domain/model/KeySignature.js';
 import type { TimeSignature } from '../domain/model/TimeSignature.js';
 import type { ScoreOrder, WhatOpens } from './ScoreLibrary.js';
@@ -123,17 +122,6 @@ export interface PracticeSettings {
    * in the middle of a run.
    */
   readonly hearTheOtherHand: boolean;
-  /**
-   * Whether beating the hand the reader is hearing counts against them.
-   *
-   * His: late is allowed and early is not. A waiting mode stands still until
-   * the notes arrive, so nothing there can be late - but the accompaniment
-   * placed against the reader's last press does not stand still, and a press
-   * that lands before the music reached it is a reader going past the thing
-   * they asked to play with. Inert without that other hand, where there is
-   * nothing to be early against.
-   */
-  readonly rushingCounts: boolean;
   /**
    * Whether playing along with a performance is marked on the page.
    *
@@ -260,7 +248,6 @@ export interface PracticeSettings {
   readonly clickOn: boolean;
   /** What a tap on the metronome's button does: see `METRONOME_TAPS`. */
   readonly metronomeTap: MetronomeTap;
-  readonly matchToleranceMs: number;
   /**
    * How long a press takes to reach the page, in milliseconds.
    *
@@ -271,15 +258,6 @@ export interface PracticeSettings {
    * their notes travelled.
    */
   readonly inputLatencyMs: number;
-  /**
-   * What a press belonging to a later beat means, where the music waits.
-   *
-   * His, and he asked for both answers: some readers press the next note to
-   * get to it, and some are learning not to press early at all. Where nothing
-   * keeps time but the reader, that difference is the whole of what the mode
-   * is teaching, so it is theirs to say.
-   */
-  readonly playingAhead: PlayingAhead;
   readonly pitchClassOnly: boolean;
   /**
    * Judge the timing and not the notes.
@@ -561,7 +539,6 @@ export function theSettingsToBeginWith(preset: ExercisePreset, modeId: string): 
     handStaff: null,
     hearTheOtherHand: false,
     markWhileListening: false,
-    rushingCounts: true,
     showPlaybackNotes: false,
     rollScrollPlayback: false,
     // A finger's width of what has just been played still behind it: a head
@@ -582,9 +559,7 @@ export function theSettingsToBeginWith(preset: ExercisePreset, modeId: string): 
     clickWhen: 'always',
     clickOn: true,
     metronomeTap: 'opens-its-sheet',
-    matchToleranceMs: 250,
     inputLatencyMs: 0,
-    playingAhead: 'a-mistake',
     pitchClassOnly: false,
     rhythmOnly: false,
     offerToSync: false,

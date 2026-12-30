@@ -149,11 +149,10 @@ flowchart TD
   in time goes on by itself, Wait each bar stands at the bar line and Wait each
   note at the note. A press the music stood waiting for is the beat, and so
   Perfect. Wait for me keeps no time at all: no press is kept for the next
-  place, and every right key is Perfect, except one struck ahead of the other
-  hand being heard where that is set to count.
+  place, and every right key is Perfect, however soon or late it comes.
 - **A chord is struck together.** Where the music keeps time and its notes come
-  further apart than the Chord window, 250 ms unless set otherwise, it begins
-  again from the later one. A chord written to be rolled is let off.
+  further apart than the chord window, 250 ms, it begins again from the later
+  one. A chord written to be rolled is let off.
 - **A missed note is counted and not marked**, except where only the rhythm is
   read: there any key will do, one tap is the whole chord, and a beat nobody
   tapped is drawn.

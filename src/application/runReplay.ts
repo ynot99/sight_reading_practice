@@ -102,7 +102,7 @@ export function theMarksOfTheRun(
  * How well a right key landed, as the run said at the time.
  *
  * Its own window where the frame kept time; where it did not, a right key is
- * simply right, and one pressed ahead of the hand being heard is Good.
+ * simply right.
  */
 function tierOf(
   verdict: NoteVerdict,
@@ -111,9 +111,6 @@ function tierOf(
   timeline: ExerciseTimeline,
   judging: ReplayJudging,
 ): NoteTier | undefined {
-  if (verdict === 'rushed') {
-    return 'good';
-  }
   if (verdict !== 'correct' && verdict !== 'late') {
     return undefined;
   }

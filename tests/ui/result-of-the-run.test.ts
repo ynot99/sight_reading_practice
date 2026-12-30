@@ -48,7 +48,7 @@ describe('what a run came to', () => {
   it('reports which way a run leaned, not only how far off it was', async () => {
     const { view, runtime, midi, metronome, clock } = createRig();
     await view.initialize();
-    runtime.controller.updateSettings({ modeId: FLOW_MODE_ID, matchToleranceMs: 250 });
+    runtime.controller.updateSettings({ modeId: FLOW_MODE_ID });
     element<HTMLButtonElement>('focus-play').click();
     for (let guard = 0; guard < 64 && runtime.controller.session?.status === 'counting-in'; guard += 1) {
       metronome.advanceSubdivisions(1);
@@ -274,7 +274,6 @@ describe('what a run came to', () => {
     // in: the rig's own is one that waits.
     runtime.controller.updateSettings({
       modeId: FLOW_MODE_ID,
-      matchToleranceMs: 250,
       countInBars: 0,
     });
     element<HTMLButtonElement>('focus-play').click();
@@ -321,7 +320,6 @@ describe('what a run came to', () => {
     await view.initialize();
     runtime.controller.updateSettings({
       modeId: new WaitMode().id,
-      matchToleranceMs: 250,
       countInBars: 0,
       clickOn: false,
     });
@@ -562,7 +560,7 @@ describe('what a run came to', () => {
       const rig = createRig();
       await rig.view.initialize();
       await rig.runtime.controller.openScore(longExercise({ tempoBpm: 60, bars: 6 }));
-      rig.runtime.controller.updateSettings({ modeId: FLOW_MODE_ID, rhythmOnly: true, countInBars: 0, matchToleranceMs: 250, hearTheOtherHand: false });
+      rig.runtime.controller.updateSettings({ modeId: FLOW_MODE_ID, rhythmOnly: true, countInBars: 0, hearTheOtherHand: false });
       const strip = element('live-hits');
       const mean = (): boolean => strip.querySelector<HTMLElement>('.hit-bar__mean')?.hidden === false;
       vi.useFakeTimers();
@@ -599,12 +597,6 @@ describe('what a run came to', () => {
         vi.advanceTimersByTime(2_500);
         // Still standing, and still counted: the Perfect window is the one it was judged in.
         expect([marks(), strip.querySelector<HTMLElement>('.hit-bar__perfect')?.hidden]).toEqual([['0 ms'], false]);
-        // And with a window of no width there is nowhere to put a tap.
-        rig.runtime.controller.stop();
-        rig.runtime.controller.updateSettings({ matchToleranceMs: Number.POSITIVE_INFINITY });
-        rig.runtime.controller.start();
-        tapThrough(rig, 0, 1, () => 0);
-        expect([strip.hidden, marks()]).toEqual([true, []]);
       } finally {
         vi.useRealTimers();
       }
@@ -614,7 +606,7 @@ describe('what a run came to', () => {
       const rig = createRig();
       await rig.view.initialize();
       await rig.runtime.controller.openScore(longExercise({ tempoBpm: 60, bars: 6 }));
-      rig.runtime.controller.updateSettings({ modeId: FLOW_MODE_ID, rhythmOnly: true, countInBars: 0, matchToleranceMs: 250, hearTheOtherHand: false });
+      rig.runtime.controller.updateSettings({ modeId: FLOW_MODE_ID, rhythmOnly: true, countInBars: 0, hearTheOtherHand: false });
       rig.runtime.controller.start();
       tapThrough(rig, 0, 6, () => 0);
       expect(marks().length).toBe(6);

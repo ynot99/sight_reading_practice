@@ -1,6 +1,15 @@
 import { assertPositive, floorMod } from '../../shared/asserts.js';
 
 /**
+ * How far apart the keys of one chord may go down and still be one chord, and
+ * how far off its beat a tap may land and still be that beat's.
+ *
+ * A number of the program's own and not a choice: whether it is right cannot
+ * be told by looking at it, and widened it only makes the reading easier.
+ */
+export const CHORD_WINDOW_MS = 250;
+
+/**
  * Rules that decide when a set of key presses counts as "the notated chord".
  */
 export interface MatchPolicy {
@@ -25,18 +34,17 @@ export interface MatchPolicy {
 }
 
 export const DEFAULT_MATCH_POLICY: MatchPolicy = {
-  toleranceMs: 250,
+  toleranceMs: CHORD_WINDOW_MS,
   pitchClassOnly: false,
 };
 
 /**
  * What became of one press.
  *
- * `other-hand`, `late` and `rushed` are never returned by the matcher. It is
- * told only what *this* step expects, and cannot know the rest of the page,
- * the step before, or what o'clock the music is at. The session knows all
- * three, and they are the difference between a note the reader invented and a
- * note that was there to be played.
+ * `other-hand` and `late` are never returned by the matcher. It is told only
+ * what *this* step expects, and cannot know the rest of the page or the step
+ * before. The session knows both, and they are the difference between a note
+ * the reader invented and a note that was there to be played.
  */
 export type NoteVerdict =
   | 'correct'
@@ -44,16 +52,6 @@ export type NoteVerdict =
   | 'wrong'
   | 'other-hand'
   | 'late'
-  /**
-   * The right note, struck before the music had got to it.
-   *
-   * His: where the reader plays one hand and hears the other, being late is
-   * allowed - the music waits for them - and being early is not, because the
-   * accompaniment does not. It is the note that was asked for, so it is
-   * played and the run moves on; it counts against the step all the same,
-   * which is the whole of what a penalty is.
-   */
-  | 'rushed'
   /**
    * An ornament printed here, which the run neither asked for nor minds.
    *

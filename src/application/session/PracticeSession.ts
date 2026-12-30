@@ -93,16 +93,6 @@ export class PracticeSession {
   private stepWrongNotes: number[] = [];
   /** How each key of the open step that was played landed, by the key pressed; the last press wins. */
   private stepPresses = new Map<number, Omit<NoteHit, 'midi'>>();
-  /**
-   * Where the written clock was last set, and when.
-   *
-   * The reader is the clock in a waiting mode: they play a step, and every
-   * written moment after it falls where the page says it does relative to
-   * that press. The accompaniment is placed from exactly this anchor, so
-   * anything judged against it is judged against what the reader heard.
-   */
-  private writtenAnchor: { readonly wallMs: number; readonly ticks: number } | null = null;
-
   private runStartedAt = 0;
   /**
    * When the music actually began, which `runStartedAt` stops saying.
@@ -197,7 +187,7 @@ export class PracticeSession {
    * during the count-in raises a question - was that aimed at the first beat,
    * or was it noise? - and the early window is the answer to it. The opening
    * chord raises no question: it was matched against the notes the run was
-   * about to ask for, with the reader's own tolerance, and starting the run
+   * about to ask for, within the chord window, and starting the run
    * *is* the answer.
    */
   private theOpeningChord: MidiNoteOnEvent[] = [];
@@ -1047,7 +1037,6 @@ export class PracticeSession {
     this.stepDeviationMs = null;
     this.stepWrongNotes = [];
     this.stepPresses = new Map();
-    this.writtenAnchor = null;
     this.runStartedAt = 0;
     this.runBeganAt = 0;
     this.heldAtBarTicks = null;
@@ -1474,12 +1463,6 @@ export class PracticeSession {
     // walking through: a step of rests is nobody's doing.
     const finishedAt =
       result.status === 'skipped' ? this.clock.now() : (this.lastStruckAtMs ?? this.clock.now());
-    // A step the reader played is where the written clock now stands. A step
-    // that was nobody's to play moves nothing: the music went past it in
-    // written time, which is what the anchor already says.
-    if (result.status !== 'skipped') {
-      this.writtenAnchor = { wallMs: finishedAt, ticks: step.onsetTicks };
-    }
     // The bar the reader has just begun, if they have begun one.
     if (result.status !== 'skipped') {
       this.startTheBarsPulseAt(step, finishedAt);
@@ -1517,49 +1500,6 @@ export class PracticeSession {
     this.configureThePulse(0, this.barEndAfter(step));
     this.pulseGeneration += 1;
     this.metronome.start(atMs);
-  }
-
-  /**
-   * Whether a press is the reader moving on rather than a wrong note.
-   *
-   * One beat and no further, which is the rule the late presses already
-   * follow: the note says which beat was meant, and a note two beats off is a
-   * reader who has lost their place rather than one who is ahead. The beat
-   * left behind is finished the ordinary way, so it comes out `missed` - the
-   * music went past it, which here is exactly what happened.
-   */
-  private movesOnTo(midi: number): boolean {
-    const step = this.currentStep;
-    if (this.options.playingAhead !== 'moves-on' || step === null) {
-      return false;
-    }
-    // Printed here, ornament or not, is not ahead: the other hand's note of
-    // this beat is this beat's, and a grace note is offered rather than asked
-    // for.
-    if (step.expectedMidi.includes(midi) || step.ornamentMidi.includes(midi)) {
-      return false;
-    }
-    if (step.index >= this.lastIndex) {
-      return false;
-    }
-    const next = this.timeline.at(step.index + 1);
-    return next !== null && this.expectedAt(next).includes(midi);
-  }
-
-  /**
-   * When the current step is written to arrive, in clock time.
-   *
-   * The written distance from the last step the reader played, laid off from
-   * the moment they played it - `spanMs`, so a written change of speed is
-   * honoured and the answer is never a multiplication.
-   */
-  private stepDueAtMs(): number | null {
-    const anchor = this.writtenAnchor;
-    const step = this.currentStep;
-    if (anchor === null || step === null) {
-      return null;
-    }
-    return anchor.wallMs + spanMs(this.timeline.exercise, anchor.ticks, step.onsetTicks);
   }
 
   private deriveStatus(): StepStatus {
@@ -1852,17 +1792,16 @@ export class PracticeSession {
     if (verdict === 'wrong') {
       this.stepWrongNotes.push(midi);
     }
-    if ((verdict === 'correct' || verdict === 'rushed') && this.stepDeviationMs === null) {
+    if (verdict === 'correct' && this.stepDeviationMs === null) {
       this.stepDeviationMs = deviationMs;
     }
-    // The right key, and how well: a rushed one is the right key off its
-    // moment, which is what Good is, and a late one belongs to the step it
-    // was owed to.
+    // The right key, and how well: a late one belongs to the step it was
+    // owed to.
     const landed =
-      verdict === 'correct' || verdict === 'rushed'
-        ? this.howItLanded(this.stepIndex, deviationMs, verdict === 'rushed')
+      verdict === 'correct'
+        ? this.howItLanded(this.stepIndex, deviationMs)
         : verdict === 'late' && owed !== null
-          ? this.howItLanded(owed.index, this.lateBy(owed, deviationMs), false)
+          ? this.howItLanded(owed.index, this.lateBy(owed, deviationMs))
           : null;
     if (landed !== null && owed === null) {
       this.stepPresses.set(midi, landed);
@@ -1903,19 +1842,17 @@ export class PracticeSession {
   /**
    * Perfect or Good, for a right key that landed this far from its moment.
    *
-   * A run that waits keeps no time, so every right key there is Perfect -
-   * unless it was struck ahead of the hand the reader is hearing, which is
-   * the right key off its moment all the same.
+   * A run that waits keeps no time, so every right key there is Perfect.
    */
-  private howItLanded(stepIndex: number, deviationMs: number | null, rushed: boolean): Omit<NoteHit, 'midi'> {
+  private howItLanded(stepIndex: number, deviationMs: number | null): Omit<NoteHit, 'midi'> {
     if (!this.mode.requiresMetronome) {
-      return { deviationMs: null, tier: rushed ? 'good' : 'perfect' };
+      return { deviationMs: null, tier: 'perfect' };
     }
     if (deviationMs === null) {
-      return { deviationMs, tier: rushed ? 'good' : 'perfect' };
+      return { deviationMs, tier: 'perfect' };
     }
     const landed = landing(this.timeline, stepIndex, deviationMs);
-    return { deviationMs, tier: rushed ? 'good' : landed.tier, windowMs: landed.windowMs };
+    return { deviationMs, tier: landed.tier, windowMs: landed.windowMs };
   }
 
   /**
@@ -2013,9 +1950,6 @@ export class PracticeSession {
       get stepEnteredAtMs() {
         return session.stepEnteredAt;
       },
-      get stepDueAtMs() {
-        return session.stepDueAtMs();
-      },
       get runStartedAtMs() {
         return session.runStartedAt;
       },
@@ -2031,7 +1965,6 @@ export class PracticeSession {
           ? null
           : session.gateClosesAt(step);
       },
-      movesOnTo: (midi: number) => session.movesOnTo(midi),
       positionTicks: (tick: MetronomeTick) => tick.positionTicks - session.positionOffsetTicks,
       scheduledTimeMs: (ticks: number) => session.runStartedAt + session.elapsedTo(ticks),
       judgeNote: (midi: number, verdict: NoteVerdict, deviationMs: number | null, atMs: number) => {

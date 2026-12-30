@@ -571,7 +571,7 @@ export class AppView {
         if (!this.runtime.controller.theRunIsTapped || deviationMs === null || tier === undefined) {
           return;
         }
-        this.result.liveStrip.land({ deviationMs, tier, windowMs }, this.runtime.controller.settings.matchToleranceMs);
+        this.result.liveStrip.land({ deviationMs, tier, windowMs });
       }),
       session.events.on('statusChanged', ({ status }) => {
         // Over, the strip under the verdict says it for the whole run.

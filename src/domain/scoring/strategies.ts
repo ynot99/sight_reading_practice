@@ -10,13 +10,11 @@ import type { PerformanceReport } from './PerformanceReport.js';
  * played nothing. Counted as perfect, a run stopped in its count-in, before a
  * key was touched, came out at 70% and a C.
  *
- * A Good note is worth half a Perfect one, whatever the frame. Where the run
- * waits it was struck ahead of the hand being heard; where it keeps time it
- * landed outside its window. Counted whole under a pulse, on the grounds that
- * the timing part charges for where it landed, it cost nothing: that part
- * reads the *average* miss and forgives a hundred milliseconds of it, more
- * than twice a Perfect window, so a piece played with every note Good came
- * out at 100% and an A.
+ * A Good note, one that landed outside its window where the run keeps time, is
+ * worth half a Perfect one. Counted whole, on the grounds that the timing part
+ * charges for where it landed, it cost nothing: that part reads the *average*
+ * miss and forgives a hundred milliseconds of it, more than twice a Perfect
+ * window, so a piece played with every note Good came out at 100% and an A.
  */
 function accuracyOf(report: PerformanceReport, wrongNotePenalty: number): number {
   const { expectedNotes, perfectNotes, goodNotes, wrongNotes } = report.totals;

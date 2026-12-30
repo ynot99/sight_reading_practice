@@ -144,11 +144,6 @@ describe('the controls that are each one setting', () => {
     const { view, runtime } = createRig();
     await view.initialize();
 
-    const tolerance = element<HTMLInputElement>('tolerance');
-    tolerance.value = '120';
-    tolerance.dispatchEvent(new Event('input'));
-    expect(runtime.controller.settings.matchToleranceMs).toBe(120);
-
     const octaves = element<HTMLInputElement>('pitch-class');
     octaves.checked = true;
     octaves.dispatchEvent(new Event('change'));

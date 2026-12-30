@@ -1,3 +1,4 @@
+import { CHORD_WINDOW_MS } from '../domain/matching/ChordMatcher.js';
 import { aMarkOf, placeOnTheStrip, theHitErrors, type HitErrors, type HitMark } from '../domain/scoring/theHitErrors.js';
 import { thePerfectWindowOf } from '../domain/scoring/PerformanceReport.js';
 import type { NoteTier } from '../domain/scoring/noteTiers.js';
@@ -112,7 +113,6 @@ export class LiveHitStrip {
   private strip: HTMLElement | null = null;
   private perfect: HTMLElement | null = null;
   private mean: HTMLElement | null = null;
-  private toleranceMs = 0;
 
   constructor(host: HTMLElement, options: LiveHitStripOptions) {
     this.host = host;
@@ -126,15 +126,10 @@ export class LiveHitStrip {
     return this.standing.length;
   }
 
-  /** Puts a tap on the strip, in a window as wide as the tolerance. */
-  land(tap: LandedTap, toleranceMs: number): void {
-    // A window with no width has nowhere to place a tap: see `theHitErrors`.
-    if (!Number.isFinite(toleranceMs) || toleranceMs <= 0) {
-      return;
-    }
+  /** Puts a tap on the strip, as wide as the window a tap may miss its beat by. */
+  land(tap: LandedTap): void {
     const strip = this.theStrip();
-    this.toleranceMs = toleranceMs;
-    const tick = aTickFor(aMarkOf(tap.deviationMs, toleranceMs, tap.tier));
+    const tick = aTickFor(aMarkOf(tap.deviationMs, CHORD_WINDOW_MS, tap.tier));
     // Under the mean, which reads over the marks however many have stacked up.
     strip.insertBefore(tick, this.mean);
     const standing = {
@@ -175,15 +170,15 @@ export class LiveHitStrip {
     const perfectMs = thePerfectWindowOf(taps.flatMap((tap) => (tap.windowMs === undefined ? [] : [tap.windowMs])));
     const errors = theHitErrors(
       taps.map((tap) => tap.deviationMs),
-      this.toleranceMs,
+      CHORD_WINDOW_MS,
       { tiers: taps.map((tap) => tap.tier), perfectMs },
     );
     if (this.perfect !== null) {
       this.perfect.hidden = perfectMs === null;
       if (perfectMs !== null) {
-        const from = placeOnTheStrip(-perfectMs, this.toleranceMs);
+        const from = placeOnTheStrip(-perfectMs, CHORD_WINDOW_MS);
         this.perfect.style.left = `${(from * 100).toFixed(3)}%`;
-        this.perfect.style.width = `${((placeOnTheStrip(perfectMs, this.toleranceMs) - from) * 100).toFixed(3)}%`;
+        this.perfect.style.width = `${((placeOnTheStrip(perfectMs, CHORD_WINDOW_MS) - from) * 100).toFixed(3)}%`;
       }
     }
     if (this.mean !== null) {

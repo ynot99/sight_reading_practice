@@ -2304,25 +2304,6 @@
           </div>
 
           <!-- Judging: what counts, and as what. -->
-          <div class="control-group" data-pane="judging">
-            <label for="tolerance">Chord window: <output id="tolerance-value">250</output> ms</label>
-            <input id="tolerance" type="range" min="40" max="800" step="10" value="250" />
-          </div>
-
-          <!--
-            His, and he asked for both answers: some readers press the next
-            note to get to it, and some are learning not to press early at
-            all. Where nothing keeps time but the reader, that difference is
-            the whole of what the mode is teaching.
-          -->
-          <div class="control-group" data-pane="judging">
-            <label for="playing-ahead">Pressing a note that comes later</label>
-            <select id="playing-ahead">
-              <option value="a-mistake">Counts as a wrong note</option>
-              <option value="moves-on">Moves on to it</option>
-            </select>
-          </div>
-
           <div class="control-group control-group--checks" data-pane="judging">
             <label><input id="pitch-class" type="checkbox" /> Ignore octaves</label>
             <!--
@@ -2332,14 +2313,6 @@
             -->
             <label><input id="immediate-start" type="checkbox" /> Start when you play the first notes</label>
             <label><input id="hear-other-hand" type="checkbox" /> Hear the hand I am not playing</label>
-            <!--
-              His: late is allowed, early is not. Where the music waits for the
-              reader nothing can be late - but the hand they are hearing does
-              not wait, and a press before it got there is a reader going past
-              the thing they asked to play with. Nothing to be early against
-              without that other hand, so this does nothing until it is on.
-            -->
-            <label><input id="rushing-counts" type="checkbox" checked /> Playing ahead of that hand counts against you</label>
           </div>
 
           <!-- Sound, and what the page does while the program plays. -->

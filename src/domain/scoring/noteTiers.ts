@@ -5,11 +5,11 @@ import type { ExerciseTimeline } from '../timeline/Timeline.js';
  * How well a note that was played was placed.
  *
  * Two answers and no more. A note is Perfect when it landed in its window and
- * Good when it was the right key anywhere else the run took it - early, late,
- * a step late, ahead of the hand the reader is hearing. Every note the run
- * asked for ends as one of these or as missed, and every press it did not ask
- * for is wrong: the page, the grade and a reading's numbers are all read off
- * that one account, so none of them can say something the others do not.
+ * Good when it was the right key anywhere else the run took it - early, late
+ * or a step late. Every note the run asked for ends as one of these or as
+ * missed, and every press it did not ask for is wrong: the page, the grade and
+ * a reading's numbers are all read off that one account, so none of them can
+ * say something the others do not.
  */
 export type NoteTier = 'perfect' | 'good';
 

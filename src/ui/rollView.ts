@@ -255,7 +255,6 @@ function shadeOf(press: RolledPress, freely: boolean): NoteShade {
       return 'correct';
     case 'wrong':
       return 'wrong';
-    case 'rushed':
     case 'late':
       // The right note. *When* it came is the band's business, and colouring the
       // note as well made one colour mean three things - a note off the beat, the

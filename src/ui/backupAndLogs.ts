@@ -223,7 +223,7 @@ export class BackupAndLogs {
       `bars: ${describeBarRange(controller)}`,
       `pages: ${describePages(this.host.runtime.renderer.pages, settings.pagedScore)}`,
       `mode: ${settings.modeId}   tempo: ${controller.tempoBpm} bpm (${controller.tempoPercent}%)`,
-      `input delay: ${settings.inputLatencyMs} ms   chord window: ${settings.matchToleranceMs} ms`,
+      `input delay: ${settings.inputLatencyMs} ms`,
       `marks: ${settings.playedNotes}   hand: ${settings.handStaff ?? 'both'}   count-in: ${settings.countInBars}`,
       `click: ${settings.clickOn ? '' : 'off, '}${settings.clickPattern} / ${settings.clickWhen}`,
       report === undefined || report === null

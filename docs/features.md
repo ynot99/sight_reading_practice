@@ -242,7 +242,7 @@ chord that started it is *credited*, not asked for again: it goes through the
 same path as any press landing just ahead of the first beat. What it waits
 for is the chord the run would actually begin with, so a place put somewhere
 else or a passage chosen moves it too, and it is judged by the same matcher
-the run would use — the reader's tolerance, their octave rule, the ornaments
+the run would use — the chord window, the reader's octave rule, the ornaments
 the page offers but does not demand. Wrong notes are not punished: nothing is
 being graded yet.
 
@@ -500,7 +500,7 @@ question, and on a computer's keyboard it played whichever letters were
 nearest as a tune. A run played so is shown again on the same drum. For the same reason a tap is drawn as one stroke down the
 system where it landed, in its verdict's colour, rather than as a ring on
 every note of the chord it answered. A tap is a beat's only within the window
-a press may miss its beat by (the chord window, 250 ms unless set otherwise),
+a press may miss its beat by (the chord window, 250 ms),
 which is the strip of where the taps landed: further off it answers nothing,
 and the beat left without a tap is missed - drawn on the beat as a broken red
 stroke, Miss, where its tap was owed. A tap the note it fell to already

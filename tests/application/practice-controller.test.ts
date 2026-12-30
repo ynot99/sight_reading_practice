@@ -151,7 +151,6 @@ function createController(
     initialSettings: {
       countInBars: 0,
       clickOn: false,
-      matchToleranceMs: Number.POSITIVE_INFINITY,
       ...extraSettings,
     },
   });
@@ -560,7 +559,6 @@ describe('PracticeController', () => {
     const { controller, renderer, midi, metronome, clock } = createController(true, undefined, {
       modeId: FLOW_MODE_ID,
       countInBars: 0,
-      matchToleranceMs: 250,
     });
     await controller.loadNewExercise();
     controller.start();
@@ -3207,63 +3205,19 @@ describe('hearing the hand you are not reading', () => {
     expect(instrument.played).toEqual([]);
   });
 
-  it('holds a press that went past the hand it is played against', async () => {
-    // His: late is allowed, early is not. The accompaniment is laid a written
-    // second after the reader's last press, and a note struck at once has
-    // gone by it - so it is Good rather than Perfect: the right key, off its
-    // moment, and drawn as one.
+  it('lets a note be played ahead of the hand being heard', async () => {
+    // The other hand is laid a written second after the reader's last press,
+    // and does not wait; the frame does, so a note struck at once is right.
     const { controller, midi, renderer, clock } = await readingTheTreble();
     controller.start();
 
     midi.noteOn(p('C4').midi, clock.now());
     midi.noteOn(p('D4').midi, clock.now());
 
-    expect(renderer.played.map((mark) => mark.midi)).toEqual([p('C4').midi, p('D4').midi]);
-    expect(renderer.played.map((mark) => [mark.correct, mark.tier])).toEqual([
-      [true, 'perfect'],
-      [true, 'good'],
+    expect(renderer.played.map((mark) => [mark.midi, mark.correct, mark.tier])).toEqual([
+      [p('C4').midi, true, 'perfect'],
+      [p('D4').midi, true, 'perfect'],
     ]);
-  });
-
-  it('plays on through a note struck ahead of the hand being heard', async () => {
-    // The right key, off its moment: Good, not a mistake, so asked to stop at
-    // a mistake the run goes on.
-    const { controller, midi, clock, renderer } = await readingTheTreble();
-    controller.updateSettings({ stopAtAMistake: true });
-    const session = controller.start();
-    const reddened = vi.spyOn(renderer, 'showTrouble');
-
-    midi.noteOn(p('C4').midi, clock.now());
-    midi.noteOn(p('D4').midi, clock.now());
-
-    expect(session?.status).toBe('running');
-    // Nor does it redden the marker, which is for a reader stuck on a note.
-    expect(reddened.mock.calls.filter(([missteps]) => missteps > 0)).toEqual([]);
-  });
-
-  it('holds nothing where no other hand is sounding', async () => {
-    // With the accompaniment silent there is nothing to be early against, and
-    // a waiting mode's whole promise is that it does not mind how long the
-    // reader takes. The setting stays on; it simply has nothing to say.
-    const { controller, midi, renderer, clock } = await readingTheTreble();
-    controller.updateSettings({ hearTheOtherHand: false });
-    controller.start();
-
-    midi.noteOn(p('C4').midi, clock.now());
-    midi.noteOn(p('D4').midi, clock.now());
-
-    expect(renderer.played.map((mark) => mark.correct)).toEqual([true, true]);
-  });
-
-  it('leaves it alone where the reader did not ask to be held to it', async () => {
-    const { controller, midi, renderer, clock } = await readingTheTreble();
-    controller.updateSettings({ rushingCounts: false });
-    controller.start();
-
-    midi.noteOn(p('C4').midi, clock.now());
-    midi.noteOn(p('D4').midi, clock.now());
-
-    expect(renderer.played.map((mark) => mark.correct)).toEqual([true, true]);
   });
 
   it('takes back what it was holding, and what was still to come', async () => {
@@ -5954,7 +5908,6 @@ describe('the last run that reached an end', () => {
       const { controller, midi, metronome } = createController(true, undefined, {
         immediateStart: true,
         modeId: FLOW_MODE_ID,
-        matchToleranceMs: 100,
       });
       await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
       const wanted = opening(controller);
@@ -6317,7 +6270,7 @@ describe('a run shown again on the page', () => {
   });
 
   it('draws a tap with no note left for it in grey where it landed, live and shown again', async () => {
-    const rig = createController(true, undefined, { matchToleranceMs: 250 });
+    const rig = createController(true);
     const { controller, renderer, midi, metronome, clock } = rig;
     await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
     controller.updateSettings({ modeId: FLOW_MODE_ID, countInBars: 0, rhythmOnly: true });
@@ -6364,7 +6317,7 @@ describe('a run shown again on the page', () => {
 
   it('draws a tap kept for the beat ahead as it is made, and puts its verdict in its place when the beat opens, each once', async () => {
     const drawn = async (settings: Partial<PracticeSettings>, taps: readonly { readonly early: number; readonly midi: number }[]): Promise<unknown[][]> => {
-      const rig = createController(true, undefined, { matchToleranceMs: 250 });
+      const rig = createController(true);
       const { controller, renderer, midi, metronome, clock } = rig;
       await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
       controller.updateSettings({ modeId: FLOW_MODE_ID, countInBars: 0, rhythmOnly: true, ...settings });
@@ -6414,7 +6367,7 @@ describe('a run shown again on the page', () => {
   it('begins a run from the chord that began it in every frame that keeps time, the click with it, however long the device took to sound', async () => {
     // The device takes 300 ms to wake after the chord that began the run.
     const judged = async (modeId: string, clickOn: boolean): Promise<unknown[]> => {
-      const rig = createController(true, undefined, { matchToleranceMs: 250 });
+      const rig = createController(true);
       const { controller, midi, metronome, clock } = rig;
       await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
       controller.updateSettings({ modeId, countInBars: 0, immediateStart: true, clickOn, hearTheOtherHand: false });

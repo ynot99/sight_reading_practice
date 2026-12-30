@@ -1,3 +1,4 @@
+import { CHORD_WINDOW_MS } from '../domain/matching/ChordMatcher.js';
 import { barCells } from '../domain/scoring/barCells.js';
 import { BAR_MODE_ID } from '../application/modes/BarMode.js';
 import { NOTE_MODE_ID } from '../application/modes/NoteMode.js';
@@ -397,7 +398,7 @@ export class ResultOfTheRun {
     }
     const errors = theHitErrors(
       report.timing.deviations,
-      this.host.runtime.controller.settings.matchToleranceMs,
+      CHORD_WINDOW_MS,
       { tiers: report.timing.tiers, perfectMs: report.timing.perfectMs },
     );
     if (errors === null) {

@@ -255,27 +255,6 @@ describe('the modes a run is played in', () => {
     expect(blind?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('lets the reader say whether beating the other hand counts', async () => {
-    // His: late is allowed, early is not - but a penalty nobody asked for
-    // is a surprise, so it is a switch, and it sits with the hand it is
-    // about. Inert without that hand, which is the controller's rule and
-    // not this one's.
-    const { view, runtime } = createRig();
-    await view.initialize();
-    const rushing = element<HTMLInputElement>('rushing-counts');
-    expect(rushing.checked).toBe(true);
-
-    rushing.checked = false;
-    rushing.dispatchEvent(new Event('change'));
-
-    expect(runtime.controller.settings.rushingCounts).toBe(false);
-
-    rushing.checked = true;
-    rushing.dispatchEvent(new Event('change'));
-
-    expect(runtime.controller.settings.rushingCounts).toBe(true);
-  });
-
   it('empties what describes material the program writes, once a score is on the stand', async () => {
     // Which of the two is being read is a fact rather than a mode, so
     // nobody declares it: open a score and the settings that write
@@ -306,25 +285,14 @@ describe('the modes a run is played in', () => {
     const carrier = (id: string): HTMLElement =>
       element(id).closest('label, .control-group') as HTMLElement;
 
-    // Both hands are being read, so there is no other one to hear - and
-    // nothing of it to be ahead of either.
+    // Both hands are being read, so there is no other one to hear.
     expect(carrier('hear-other-hand').dataset['idle']).toBe('true');
     expect(carrier('hear-other-hand').getAttribute('title')).toContain('no other one');
-    expect(carrier('rushing-counts').dataset['idle']).toBe('true');
 
     element<HTMLButtonElement>('focus-hands').click();
 
     expect(carrier('hear-other-hand').dataset['idle']).toBeUndefined();
     expect(carrier('hear-other-hand').hasAttribute('title')).toBe(false);
-    // One question at a time: a hand has been chosen, but the other one is
-    // still silent, so there is still nothing to be early against.
-    expect(carrier('rushing-counts').dataset['idle']).toBe('true');
-
-    const hear = element<HTMLInputElement>('hear-other-hand');
-    hear.checked = true;
-    hear.dispatchEvent(new Event('change'));
-
-    expect(carrier('rushing-counts').dataset['idle']).toBeUndefined();
   });
 
   it('offers the music to hear where only the rhythm is read, both hands of it', async () => {
@@ -338,13 +306,6 @@ describe('the modes a run is played in', () => {
 
     expect([runtime.controller.settings.rhythmOnly, runtime.controller.settings.handStaff]).toEqual([true, null]);
     expect(carrier('hear-other-hand').dataset['idle']).toBeUndefined();
-    expect(carrier('rushing-counts').dataset['idle']).toBe('true');
-
-    const hear = element<HTMLInputElement>('hear-other-hand');
-    hear.checked = true;
-    hear.dispatchEvent(new Event('change'));
-
-    expect(carrier('rushing-counts').dataset['idle']).toBeUndefined();
   });
 
   it('asks each mode in one place: its square, and no box in the settings', async () => {

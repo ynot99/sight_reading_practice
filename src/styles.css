@@ -1089,7 +1089,7 @@ textarea {
  * Where every press of a run landed against the beat.
  *
  * The strip is the whole of the window the run was judged in, so its edges are
- * the reader's own tolerance and its middle is the beat. What is read off it is
+ * the most a press may miss by and its middle is the beat. What is read off it is
  * the *shape*: the marks are translucent, so where several presses landed
  * together the line goes dark, and a clump to one side of the middle is the
  * thing two numbers could never say.

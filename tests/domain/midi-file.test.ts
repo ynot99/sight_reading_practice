@@ -3,6 +3,8 @@ import {
   barsAreHeardIn,
   damperIsDown,
   takeWithTheDynamicFrom,
+  takeWithTheDynamicHeldTo,
+  theDynamicsHeldIn,
   takeWithTheKeyFrom,
   takeWithTheLoudnessWritten,
   theVelocityOfTheLevel,
@@ -988,6 +990,8 @@ describe('an empty bar put in before another', () => {
       { kind: 'key', atMs: 4_000, fifths: 1, scale: 'major' },
       { kind: 'dynamic', atMs: 5_000, level: 'f' },
       { kind: 'section', atMs: 4_000, name: 'B' },
+      // A dynamic held to that bar line is held to where the bar goes.
+      { kind: 'dynamicHeld', atMs: 4_000 },
     ];
     // Asked anywhere in the third bar: before it.
     const { events: moved, beats } = thePlayingWithABarInserted(events, click(0, 500, 2), 5_200);
@@ -1001,7 +1005,7 @@ describe('an empty bar put in before another', () => {
     expect(where('noteOn')).toEqual(['0 60', '3500 62', '3800 64', '5999.6 67']);
     expect(where('noteOff')).toEqual(['1 60', '4000 62', '6200 64', '6400 67']);
     expect(where('sustain')).toEqual(['4000 0', '6000 1']);
-    expect([...where('key'), ...where('dynamic'), ...where('section')]).toEqual(['6000', '7000', '6000']);
+    expect([...where('key'), ...where('dynamic'), ...where('dynamicHeld'), ...where('section')]).toEqual(['6000', '7000', '6000', '6000']);
     // Four bars of four now, the third the one put in.
     expect(beats.slice(0, 17).map((beat) => `${String(beat.atMs)}:${String(beat.beat)}`)).toEqual(
       Array.from({ length: 17 }, (_, at) => `${String(at * 500)}:${String(at % 4)}`),
@@ -1101,8 +1105,46 @@ describe('a dynamic reached gradually from the one before', () => {
     ]);
   });
 
+  it('is on its way only from where the one before it is held to, which stays with that one when it is changed', () => {
+    const notes = [0, 1_000, 2_000, 2_500, 3_000].flatMap((atMs) => follower(atMs));
+    const swelling = takeWithTheDynamicFrom(takeWithTheDynamicFrom(notes, 0, 'p'), 3_000, 'f', true);
+    const halfway = (from: 'p' | 'mp'): number => (DYNAMIC_VELOCITY[from] + DYNAMIC_VELOCITY.f) / 2;
+    const { p, mp, f } = DYNAMIC_VELOCITY;
+
+    const held = takeWithTheDynamicHeldTo(swelling, 2_000);
+    expect(struck(held)).toEqual([p, p, p, halfway('p'), f]);
+    expect(theDynamicsHeldIn(held)).toEqual([{ atMs: 2_000, level: 'p' }]);
+    // No step back to piano where it was held, once the music before it is louder.
+    const louder = takeWithTheDynamicFrom(held, 0, 'mp');
+    expect(struck(louder)).toEqual([mp, mp, mp, halfway('mp'), f]);
+    expect(theDynamicsHeldIn(louder)).toEqual([{ atMs: 2_000, level: 'mp' }]);
+    // Held twice on the way, from the last; and again where it was, the once.
+    expect(struck(takeWithTheDynamicHeldTo(takeWithTheDynamicHeldTo(held, 1_000), 2_000))).toEqual(struck(held));
+    expect(theDynamicsHeldIn(takeWithTheDynamicHeldTo(held, 2_000))).toHaveLength(1);
+    // Held past the one it is on its way to, that one is held, and nothing before it is changed.
+    expect(struck(takeWithTheDynamicHeldTo(swelling, 4_000))).toEqual(struck(swelling));
+    // Held right to it: the step it would be at once.
+    expect(struck([...swelling, { kind: 'dynamicHeld', atMs: 3_000 }])).toEqual([p, p, p, p, f]);
+    // Asked to be in the dynamic it is in, and no more, the hold is taken away.
+    expect(takeWithTheDynamicFrom(held, 2_000, 'p')).toEqual(swelling);
+  });
+
+  it('takes the place of a dynamic marked where the one before is held to, and holds nothing with none before', () => {
+    const marked = takeWithTheDynamicFrom(takeWithTheDynamicFrom(follower(0), 0, 'p'), 1_000, 'mf');
+    const held = takeWithTheDynamicHeldTo(marked, 1_000);
+    expect(theDynamicsOf(held)).toEqual([{ atMs: 0, level: 'p' }]);
+    expect(theDynamicsHeldIn(held)).toEqual([{ atMs: 1_000, level: 'p' }]);
+    // And the other way: another dynamic there, and nothing held.
+    expect(takeWithTheDynamicFrom(held, 1_000, 'mf')).toEqual(marked);
+    expect(takeWithTheDynamicHeldTo(follower(0), 0)).toEqual(follower(0));
+    expect(theDynamicsHeldIn([{ kind: 'dynamicHeld', atMs: 0 }, { kind: 'dynamic', atMs: 500, level: 'f' }])).toEqual([]);
+  });
+
   it('is written to a file as a text saying so, and read back so', () => {
     const marked = takeWithTheDynamicFrom(takeWithTheDynamicFrom([...follower(0), ...follower(2_000)], 0, 'p'), 2_000, 'f', true);
+    const held = readMidiFile(writeMidiFile(takeWithTheDynamicHeldTo(marked, 1_000), { beats: click(0, 500, 4) }));
+    // Where it is held to, and not a title of the piece, as another text is.
+    expect([held.dynamicsHeld, held.dynamics.length, held.title]).toEqual([[2 * BEAT], 2, null]);
     expect(readMidiFile(writeMidiFile(marked, { beats: click(0, 500, 4) })).dynamics).toEqual([
       { atTicks: 0, level: 'p' },
       { atTicks: 4 * BEAT, level: 'f', gradually: true },

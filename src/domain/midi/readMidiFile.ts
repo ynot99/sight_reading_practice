@@ -1,4 +1,4 @@
-import { damperIsDown, theDynamicATextSays, type Hand } from './MidiFile.js';
+import { damperIsDown, TEXT_OF_A_DYNAMIC_HELD, theDynamicATextSays, type Hand } from './MidiFile.js';
 import type { DynamicLevel } from '../model/Exercise.js';
 import { DomainError } from '../../shared/errors.js';
 
@@ -48,6 +48,8 @@ export interface MidiFileDocument {
     readonly hand?: Hand;
     readonly gradually?: true;
   }[];
+  /** Where the file holds the dynamic before to, in its own ticks: see `TEXT_OF_A_DYNAMIC_HELD`. */
+  readonly dynamicsHeld: readonly number[];
   /**
    * Where the file begins a part of the piece, in its own ticks, by the name
    * of its marker - Verse, Chorus, B - in time order, each once however many
@@ -188,6 +190,7 @@ interface TrackResult {
   readonly keys: { readonly atTicks: number; readonly fifths: number; readonly minor: boolean }[];
   readonly tempos: { readonly atTicks: number; readonly microsecondsPerQuarter: number }[];
   readonly dynamics: { readonly atTicks: number; readonly level: DynamicLevel; readonly hand?: Hand; readonly gradually?: true }[];
+  readonly dynamicsHeld: number[];
   readonly sections: { readonly atTicks: number; readonly name: string }[];
   name: string | null;
   /** Its track name, apart from any other text: a file's title may be either. */
@@ -233,6 +236,7 @@ function readTrack(bytes: Bytes, length: number, track: number): TrackResult {
     keys: [],
     tempos: [],
     dynamics: [],
+    dynamicsHeld: [],
     sections: [],
     name: null,
     trackName: null,
@@ -306,6 +310,8 @@ function readTrack(bytes: Bytes, length: number, track: number): TrackResult {
           ...(dynamic.hand === null ? {} : { hand: dynamic.hand }),
           ...(dynamic.gradually ? { gradually: true } : {}),
         });
+      } else if (type === 0x01 && decodeText(data) === TEXT_OF_A_DYNAMIC_HELD) {
+        result.dynamicsHeld.push(at);
       } else if (type === 0x06 && decodeText(data) !== '') {
         // A marker: a part of the piece begun here, by its name.
         result.sections.push({ atTicks: at, name: decodeText(data) });
@@ -421,6 +427,7 @@ export function readMidiFile(data: Uint8Array): MidiFileDocument {
   const keys: { atTicks: number; fifths: number; minor: boolean }[] = [];
   const tempos: { atTicks: number; microsecondsPerQuarter: number }[] = [];
   const dynamics: { atTicks: number; level: DynamicLevel; hand?: Hand; gradually?: true }[] = [];
+  const dynamicsHeld: number[] = [];
   const sections: { atTicks: number; name: string }[] = [];
   let title: string | null = null;
   const trackNames: (string | null)[] = [];
@@ -447,6 +454,7 @@ export function readMidiFile(data: Uint8Array): MidiFileDocument {
     keys.push(...read.keys);
     tempos.push(...read.tempos);
     dynamics.push(...read.dynamics);
+    dynamicsHeld.push(...read.dynamicsHeld);
     for (const section of read.sections) {
       if (!sections.some((each) => each.atTicks === section.atTicks && each.name === section.name)) {
         sections.push(section);
@@ -497,6 +505,7 @@ export function readMidiFile(data: Uint8Array): MidiFileDocument {
       tempoBpm: Math.round(MICROSECONDS_PER_MINUTE / lasts),
     })),
     dynamics: theChangesOfEachHand(dynamics.sort((one, other) => one.atTicks - other.atTicks)),
+    dynamicsHeld: dynamicsHeld.sort((one, other) => one - other),
     sections: sections.sort((one, other) => one.atTicks - other.atTicks),
     title,
     trackNames,

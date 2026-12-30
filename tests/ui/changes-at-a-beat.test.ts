@@ -6,7 +6,8 @@ import {
   theClipboardTextOfTheChange,
 } from '../../src/application/session/RunRoll.js';
 import { Duration } from '../../src/domain/model/Duration.js';
-import { theKeyChangesOf } from '../../src/domain/midi/MidiFile.js';
+import { DYNAMIC_VELOCITY } from '../../src/domain/model/Exercise.js';
+import { theKeyChangesOf, type MidiFileEvent } from '../../src/domain/midi/MidiFile.js';
 import { createRig, tapTheDrawing, element, headAt, editTheSketch, onAFreshPage } from '../support/theView.js';
 
 onAFreshPage();
@@ -916,17 +917,16 @@ describe('the flags over the ruler', () => {
 
       // Nothing marked before the first beat to come from: at once, and dimmed saying why.
       ask(100);
-      expect([reached.value, [...reached.options].map((option) => option.label)]).toEqual(['', ['at once', 'gradually']]);
+      expect([reached.value, [...reached.options].map((option) => option.label)]).toEqual(['at once', ['at once', 'gradually']]);
       expect(idle()).toEqual([true, 'Nothing is marked before this beat to come from gradually: the dynamic is reached at once']);
       choose('p');
       reached.value = 'gradually';
       yes();
       expect(marked()).toEqual(['0 p']);
-      // On the third bar, in piano already: nothing to reach; forte chosen, gradually from it.
+      // On the third bar, in piano already: no change, and undoing undoes the piano before it.
       ask(4_200);
-      expect(idle()).toEqual([true, 'The music is in p already: there is nothing to reach gradually']);
-      // Asked for all the same, nothing: no change, and undoing undoes the piano before it.
-      reached.value = 'gradually';
+      expect([reached.value, [...reached.options].map((option) => option.label)]).toEqual(['at once', ['already', 'held to here']]);
+      expect(idle()[0]).toBe(false);
       yes();
       key({ key: 'z', code: 'KeyZ', ctrlKey: true });
       expect(marked()).toEqual([]);
@@ -945,11 +945,11 @@ describe('the flags over the ruler', () => {
       expect([dynamic.value, reached.value]).toEqual(['f', 'gradually']);
       element<HTMLButtonElement>('roll-mark-no').click();
       ask(6_200);
-      expect([dynamic.value, reached.value]).toEqual(['f', '']);
+      expect([dynamic.value, reached.value]).toEqual(['f', 'at once']);
       element<HTMLButtonElement>('roll-mark-no').click();
       // Only how it is reached changed is a change, put back as one.
       ask(4_200);
-      reached.value = '';
+      reached.value = 'at once';
       yes();
       expect(marks()).toEqual(['1: C major 4/4 ♩=120 p', '3: f']);
       key({ key: 'z', code: 'KeyZ', ctrlKey: true });
@@ -993,6 +993,144 @@ describe('the flags over the ruler', () => {
         [0, 0, 'crescendo', 2, 0],
         [2, 2, 'diminuendo', 3, 2],
       ]);
+    } finally {
+      Reflect.deleteProperty(window.navigator, 'clipboard');
+    }
+  });
+
+  it('holds the dynamic before to a beat, for the next to be reached gradually from there: said on a flag, copied, and taken away as one', async () => {
+    const { view, sketches, clock } = createRig();
+    await view.initialize();
+    const sketch = sketches.begin(
+      {
+        events: [
+          { kind: 'dynamic', atMs: 0, level: 'p' },
+          ...Array.from({ length: 16 }, (_, at): MidiFileEvent[] => [
+            ...(at === 12 ? [{ kind: 'dynamic' as const, atMs: 6_000, level: 'f' as const, gradually: true as const }] : []),
+            { kind: 'noteOn', atMs: at * 500, midi: 60, velocity: 0.5, loudness: { level: null, shade: 0 } },
+            { kind: 'noteOff', atMs: at * 500 + 400, midi: 60 },
+          ]).flat(),
+        ],
+        beats: [0, 500].map((atMs, beat) => ({ atMs, beat, beatsInBar: 4 })),
+      },
+      'Holding',
+      1,
+    );
+    const written: string[] = [];
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (text: string): Promise<void> => {
+          written.push(text);
+          return Promise.resolve();
+        },
+        readText: (): Promise<string> => Promise.resolve(written.at(-1) ?? ''),
+      },
+    });
+    try {
+      element<HTMLButtonElement>('focus-scores').click();
+      element<HTMLButtonElement>('scores-show-sketches').click();
+      await editTheSketch();
+      const zoom = Number(element<HTMLInputElement>('roll-zoom').value);
+      const body = element('roll-body');
+      const dynamic = element<HTMLSelectElement>('roll-mark-dynamic');
+      const reached = element<HTMLSelectElement>('roll-mark-reached');
+      const remove = element<HTMLButtonElement>('roll-mark-remove');
+      const events = (): readonly MidiFileEvent[] => sketches.find(sketch.id)?.events ?? [];
+      const marks = (): string[] => (view.rollScene?.marks ?? []).map((each) => `${each.after}: ${each.says}`);
+      const heldTo = (): number[] => events().flatMap((event) => (event.kind === 'dynamicHeld' ? [event.atMs] : []));
+      const softest = DYNAMIC_VELOCITY.p;
+      /** The notes louder than piano, by when they are struck. */
+      const louder = (): number[] => events().flatMap((event) => (event.kind === 'noteOn' && event.velocity > softest + 0.001 ? [event.atMs] : []));
+      const across = (ms: number): number =>
+        (ms / 1000) * zoom - (Number.parseFloat(body.querySelector<HTMLElement>('.roll__head')?.style.getPropertyValue('--roll-x') ?? '0') || 0);
+      const putTheCursorOn = (ms: number): void => {
+        clock.advance(1_000);
+        tapTheDrawing({ pointerType: 'mouse', button: 0, clientX: across(ms), clientY: 20 });
+      };
+      const ask = (ms: number): void => {
+        putTheCursorOn(ms);
+        element<HTMLButtonElement>('roll-mark').click();
+      };
+      const choose = (level: string): void => {
+        dynamic.value = level;
+        dynamic.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const yes = (): void => {
+        element<HTMLButtonElement>('roll-mark-yes').click();
+      };
+      const key = (init: KeyboardEventInit): void => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      };
+
+      // On its way from the beginning, until piano is held to the third bar.
+      expect(louder()[0]).toBe(500);
+      ask(4_200);
+      expect([dynamic.value, reached.value, remove.hidden]).toEqual(['p', 'at once', true]);
+      reached.value = 'held';
+      yes();
+      expect([heldTo(), louder()[0]]).toEqual([[4_000], 4_500]);
+      expect(marks()).toEqual(['1: C major 4/4 ♩=120 p', '3: p', '4: < f']);
+
+      // Asked again it says so, and may be taken away; nothing changed, nothing is.
+      ask(4_200);
+      expect([dynamic.value, reached.value, remove.hidden]).toEqual(['p', 'held', false]);
+      // Another dynamic is not held, and the way it is reached is asked afresh; none is reached no way at all.
+      choose('mf');
+      expect([reached.value, [...reached.options].map((option) => option.label)]).toEqual(['at once', ['at once', 'gradually']]);
+      choose('');
+      expect([reached.dataset['idle'], reached.title]).toEqual(['true', 'With none marked here, the music stays in p']);
+      choose('p');
+      reached.value = 'held';
+      yes();
+      remove.click();
+      expect(heldTo()).toEqual([4_000]);
+      ask(4_200);
+      remove.click();
+      expect([heldTo(), louder()[0]]).toEqual([[], 500]);
+      key({ key: 'z', code: 'KeyZ', ctrlKey: true });
+      expect(heldTo()).toEqual([4_000]);
+      // The key alone changed on its beat, it is held there still.
+      ask(4_200);
+      element<HTMLSelectElement>('roll-mark-key').value = '7';
+      yes();
+      expect([heldTo(), marks()[1]]).toEqual([[4_000], '3: G major p']);
+      key({ key: 'z', code: 'KeyZ', ctrlKey: true });
+
+      // Its flag cut, and pasted a bar earlier: the dynamic there is held, whichever it is.
+      const flag = [...body.querySelectorAll<HTMLElement>('.roll__mark')].find((each) => each.textContent === '3 p');
+      const init = { bubbles: true, cancelable: true, pointerId: 84, pointerType: 'mouse', button: 0 };
+      flag?.dispatchEvent(new PointerEvent('pointerdown', init));
+      body.dispatchEvent(new PointerEvent('pointerup', init));
+      key({ key: 'x', code: 'KeyX', ctrlKey: true });
+      expect((JSON.parse(written.at(-1) ?? '{}') as { change?: object }).change).toEqual({ held: true });
+      expect(heldTo()).toEqual([]);
+      const paste = (ms: number): void => {
+        putTheCursorOn(ms);
+        const pasted = new Event('paste', { bubbles: true, cancelable: true });
+        Object.defineProperty(pasted, 'clipboardData', {
+          value: { getData: (type: string): string => (type === 'text/plain' ? (written.at(-1) ?? '') : '') },
+        });
+        document.body.dispatchEvent(pasted);
+      };
+      paste(2_200);
+      expect([heldTo(), louder()[0]]).toEqual([[2_000], 2_500]);
+      // On the first beat there is none before to hold: the one marked there stays.
+      paste(100);
+      expect([heldTo(), marks()[0]]).toEqual([[2_000], '1: C major 4/4 ♩=120 p']);
+      // A key pasted where it is held leaves it held.
+      written.push(theClipboardTextOfTheChange({ key: { fifths: 1, scale: 'major' } }));
+      paste(2_200);
+      expect([heldTo(), marks()[1]]).toEqual([[2_000], '2: G major p']);
+      // Forte reached gradually, pasted into forte, is no change: undoing undoes the key.
+      written.push(theClipboardTextOfTheChange({ dynamic: 'f', gradually: true }));
+      paste(7_200);
+      key({ key: 'z', code: 'KeyZ', ctrlKey: true });
+      expect(marks()).toEqual(['1: C major 4/4 ♩=120 p', '2: p', '4: < f']);
+      // Pasted where another dynamic is marked, in its place: there is nothing left to grow to.
+      written.push(theClipboardTextOfTheChange({ held: true }));
+      paste(6_200);
+      expect([heldTo(), louder()]).toEqual([[2_000, 6_000], []]);
     } finally {
       Reflect.deleteProperty(window.navigator, 'clipboard');
     }

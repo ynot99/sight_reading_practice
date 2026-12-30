@@ -9,8 +9,10 @@ import {
   theKeyOfTheMusicAt,
   theClickInAnotherMetre,
   takeWithTheDynamicFrom,
+  takeWithTheDynamicHeldTo,
   thePlayingWithABarInserted,
   theDynamicAt,
+  theDynamicsHeldIn,
   theDynamicsOf,
   theSectionAt,
   takeWithTheSectionAt,
@@ -32,20 +34,35 @@ import type { AppView } from './AppView.js';
 import { DYNAMICS_OFFERED, FASTEST_SKETCH_BPM, SKETCH_METRES, SLOWEST_SKETCH_BPM } from './sketchChoices.js';
 
 /**
- * The dynamic marked on a moment, and whether reached gradually, as a change
- * copied says one: none where the moment is marked in the one before it.
+ * How the dynamic a beat is in is come to: another at once, another
+ * gradually, or the one before held as far as the beat, for the next to be
+ * reached gradually from there. A beat only in the one before says at once.
  */
-function theDynamicMarkedAt(events: readonly MidiFileEvent[], atMs: number): { readonly dynamic?: DynamicLevel; readonly gradually?: true } {
+type HowTheDynamicIsReached = 'at once' | 'gradually' | 'held';
+
+/**
+ * The dynamic marked on a moment and how it is reached, as a change copied
+ * says it: none where the moment is only in the one before it.
+ */
+function theDynamicMarkedAt(events: readonly MidiFileEvent[], atMs: number): Pick<ChangeCopied, 'dynamic' | 'gradually' | 'held'> {
   const here = theDynamicAt(events, atMs);
+  const reached = howTheDynamicIsReachedAt(events, atMs);
+  if (reached === 'held') {
+    return { held: true };
+  }
   if (here === null || here === theDynamicAt(events, atMs - 1)) {
     return {};
   }
-  return { dynamic: here, ...(theDynamicReachedGraduallyAt(events, atMs) ? { gradually: true } : {}) };
+  return { dynamic: here, ...(reached === 'gradually' ? { gradually: true } : {}) };
 }
 
-/** Whether the dynamic marked on a moment is reached gradually from the one before. */
-function theDynamicReachedGraduallyAt(events: readonly MidiFileEvent[], atMs: number): boolean {
-  return theDynamicsOf(events).some((dynamic) => Math.abs(dynamic.atMs - atMs) < 1 && dynamic.gradually === true);
+/** How the dynamic at a moment is come to, by what is marked on it. */
+function howTheDynamicIsReachedAt(events: readonly MidiFileEvent[], atMs: number): HowTheDynamicIsReached {
+  const marked = theDynamicsOf(events).find((dynamic) => Math.abs(dynamic.atMs - atMs) < 1);
+  if (marked !== undefined) {
+    return marked.gradually === true ? 'gradually' : 'at once';
+  }
+  return theDynamicsHeldIn(events).some((held) => Math.abs(held.atMs - atMs) < 1) ? 'held' : 'at once';
 }
 
 /** Where a beat is, as a change on it is named: "bar 3", or "bar 3, beat 2" inside the bar. */
@@ -97,8 +114,7 @@ export class ChangesAtABeat {
   private dynamicAskedAbout: {
     readonly here: DynamicLevel | null;
     readonly before: DynamicLevel | null;
-    /** Whether the one marked on the beat is reached gradually. */
-    readonly graduallyHere: boolean;
+    readonly reached: HowTheDynamicIsReached;
   } | null = null;
   /** The flag over the ruler chosen to be changed or taken away, by its moment on the run's own clock, or none. */
   markChosenAtMs: number | null = null;
@@ -157,13 +173,12 @@ export class ChangesAtABeat {
     sayTheKeyIn(this.host.el.rollMarkKey, this.host.el.rollMarkScale, keyHere);
     const dynamicHere = theDynamicAt(stored.events, bar.atMs);
     const dynamicBefore = theDynamicAt(stored.events, bar.atMs - 1);
-    const graduallyHere = theDynamicReachedGraduallyAt(stored.events, bar.atMs);
-    this.dynamicAskedAbout = { here: dynamicHere, before: dynamicBefore, graduallyHere };
+    const reached = howTheDynamicIsReachedAt(stored.events, bar.atMs);
+    this.dynamicAskedAbout = { here: dynamicHere, before: dynamicBefore, reached };
     this.host.el.rollMarkDynamic.value = dynamicHere ?? '';
-    this.host.el.rollMarkReached.value = graduallyHere ? 'gradually' : '';
     this.sectionAskedAbout = theSectionAt(stored.events, bar.atMs);
     this.host.el.rollMarkSection.value = this.sectionAskedAbout;
-    this.sayWhetherTheDynamicIsReachedGradually();
+    this.offerHowTheDynamicIsReached(reached);
     const metre = `${String(bar.metre.beatsInBar)}/${String(bar.metre.beatType)}`;
     // A metre the list does not offer, as a score may be in, is offered as it is.
     if (![...this.host.el.rollMarkMetre.options].some((option) => option.value === metre)) {
@@ -190,7 +205,8 @@ export class ChangesAtABeat {
       ? `From ${thePlaceOfTheBeat(bar)}, until the next change. The score shows a key changed here from the next bar.`
       : `From ${thePlaceOfTheBeat(bar)}, until the next change`;
     // A dynamic is marked on any beat, the first too, which has nothing else to give back.
-    this.host.el.rollMarkRemove.hidden = !changesHere && dynamicHere === dynamicBefore && this.sectionAskedAbout === '';
+    this.host.el.rollMarkRemove.hidden =
+      !changesHere && dynamicHere === dynamicBefore && reached !== 'held' && this.sectionAskedAbout === '';
     // A sketch begins at the bar its first note is in, so a bar put before that one is not kept.
     sayWhetherIdle(
       this.host.el.rollMarkInsert,
@@ -262,20 +278,35 @@ export class ChangesAtABeat {
   }
 
   /**
-   * Dims the sheet's choice of how the dynamic is reached where it has
-   * nothing to come from gradually: no dynamic before the beat, or none
-   * chosen, or the same one, which is no change.
+   * Offers the ways the dynamic chosen can be reached, the one said chosen
+   * where it is among them: another than the one before, at once or gradually
+   * from it; the same, which the music is in already, held to the beat or
+   * not. Dimmed where there is nothing to choose: no dynamic before the beat,
+   * or none asked for.
    */
-  sayWhetherTheDynamicIsReachedGradually(): void {
+  private offerHowTheDynamicIsReached(reached: HowTheDynamicIsReached): void {
     const before = this.dynamicAskedAbout?.before ?? null;
     const chosen = this.theDynamicAskedFor();
+    const already = before !== null && chosen === before;
+    const ways: { value: HowTheDynamicIsReached; label: string }[] = already
+      ? [{ value: 'at once', label: 'already' }, { value: 'held', label: 'held to here' }]
+      : [{ value: 'at once', label: 'at once' }, { value: 'gradually', label: 'gradually' }];
+    fillSelect(this.host.el.rollMarkReached, ways, ways.some((way) => way.value === reached) ? reached : 'at once');
     const why =
       before === null
         ? 'Nothing is marked before this beat to come from gradually: the dynamic is reached at once'
-        : chosen === null || chosen === before
-          ? `The music is in ${before} already: there is nothing to reach gradually`
-          : `Whether ${chosen} is reached at once here, or gradually from ${before}`;
-    sayWhetherIdle(this.host.el.rollMarkReached, why, before === null || chosen === null || chosen === before);
+        : already
+          ? `The music is in ${before} already. Held to here, it stays ${before} as far as this beat, and the next dynamic, if reached gradually, is reached from here`
+          : chosen === null
+            ? `With none marked here, the music stays in ${before}`
+            : `Whether ${chosen} is reached at once here, or gradually from ${before}`;
+    sayWhetherIdle(this.host.el.rollMarkReached, why, before === null || chosen === null);
+  }
+
+  /** How the sheet says the dynamic is reached. */
+  private howTheDynamicIsAskedFor(): HowTheDynamicIsReached {
+    const said = this.host.el.rollMarkReached.value;
+    return said === 'gradually' || said === 'held' ? said : 'at once';
   }
 
   /** The dynamic the sheet's list says, or none. */
@@ -302,7 +333,7 @@ export class ChangesAtABeat {
         before.crotchetsPerMinute,
         keyBefore,
         dynamicBefore,
-        false,
+        'at once',
         '',
       );
     } else {
@@ -311,7 +342,7 @@ export class ChangesAtABeat {
         bar.crotchetsPerMinute,
         keyHere,
         dynamicBefore,
-        false,
+        'at once',
         '',
       );
     }
@@ -518,8 +549,15 @@ export class ChangesAtABeat {
       `${String(metre.beatsInBar)}/${String(metre.beatType)}`,
       change.crotchetsPerMinute ?? beat.crotchetsPerMinute,
       change.key ?? keyHere,
-      change.dynamic ?? this.dynamicAskedAbout?.here ?? null,
-      change.dynamic === undefined ? this.dynamicAskedAbout?.graduallyHere === true : change.gradually === true,
+      // Held, it is the dynamic before that is, whichever it is there.
+      change.dynamic ?? (change.held === true ? this.dynamicAskedAbout?.before : null) ?? this.dynamicAskedAbout?.here ?? null,
+      change.held === true
+        ? 'held'
+        : change.dynamic === undefined
+          ? (this.dynamicAskedAbout?.reached ?? 'at once')
+          : change.gradually === true
+            ? 'gradually'
+            : 'at once',
       // A section where the change copied begins one; otherwise the one here stays.
       change.section ?? this.sectionAskedAbout,
     );
@@ -539,14 +577,15 @@ export class ChangesAtABeat {
    * metre is counted from the first beat of the beat's bar. A pace past what
    * a metronome offers is held to it. No dynamic takes away the one marked
    * on the beat; one is reached gradually from the dynamic before it only
-   * where there is one, and another.
+   * where there is one, and another, and held to the beat only where it is
+   * the same.
    */
   changeFromTheBeatAsked(
     metre: string,
     crotchetsPerMinute: number,
     key: KeyOfTheMusic,
     dynamic: DynamicLevel | null,
-    gradually: boolean,
+    reached: HowTheDynamicIsReached,
     section: string,
   ): void {
     const bar = this.beatAskedAbout;
@@ -555,7 +594,7 @@ export class ChangesAtABeat {
     const keyHere = this.keyAskedAbout?.here ?? null;
     const dynamicHere = this.dynamicAskedAbout?.here ?? null;
     const dynamicBefore = this.dynamicAskedAbout?.before ?? null;
-    const graduallyHere = this.dynamicAskedAbout?.graduallyHere === true;
+    const reachedHere = this.dynamicAskedAbout?.reached ?? 'at once';
     this.dynamicAskedAbout = null;
     const showing = this.host.drawingShown.theOtherRollShowing;
     const sketch = showing?.sketch;
@@ -573,8 +612,10 @@ export class ChangesAtABeat {
     const metreChanges = beatsInBar !== bar.metre.beatsInBar || beatType !== bar.metre.beatType;
     const paceChanges = pace !== bar.crotchetsPerMinute;
     const keyChanges = key.fifths !== keyHere.fifths || key.scale !== keyHere.scale;
-    const reachedGradually = gradually && dynamic !== null && dynamicBefore !== null && dynamic !== dynamicBefore;
-    const dynamicChanges = dynamic !== dynamicHere || reachedGradually !== graduallyHere;
+    // Only the ways there are of reaching this one: see `offerHowTheDynamicIsReached`.
+    const theOther = dynamic === dynamicBefore ? 'held' : 'gradually';
+    const reachedSo = dynamic !== null && dynamicBefore !== null && reached === theOther ? reached : 'at once';
+    const dynamicChanges = dynamic !== dynamicHere || reachedSo !== reachedHere;
     const sectionChanges = section.trim() !== sectionHere;
     if (!metreChanges && !paceChanges && !keyChanges && !dynamicChanges && !sectionChanges) {
       return;
@@ -589,7 +630,10 @@ export class ChangesAtABeat {
       events = takeWithTheKeyFrom(events, this.host.musicDrawn.theKeyTheSketchBeginsIn(stored), bar.atMs, key);
     }
     if (dynamicChanges) {
-      events = takeWithTheDynamicFrom(events, bar.atMs, dynamic, reachedGradually);
+      events =
+        reachedSo === 'held'
+          ? takeWithTheDynamicHeldTo(events, bar.atMs)
+          : takeWithTheDynamicFrom(events, bar.atMs, dynamic, reachedSo === 'gradually');
     }
     if (sectionChanges) {
       events = takeWithTheSectionAt(events, bar.atMs, section);
@@ -640,17 +684,9 @@ export class ChangesAtABeat {
       [{ value: '', label: 'None' }, ...DYNAMICS_OFFERED.map((level) => ({ value: level, label: level }))],
       '',
     );
-    fillSelect(
-      this.host.el.rollMarkReached,
-      [
-        { value: '', label: 'at once' },
-        { value: 'gradually', label: 'gradually' },
-      ],
-      '',
-    );
-    // Whether there is anything to come from gradually depends on the dynamic chosen.
+    // The ways a dynamic can be reached depend on which is chosen.
     this.host.listen(this.host.el.rollMarkDynamic, 'change', () => {
-      this.sayWhetherTheDynamicIsReachedGradually();
+      this.offerHowTheDynamicIsReached(this.howTheDynamicIsAskedFor());
     });
     // Another scale names the tonics again, as that scale on each is spelt.
     this.host.listen(this.host.el.rollMarkScale, 'change', () => {
@@ -669,7 +705,7 @@ export class ChangesAtABeat {
         Number(this.host.el.rollMarkTempo.value),
         this.theKeyAskedFor(),
         this.theDynamicAskedFor(),
-        this.host.el.rollMarkReached.value === 'gradually',
+        this.howTheDynamicIsAskedFor(),
         this.host.el.rollMarkSection.value,
       );
     });
@@ -706,7 +742,7 @@ export class ChangesAtABeat {
           Number(this.host.el.rollMarkTempo.value),
           this.theKeyAskedFor(),
           this.theDynamicAskedFor(),
-          this.host.el.rollMarkReached.value === 'gradually',
+          this.howTheDynamicIsAskedFor(),
           this.host.el.rollMarkSection.value,
         );
       }

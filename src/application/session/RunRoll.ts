@@ -1153,9 +1153,9 @@ export function takeWithoutTheKeys(
  * there the music's before it; on the next, what begins is the bar after's.
  * A note struck in it goes, however long it rings past it; one held into
  * it from before is let go where it began. What it leaves in force stays in
- * force: the pedal as it stood at its end, and the last key, dynamic and
- * section begun in it, from where it was - unless the bar after begins with
- * one of its own. The bars after keep their metre and pace, which their
+ * force: the pedal as it stood at its end, and the last key, dynamic, hold
+ * of a dynamic and section begun in it, from where it was - unless the bar
+ * after begins with one of its own. The bars after keep their metre and pace, which their
  * beats carry.
  */
 export function thePlayingWithABarTakenOut(
@@ -1195,7 +1195,7 @@ export function thePlayingWithABarTakenOut(
   // Each kind of mark begun in it, its last, carried to where it began
   // unless the bar after begins with its own.
   const carried = new Set<number>();
-  for (const kind of ['key', 'dynamic', 'section'] as const) {
+  for (const kind of ['key', 'dynamic', 'dynamicHeld', 'section'] as const) {
     const last = theLastIn((event) => event.kind === kind && inIt(event));
     const its = events.some((event) => event.kind === kind && Math.abs(event.atMs - untilMs) <= SAME_MOMENT_MS);
     if (last >= 0 && !its) {
@@ -1647,6 +1647,8 @@ export interface ChangeCopied {
   readonly dynamic?: DynamicLevel;
   /** The dynamic reached gradually from the one before wherever it is pasted. */
   readonly gradually?: true;
+  /** The dynamic before it held as far as wherever it is pasted, whichever that is there: never with a dynamic of its own. */
+  readonly held?: true;
   /** The part of the piece begun there, by its name. */
   readonly section?: string;
 }
@@ -1666,7 +1668,7 @@ export function theClipboardTextOfTheChange(change: ChangeCopied): string {
  * whole: a key, a signature a key can have and a scale this program
  * knows; a metre, a whole number of beats in a bar and a beat a note's
  * value can be; a pace, some crotchets a minute; a dynamic, a level a
- * score marks; a section, a name.
+ * score marks, or the one before held; a section, a name.
  */
 export function theChangeOnTheClipboard(text: string): ChangeCopied | null {
   let read: unknown;
@@ -1685,6 +1687,7 @@ export function theChangeOnTheClipboard(text: string): ChangeCopied | null {
     readonly crotchetsPerMinute?: unknown;
     readonly dynamic?: unknown;
     readonly gradually?: unknown;
+    readonly held?: unknown;
     readonly section?: unknown;
   } | null;
   if (typeof change !== 'object' || change === null) {
@@ -1712,6 +1715,7 @@ export function theChangeOnTheClipboard(text: string): ChangeCopied | null {
     (pace !== undefined && !paceIsOne) ||
     (change.dynamic !== undefined && dynamic === undefined) ||
     (change.gradually !== undefined && (change.gradually !== true || dynamic === undefined)) ||
+    (change.held !== undefined && (change.held !== true || dynamic !== undefined)) ||
     (change.section !== undefined && section === '')
   ) {
     return null;
@@ -1722,6 +1726,7 @@ export function theChangeOnTheClipboard(text: string): ChangeCopied | null {
     ...(paceIsOne ? { crotchetsPerMinute: Number(pace) } : {}),
     ...(dynamic === undefined ? {} : { dynamic }),
     ...(change.gradually === true ? { gradually: true } : {}),
+    ...(change.held === true ? { held: true } : {}),
     ...(section === '' ? {} : { section }),
   };
   return Object.keys(copied).length === 0 ? null : copied;

@@ -62,6 +62,8 @@ export function pack(event: MidiFileEvent): Packed {
     case 'dynamic':
       // Reached gradually, one; at once, nought.
       return [4, Math.round(event.atMs), DYNAMIC_LEVELS.indexOf(event.level), event.gradually === true ? 1 : 0];
+    case 'dynamicHeld':
+      return [9, Math.round(event.atMs), 0, 0];
     case 'section':
       // Its name where a note's hand is, the one place a tuple has room for words.
       return [5, Math.round(event.atMs), 0, 0, event.name];
@@ -117,6 +119,8 @@ export function unpack(value: unknown): MidiFileEvent | null {
       const level = DYNAMIC_LEVELS[a];
       return level === undefined ? null : { kind: 'dynamic', atMs, level, ...(b === 1 ? { gradually: true } : {}) };
     }
+    case 9:
+      return { kind: 'dynamicHeld', atMs };
     case 5:
       return typeof hand === 'string' && hand.trim() !== '' ? { kind: 'section', atMs, name: hand.trim() } : null;
     default:

@@ -9,7 +9,7 @@ import { TimeSignature } from '../model/TimeSignature.js';
 import { beamedByTheBeat } from '../generation/beaming.js';
 import { splitIntoRests } from '../generation/RhythmFiller.js';
 import type { MidiFileDocument, MidiFileNote } from '../midi/readMidiFile.js';
-import { HANDS_SPLIT_AT_MIDI } from '../midi/MidiFile.js';
+import { HANDS_SPLIT_AT_MIDI, whereAHairpinOpens } from '../midi/MidiFile.js';
 import type { ImportWarning, ImportedScore } from './MusicXmlParser.js';
 
 export interface MidiImportOptions {
@@ -596,16 +596,22 @@ export function midiToExercise(
     .map((dynamic) => ({ ...dynamic, ticks: pull(dynamic.atTicks * scale) }))
     .filter((dynamic) => dynamic.ticks < (laid.bars[bars - 1]?.endTicks ?? 0));
   // One reached gradually is a hairpin from the dynamic over both before it,
-  // getting louder or quieter as that one is to this.
+  // or from where that one is held to, getting louder or quieter as that one
+  // is to this.
+  const held = document.dynamicsHeld.map((atTicks) => pull(atTicks * scale));
   const hairpins: DynamicHairpin[] = dynamics.flatMap((dynamic, at) => {
     const from = dynamics.slice(0, at).filter((each) => each.hand === undefined).pop();
-    if (dynamic.gradually !== true || dynamic.hand !== undefined || from === undefined || from.ticks >= dynamic.ticks) {
+    if (dynamic.gradually !== true || dynamic.hand !== undefined || from === undefined) {
+      return [];
+    }
+    const opensAt = whereAHairpinOpens(from.ticks, dynamic.ticks, held);
+    if (opensAt >= dynamic.ticks) {
       return [];
     }
     const until = placed(dynamic.ticks);
     return [
       {
-        ...placed(from.ticks),
+        ...placed(opensAt),
         kind: DYNAMIC_LEVELS.indexOf(dynamic.level) > DYNAMIC_LEVELS.indexOf(from.level) ? 'crescendo' : 'diminuendo',
         untilMeasureIndex: until.measureIndex,
         untilOffsetTicks: until.offsetTicks,

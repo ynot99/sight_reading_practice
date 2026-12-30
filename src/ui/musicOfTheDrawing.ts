@@ -5,6 +5,7 @@ import {
   theChangesOfTheClick,
   theKeyChangesOf,
   theKeyOfTheMusicAt,
+  theDynamicsHeldIn,
   theDynamicsOf,
   theSectionsOf,
   type KeyOfTheMusic,
@@ -93,12 +94,14 @@ export class MusicOfTheDrawing {
       ...theKeyChangesOf(stored.events),
     ];
     const dynamics = theDynamicsOf(stored.events);
+    const held = theDynamicsHeldIn(stored.events);
     const sections = theSectionsOf(stored.events);
     const moments = [
       ...new Set([
         ...clicked.map((change) => change.atMs),
         ...keys.map((key) => key.atMs),
         ...dynamics.map((dynamic) => dynamic.atMs),
+        ...held.map((dynamic) => dynamic.atMs),
         ...sections.map((section) => section.atMs),
       ]),
     ].sort((one, other) => one - other);
@@ -110,7 +113,8 @@ export class MusicOfTheDrawing {
       }
       const key = keys.find((each) => near(each.atMs, atMs));
       const change = clicked.find((each) => near(each.atMs, atMs));
-      const dynamic = dynamics.find((each) => near(each.atMs, atMs));
+      // One held to there says the level again, as a score does where a hairpin opens long after its dynamic.
+      const dynamic = dynamics.find((each) => near(each.atMs, atMs)) ?? held.find((each) => near(each.atMs, atMs));
       const section = sections.find((each) => near(each.atMs, atMs));
       marks.push({
         atMs,

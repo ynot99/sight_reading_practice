@@ -430,6 +430,26 @@ describe('turning a MIDI file into a page', () => {
     expect(handed.exercise.hairpins).toEqual([]);
   });
 
+  it('opens a hairpin where the dynamic before is held to, and no sooner is it heard', () => {
+    const { exercise } = pageOf([
+      ...note(60, 0, 8 * QUARTER_MS),
+      { kind: 'dynamic', atMs: 0, level: 'p' },
+      { kind: 'dynamicHeld', atMs: 4 * QUARTER_MS },
+      { kind: 'dynamic', atMs: 6 * QUARTER_MS, level: 'f', gradually: true },
+      // Held right to the one after: a step, and no hairpin of no length.
+      { kind: 'dynamicHeld', atMs: 7 * QUARTER_MS },
+      { kind: 'dynamic', atMs: 7 * QUARTER_MS, level: 'pp', gradually: true },
+    ]);
+    expect(exercise.hairpins.map((hairpin) => [hairpin.measureIndex, hairpin.offsetTicks, hairpin.kind, hairpin.untilMeasureIndex, hairpin.untilOffsetTicks])).toEqual([
+      [1, 0, 'crescendo', 1, 2 * Duration.QUARTER.ticks],
+    ]);
+    // The level is not printed again where it is held to.
+    expect(exercise.dynamicMarks.map((mark) => mark.level)).toEqual(['p', 'f', 'pp']);
+    expect(velocityAt(exercise, 0, 3 * Duration.QUARTER.ticks, 1)).toBe(DYNAMIC_VELOCITY.p);
+    expect(velocityAt(exercise, 1, Duration.QUARTER.ticks, 1)).toBeCloseTo((DYNAMIC_VELOCITY.p + DYNAMIC_VELOCITY.f) / 2, 9);
+    expect(() => validateExercise(exercise)).not.toThrow();
+  });
+
   it('fills the silence a performance leaves with rests', () => {
     const { exercise } = pageOf(note(60, 2 * QUARTER_MS, QUARTER_MS));
 

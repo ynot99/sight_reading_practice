@@ -56,6 +56,13 @@ export type MidiFileEvent =
       readonly gradually?: true;
     }
   /**
+   * The dynamic the music is in held as far as here: one after it reached
+   * gradually is on its way from here, not from where this one is marked. It
+   * says no level of its own, so it is still held where that one is changed
+   * to another, rather than becoming a step back to what it was.
+   */
+  | { readonly kind: 'dynamicHeld'; readonly atMs: number }
+  /**
    * A part of the piece beginning here, by the name the writer gave it - a
    * letter, A or B, or a word, Verse or Chorus - as far as the next. Nothing
    * a hand plays, kept among the events as a key is, to move with the music
@@ -561,9 +568,14 @@ export function theDynamicAt(events: readonly MidiFileEvent[], atMs: number): Dy
   return level;
 }
 
+/** What says how loud the music is written on a moment: a dynamic marked there, or the one before held as far as it. */
+function marksTheLoudnessAt(event: MidiFileEvent, atMs: number): boolean {
+  return (event.kind === 'dynamic' || event.kind === 'dynamicHeld') && Math.abs(event.atMs - atMs) <= SAME_MOMENT_MS;
+}
+
 /**
  * The music marked with a dynamic from a moment, as far as the next: one
- * already there replaced, none put where the music is in it already, and the
+ * already there, or held as far as there, replaced, none put where the music is in it already, and the
  * next taken away where it is the same - it changes nothing any more. With no
  * dynamic asked for, the one there is taken away, and the music is in the one
  * before.
@@ -574,8 +586,7 @@ export function takeWithTheDynamicFrom(
   level: DynamicLevel | null,
   gradually = false,
 ): readonly MidiFileEvent[] {
-  const here = (event: MidiFileEvent): boolean => event.kind === 'dynamic' && Math.abs(event.atMs - atMs) <= SAME_MOMENT_MS;
-  const kept = events.filter((event) => !here(event));
+  const kept = events.filter((event) => !marksTheLoudnessAt(event, atMs));
   const before = theDynamicAt(kept, atMs);
   const now = level ?? before;
   const next = kept.find((event) => event.kind === 'dynamic' && event.atMs > atMs);
@@ -585,6 +596,34 @@ export function takeWithTheDynamicFrom(
   }
   // Gradually only from a dynamic before it: with none, there is nothing to come from.
   return inTheOrderPlayed([...joined, { kind: 'dynamic', atMs, level, ...(gradually && before !== null ? { gradually: true } : {}) }]);
+}
+
+/**
+ * The music with the dynamic it is in held as far as a moment, for one after
+ * it to be reached gradually from there. A dynamic marked on the moment is
+ * taken away: it is the one before that is held. With none before there is
+ * nothing to hold.
+ */
+export function takeWithTheDynamicHeldTo(events: readonly MidiFileEvent[], atMs: number): readonly MidiFileEvent[] {
+  const kept = takeWithTheDynamicFrom(events, atMs, null);
+  return theDynamicAt(kept, atMs) === null ? kept : inTheOrderPlayed([...kept, { kind: 'dynamicHeld', atMs }]);
+}
+
+/** Where the music holds the dynamic it is in, and which that is, in time order: none before the first is marked. */
+export function theDynamicsHeldIn(events: readonly MidiFileEvent[]): readonly { readonly atMs: number; readonly level: DynamicLevel }[] {
+  return events.flatMap((event) => {
+    const level = event.kind === 'dynamicHeld' ? theDynamicAt(events, event.atMs) : null;
+    return level === null ? [] : [{ atMs: event.atMs, level }];
+  });
+}
+
+/**
+ * Where a dynamic reached gradually is begun to be reached from: where the
+ * one before it is marked, or the last place on the way that one is held to.
+ * In whatever the three are counted in - a take's milliseconds, a file's ticks.
+ */
+export function whereAHairpinOpens(from: number, until: number, held: readonly number[]): number {
+  return Math.max(from, ...held.filter((at) => at <= until));
 }
 
 /** The name of the section beginning at a moment, or nothing where none does. */
@@ -631,6 +670,9 @@ export function theDynamicsOf(
 export function theTextOfADynamic(level: DynamicLevel, hand: Hand | null = null, gradually = false): string {
   return `dynamic ${level}${hand === null ? '' : `, ${hand} hand`}${gradually ? ', gradually' : ''}`;
 }
+
+/** What a MIDI file says where the dynamic before is held to, as a text event like a dynamic's own. */
+export const TEXT_OF_A_DYNAMIC_HELD = 'dynamic held';
 
 /**
  * The dynamic a text event says, the hand it is for if one alone, and
@@ -720,7 +762,8 @@ export function theVelocityOfTheLevel(level: DynamicLevel, shade: number): numbe
 /**
  * How hard a note written at a level is struck: its own level, or the
  * dynamic it is in - and on the way to the next where that one is reached
- * gradually, as far along as the note is from the one before it to that one.
+ * gradually, as far along as the note is from where it is begun to be
+ * reached (`whereAHairpinOpens`) to that one.
  */
 function theVelocityWritten(events: readonly MidiFileEvent[], atMs: number, loudness: NoteLoudness): number {
   if (loudness.level !== null) {
@@ -734,7 +777,11 @@ function theVelocityWritten(events: readonly MidiFileEvent[], atMs: number, loud
   if (from === undefined || to?.gradually !== true) {
     return ground;
   }
-  return ground + (theVelocityOfTheLevel(to.level, loudness.shade) - ground) * ((atMs - from.atMs) / (to.atMs - from.atMs));
+  const held = events.flatMap((event) => (event.kind === 'dynamicHeld' ? [event.atMs] : []));
+  const opensAt = whereAHairpinOpens(from.atMs, to.atMs, held);
+  return atMs <= opensAt
+    ? ground
+    : ground + (theVelocityOfTheLevel(to.level, loudness.shade) - ground) * ((atMs - opensAt) / (to.atMs - opensAt));
 }
 
 /** The level a note written at one is at: its own, or the dynamic it is in, or the unmarked one. */
@@ -916,6 +963,7 @@ export function beginsSomething(event: MidiFileEvent): boolean {
     (event.kind === 'drumLoop' && event.edge === 'from') ||
     event.kind === 'key' ||
     event.kind === 'dynamic' ||
+    event.kind === 'dynamicHeld' ||
     event.kind === 'section' ||
     (event.kind === 'sustain' && damperIsDown(event.value))
   );
@@ -1043,6 +1091,7 @@ function orderAt(event: MidiFileEvent): number {
   switch (event.kind) {
     case 'key':
     case 'dynamic':
+    case 'dynamicHeld':
     case 'section':
       return -1;
     case 'noteOff':
@@ -1301,12 +1350,15 @@ function theTrack(
         track.push(...keyMark({ fifths: event.fifths, minor: SCALES[event.scale].minor }));
         break;
       case 'dynamic':
+      case 'dynamicHeld':
       case 'dynamicOfAHand': {
         const text = [
           ...new TextEncoder().encode(
-            event.kind === 'dynamic'
-              ? theTextOfADynamic(event.level, null, event.gradually === true)
-              : theTextOfADynamic(event.level, event.hand),
+            event.kind === 'dynamicHeld'
+              ? TEXT_OF_A_DYNAMIC_HELD
+              : event.kind === 'dynamic'
+                ? theTextOfADynamic(event.level, null, event.gradually === true)
+                : theTextOfADynamic(event.level, event.hand),
           ),
         ];
         track.push(0xff, 0x01, ...variableLength(text.length), ...text);

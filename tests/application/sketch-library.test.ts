@@ -440,6 +440,12 @@ describe('the sketches being written', () => {
     expect((sketchAsKept(swelling)['events'] as unknown[]).slice(-1)).toEqual([[4, 3_000, 8, 1]]);
     next.load();
     expect(next.find(swelling.id)?.events).toEqual(gradually);
+    // And where the one before is held to on the way: only where, the level being that one's.
+    const held: MidiFileEvent[] = [...gradually.slice(0, -1), { kind: 'dynamicHeld', atMs: 2_500 }, ...gradually.slice(-1)];
+    const holding = library.begin({ events: held, beats: THREE }, 'Holding', 1);
+    expect((sketchAsKept(holding)['events'] as unknown[]).slice(-2, -1)).toEqual([[9, 2_500, 0, 0]]);
+    next.load();
+    expect(next.find(holding.id)?.events).toEqual(held);
     store.write({ version: 1, sketches: [{ ...sketchAsKept(sketch), events: [...kept.slice(0, -2), [4, 2_000, 11, 0], [4, 2_000, -1, 0]] }] });
     next.load();
     expect(next.find(sketch.id)?.events).toEqual(PLAYED);

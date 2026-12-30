@@ -1798,6 +1798,7 @@ describe('changing a recording', () => {
       { crotchetsPerMinute: 1 },
       { dynamic: 'pp' as const },
       { dynamic: 'f' as const, gradually: true as const },
+      { held: true as const },
       { section: 'Chorus' },
     ]) {
       expect(theChangeOnTheClipboard(theClipboardTextOfTheChange(part))).toEqual(part);
@@ -1836,6 +1837,10 @@ describe('changing a recording', () => {
       { gradually: true },
       { dynamic: 'f', gradually: 1 },
       { dynamic: 'f', gradually: false },
+      // Held, only the one before, and only said so.
+      { dynamic: 'f', held: true },
+      { held: false },
+      { held: 1 },
       // A section, only by a name.
       { section: '' },
       { section: '   ' },
@@ -2334,6 +2339,8 @@ describe('a bar taken out', () => {
           return `${String(event.atMs)} key ${String(event.fifths)}`;
         case 'dynamic':
           return `${String(event.atMs)} ${event.level}`;
+        case 'dynamicHeld':
+          return `${String(event.atMs)} held`;
         case 'section':
           return `${String(event.atMs)} [${event.name}]`;
         case 'drumOn':
@@ -2409,6 +2416,10 @@ describe('a bar taken out', () => {
         { kind: 'section', atMs: 2_000, name: 'B' },
       ]),
     ).toEqual(['2000 [B]', '2000 key 2', '2000 f']);
+    // A dynamic held into it is held to where it was, for what is reached gradually after it; to its end, to the bar after's beginning.
+    const swelling: MidiFileEvent[] = [{ kind: 'dynamic', atMs: 0, level: 'p' }, { kind: 'dynamic', atMs: 5_000, level: 'f', gradually: true }];
+    expect(out([...swelling, { kind: 'dynamicHeld', atMs: 3_000 }])).toEqual(['0 p', '2000 held', '3000 f']);
+    expect(out([...swelling, { kind: 'dynamicHeld', atMs: 4_000 }])).toEqual(['0 p', '2000 held', '3000 f']);
     // The bar after beginning with its own: that one, and nothing carried.
     expect(
       out([

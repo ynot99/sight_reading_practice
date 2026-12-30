@@ -228,9 +228,8 @@ describe('the modes a run is played in', () => {
 
     expect(runtime.controller.settings.cursorWhileRunning).toBe(false);
     expect(square.getAttribute('aria-pressed')).toBe('true');
-    // Untouched, both of them.
+    // Untouched.
     expect(runtime.controller.settings.cursorWhileListening).toBe(true);
-    expect(runtime.controller.settings.cursorAtRest).toBe(true);
 
     square.click();
 
@@ -239,19 +238,16 @@ describe('the modes a run is played in', () => {
   });
 
   it('reads the squares back from the settings, however they were set', async () => {
-    // One answer, two ways of asking it: a mode set from the drawer has to
-    // show on the square, or the two would disagree about the same thing.
+    // The square answers the setting and not the press that wrote it: another
+    // square may write it, and a visit begins with what the last one kept.
     const { view, runtime } = createRig();
     await view.initialize();
     const blind = element('modes-grid').querySelector('[data-mode="blind"]');
     expect(blind?.getAttribute('aria-pressed')).toBe('false');
 
-    // Set from the drawer, where the same thing is called "notes disappear".
-    const veil = element<HTMLSelectElement>('read-ahead');
-    veil.value = '1';
-    veil.dispatchEvent(new Event('change'));
+    runtime.controller.updateSettings({ blind: true });
+    view.syncControlsFromSettings();
 
-    expect(runtime.controller.settings.readAheadSteps).toBe(1);
     expect(blind?.getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -318,10 +314,10 @@ describe('the modes a run is played in', () => {
     // Nor the size of the keyboard: an exercise is written for the range its
     // level asks, and whether the instrument has those keys is the reader's
     // to know.
-    for (const id of ['survival', 'rhythm-only', 'stop-at-mistake', 'cursor-running', 'keyboard']) {
+    for (const id of ['survival', 'rhythm-only', 'stop-at-mistake', 'cursor-running', 'read-ahead', 'keyboard']) {
       expect({ id, there: document.getElementById(id) !== null }).toEqual({ id, there: false });
     }
-    for (const mode of ['survival', 'rhythm', 'strict', 'cursor']) {
+    for (const mode of ['survival', 'rhythm', 'strict', 'cursor', 'blind']) {
       expect(element('modes-grid').querySelector(`[data-mode="${mode}"]`)).not.toBeNull();
     }
   });
@@ -337,12 +333,9 @@ describe('the modes a run is played in', () => {
     runtime.controller.updateSettings({ modeId: FLOW_MODE_ID });
     element<HTMLButtonElement>('focus-modes').click();
     expect(element('score-modes').hidden).toBe(true);
+    const square = (mode: string): HTMLButtonElement => element('modes-grid').querySelector(`[data-mode="${mode}"]`) as HTMLButtonElement;
 
-    // Set from the drawer rather than from the square, because the corner
-    // answers the setting and not the button that happened to write it.
-    const veil = element<HTMLSelectElement>('read-ahead');
-    veil.value = '1';
-    veil.dispatchEvent(new Event('change'));
+    square('blind').click();
 
     const marks = () => [...element('score-modes').querySelectorAll('[data-mode]')];
     expect(element('score-modes').hidden).toBe(false);
@@ -353,8 +346,7 @@ describe('the modes a run is played in', () => {
     expect(marks()[0]?.getAttribute('title')).toBe('Blind');
     expect(element('score-modes').getAttribute('aria-label')).toContain('Blind');
 
-    element<HTMLButtonElement>('focus-modes').click();
-    (element('modes-grid').querySelector('[data-mode="survival"]') as HTMLButtonElement).click();
+    square('survival').click();
 
     expect(marks().map((mark) => mark.getAttribute('data-mode'))).toEqual([
       'survival',
@@ -363,11 +355,10 @@ describe('the modes a run is played in', () => {
 
     // And nothing on is nothing said, rather than an empty strip of
     // furniture standing over the music.
-    (element('modes-grid').querySelector('[data-mode="survival"]') as HTMLButtonElement).click();
-    veil.value = 'off';
-    veil.dispatchEvent(new Event('change'));
+    square('survival').click();
+    square('blind').click();
 
-    expect(runtime.controller.settings.readAheadSteps).toBeNull();
+    expect(runtime.controller.settings.blind).toBe(false);
     expect(element('score-modes').hidden).toBe(true);
   });
 

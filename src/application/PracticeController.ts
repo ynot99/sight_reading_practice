@@ -509,8 +509,7 @@ export class PracticeController {
 
     if (
       changes.cursorWhileRunning !== undefined ||
-      changes.cursorWhileListening !== undefined ||
-      changes.cursorAtRest !== undefined
+      changes.cursorWhileListening !== undefined
     ) {
       this.applyCursorVisibility();
     }
@@ -570,10 +569,8 @@ export class PracticeController {
       this.replay.drawAgain();
     }
 
-    // Any of these changes what the run will ask for, or whether saying so
-    // is wanted at all.
+    // Any of these changes what the run will ask for.
     if (
-      changes.dimUnplayed !== undefined ||
       changes.handStaff !== undefined ||
       changes.rangeFromBar !== undefined ||
       changes.rangeToBar !== undefined
@@ -593,10 +590,9 @@ export class PracticeController {
       this.ruleTheLane();
     }
 
-    if (changes.readAheadSteps !== undefined) {
+    if (changes.blind !== undefined) {
       // Re-drawn from where the run actually is rather than left as it was:
-      // moving the veil nearer must give the notes back, not only further
-      // away take more.
+      // turned off, it must give the notes back.
       this.repaintFade();
     }
 
@@ -1915,8 +1911,6 @@ export class PracticeController {
     // nothing is redrawn and nothing is scrolled to.
 
     this.sessionSubscriptions.push(
-      // A step is dimmed the moment it is done with, whether it was played
-      // well, badly or not at all: the page empties as the music passes.
       session.events.on('stepCompleted', ({ result, atMs }) => {
         this.readerReaches(result.index, result.status, atMs);
         this.questions.judge(result);
@@ -1933,9 +1927,6 @@ export class PracticeController {
         // even a note taken early is marked once the beat before it is over.
         this.heldMarks = this.heldMarks.map((mark) => ({ ...mark, settled: true }));
         this.markTheBeatMissed(result);
-        if (this.playedUnder.readAheadSteps !== null) {
-          this.fadeThrough(result.index);
-        }
         this.survival.settle(result);
       }),
     );
@@ -2061,7 +2052,7 @@ export class PracticeController {
         timeTheStart('first step entered');
         this.deps.cursor.moveTo(step.index);
         timeTheStart('first step: cursor moved');
-        this.fadeAhead(step.index);
+        this.drawTheVeil(step.index);
         timeTheStart('first step: veil caught up');
         // A new step is nobody's fault yet.
         this.forgetTheTrouble();
@@ -2342,18 +2333,13 @@ export class PracticeController {
   }
 
   /**
-   * Draws the veil for a cursor now sitting at `stepIndex`.
-   *
-   * A lead of 0 reaches only as far as the step before, which is what "dim
-   * what is done" means; each step further takes the note under the fingers
-   * and then the one after it.
+   * Draws the veil for a cursor now sitting at `stepIndex`: over the note
+   * under the fingers and all before it.
    */
-  private fadeAhead(stepIndex: number): void {
-    const lead = this.playedUnder.readAheadSteps;
-    if (lead === null) {
-      return;
+  private drawTheVeil(stepIndex: number): void {
+    if (this.playedUnder.blind) {
+      this.fadeThrough(stepIndex);
     }
-    this.fadeThrough(stepIndex + lead - 1);
   }
 
   /**
@@ -2361,12 +2347,12 @@ export class PracticeController {
    *
    * Here rather than in the view because the two halves of the answer are
    * both the controller's: which hand is being read, and which steps the
-   * passage comes to. The view knows the setting; this knows the music.
+   * passage comes to.
    */
   private applyDimming(): void {
     // Music answered by name has no run to ask for anything, so nothing of
     // it is the other hand's or outside the passage.
-    if (!this.currentSettings.dimUnplayed || this.timeline === null || this.isAnsweredByName) {
+    if (this.timeline === null || this.isAnsweredByName) {
       this.deps.fade.dimUnplayed(null);
       return;
     }
@@ -2385,7 +2371,7 @@ export class PracticeController {
     this.fadedThrough = -1;
     const stepIndex = this.currentSession?.currentStep?.index;
     if (stepIndex !== undefined) {
-      this.fadeAhead(stepIndex);
+      this.drawTheVeil(stepIndex);
     }
   }
 
@@ -2480,7 +2466,7 @@ export class PracticeController {
           // gives the tempo. Heard, the question is the count-in.
           countInBars: playedBack.inTime === 'throughout' ? Math.max(1, settings.countInBars) : 0,
           survival: false,
-          readAheadSteps: null,
+          blind: false,
           rhythmOnly: playedBack.inTime !== false,
           stopAtAMistake: false,
           cursorWhileRunning: true,
@@ -3092,7 +3078,9 @@ export class PracticeController {
   }
 
   /**
-   * Which of the three answers is the one being asked now.
+   * Which of the answers is the one being asked now. With nothing playing it
+   * is there whatever was asked for: it is where the run stopped, and where
+   * the next one begins.
    *
    * A held playback is still a playback and a paused run is still a run: the
    * reader means to pick both up, and what the marker is for does not change
@@ -3106,7 +3094,7 @@ export class PracticeController {
     }
     const status = this.currentSession?.status;
     const running = status === 'running' || status === 'counting-in' || status === 'paused';
-    return running ? this.playedUnder.cursorWhileRunning : this.currentSettings.cursorAtRest;
+    return !running || this.playedUnder.cursorWhileRunning;
   }
 
   /** Whether the marker is on show for whatever is happening now. */

@@ -2280,27 +2280,9 @@
           </div>
 
           <div class="control-group" data-pane="reading">
-            <label for="read-ahead">Notes disappear</label>
-            <select id="read-ahead"></select>
-            <p id="read-ahead-description" class="hint"></p>
-          </div>
-
-          <div class="control-group" data-pane="reading">
             <label for="preview">Look before playing: <output id="preview-value">0</output> s</label>
             <input id="preview" type="range" min="0" max="20" step="1" value="0" />
             <p class="hint">A scan the run starts itself after, so the look is deliberate.</p>
-          </div>
-
-          <!--
-            The marker while the reader plays is the No cursor square in
-            Modes, and only there: a square and a box here were two editors of
-            one setting. Here is the one at rest, which is how a reader sees
-            where they stopped; the one during a playback is under Sound &
-            playback.
-          -->
-          <div class="control-group control-group--checks" data-pane="reading">
-            <label><input id="cursor-rest" type="checkbox" checked /> Cursor when nothing is playing</label>
-            <label><input id="dim-unplayed" type="checkbox" checked /> Dim what this run will not ask for</label>
           </div>
 
           <!-- Judging: what counts, and as what. -->

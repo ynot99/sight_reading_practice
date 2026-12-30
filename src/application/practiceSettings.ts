@@ -288,18 +288,16 @@ export interface PracticeSettings {
    */
   readonly previewSeconds: number;
   /**
-   * Whether the marker is drawn, asked three times over.
+   * Whether the marker is drawn, asked twice over.
    *
    * One flag could not hold this. A reader may want no marker at all while
    * *they* are playing - it is a crutch, and reading without it is the point
    * - and still want one while the machine plays the passage back, where
-   * following along is most of the value. And a third answer for when
-   * nothing is happening at all, which is how they see where they stopped.
-   * The three are independent because the reader's reasons for them are.
+   * following along is most of the value. With nothing playing it is always
+   * there: it is where they stopped, and where the next run begins.
    */
   readonly cursorWhileRunning: boolean;
   readonly cursorWhileListening: boolean;
-  readonly cursorAtRest: boolean;
   /**
    * Whether the score is read by turning pages instead of by scrolling.
    *
@@ -366,18 +364,12 @@ export interface PracticeSettings {
    */
   readonly stopAtAMistake: boolean;
   /**
-   * Where the veil sits relative to the cursor, in steps, or `null` for none.
+   * Whether the note under the reader's fingers is off the page by the time
+   * they reach it, so it must already have been read. A square of Modes.
    *
-   * One axis, because dimming what is behind and hiding what is under your
-   * fingers are the same act at different distances - only the distance says
-   * whether the page is being tidied or the reader is being made to look
-   * ahead.
-   *
-   * - `0` dims a step once it is done with. Declutter; nothing is demanded.
-   * - `1` takes the step you are on, so it must already have been read.
-   * - `2` takes the one after it as well.
+   * What is coming is never hidden: that would teach reading late.
    */
-  readonly readAheadSteps: number | null;
+  readonly blind: boolean;
   /** Note size on the page, as a multiplier. */
   readonly zoom: number;
   /**
@@ -390,16 +382,6 @@ export interface PracticeSettings {
    * begin, and reaching back, is most of what starting costs.
    */
   readonly immediateStart: boolean;
-  /**
-   * Dim the music this run will not ask for.
-   *
-   * The hand that is not being read, and the bars outside the chosen
-   * passage. Both are still worth having on the page - the neighbours say
-   * what the passage is a passage *of*, and the other hand says what this one
-   * is playing against - so they are dimmed rather than taken away, and less
-   * than a note already played, which goes altogether.
-   */
-  readonly dimUnplayed: boolean;
   /**
    * How the pages are turned, where the score is read as pages at all.
    *
@@ -567,7 +549,6 @@ export function theSettingsToBeginWith(preset: ExercisePreset, modeId: string): 
     previewSeconds: 0,
     cursorWhileRunning: true,
     cursorWhileListening: true,
-    cursorAtRest: true,
     pagedScore: true,
     theme: 'system',
     darkSystemTheme: 'dark',
@@ -575,10 +556,9 @@ export function theSettingsToBeginWith(preset: ExercisePreset, modeId: string): 
     playedNotes: 'live',
     survival: false,
     stopAtAMistake: false,
-    readAheadSteps: null,
+    blind: false,
     zoom: 0.85,
     immediateStart: false,
-    dimUnplayed: true,
     pageTurns: 'preview',
     rhythmRuler: 'off',
     // A new exercise, which is what opening this has always done.

@@ -1192,7 +1192,7 @@ describe('syncing with the drive', () => {
       await vi.advanceTimersByTimeAsync(2_000);
       // Any change the drive has not had, and not one that holds a run back.
       rig.runtime.controller.updateSettings({
-        dimUnplayed: !rig.runtime.controller.settings.dimUnplayed,
+        showRepeatNumbers: !rig.runtime.controller.settings.showRepeatNumbers,
       });
       await vi.advanceTimersByTimeAsync(SYNC_AFTER_QUIET_MS - 1_000);
       element<HTMLButtonElement>('focus-play').click();

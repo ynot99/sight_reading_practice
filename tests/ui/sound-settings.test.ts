@@ -490,7 +490,7 @@ describe('the settings of what is heard', () => {
       const tempo = element<HTMLInputElement>('tempo');
       tempo.value = '128';
       tempo.dispatchEvent(new Event('change'));
-      const cursor = element<HTMLInputElement>('cursor-rest');
+      const cursor = element<HTMLInputElement>('cursor-listening');
       cursor.checked = false;
       cursor.dispatchEvent(new Event('change'));
       await Promise.resolve();
@@ -500,9 +500,9 @@ describe('the settings of what is heard', () => {
       await second.view.initialize();
 
       expect(second.runtime.controller.tempoBpm).toBe(128);
-      expect(second.runtime.controller.settings.cursorAtRest).toBe(false);
+      expect(second.runtime.controller.settings.cursorWhileListening).toBe(false);
       expect(element<HTMLInputElement>('tempo').value).toBe('128');
-      expect(element<HTMLInputElement>('cursor-rest').checked).toBe(false);
+      expect(element<HTMLInputElement>('cursor-listening').checked).toBe(false);
     });
 
     it('chooses when the piano samples are fetched, and remembers it', async () => {

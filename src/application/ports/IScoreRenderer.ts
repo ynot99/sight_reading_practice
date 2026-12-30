@@ -504,7 +504,7 @@ export interface IScoreFade {
    * dimmed less than a note already played, which goes altogether: this is
    * context, not litter.
    *
-   * `null` when nothing should be dimmed, which is the reader's own choice.
+   * `null` when nothing should be dimmed: no music, or music no run is of.
    */
   dimUnplayed(reading: ScoreReading | null): void;
   /**

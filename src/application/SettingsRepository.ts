@@ -348,21 +348,14 @@ function readClickWhen(value: unknown, stored: Record<string, unknown>): ClickWh
 }
 
 /**
- * The veil distance, accepting the checkbox this setting used to be.
- *
- * `fadePassedNotes: true` asked for exactly what `0` now means - dim a step
- * once it is done with - so an older device keeps the page it had.
+ * Whether the note being reached is off the page, accepting how far ahead
+ * notes went, which this setting used to be: `1` took that note and `2` the
+ * next as well. `0` took only notes already played, which asks nothing of the
+ * reader, and is off.
  */
-function readReadAhead(value: unknown, legacyFade: unknown): number | null | undefined {
-  if (value === null) {
-    return null;
-  }
-  const steps = readInteger(value, 0, 4);
-  if (steps !== undefined) {
-    return steps;
-  }
-  const faded = readBoolean(legacyFade);
-  return faded === undefined ? undefined : faded ? 0 : null;
+function readBlind(value: unknown, legacySteps: unknown): boolean | undefined {
+  const steps = readInteger(legacySteps, 0, 4);
+  return readBoolean(value) ?? (steps === undefined ? undefined : steps > 0);
 }
 
 /**
@@ -508,13 +501,12 @@ export function decodePracticeSettings(
     pitchClassOnly: readBoolean(value['pitchClassOnly']),
     rhythmOnly: readBoolean(value['rhythmOnly']),
     previewSeconds: readInteger(value['previewSeconds'], 0, 30),
-    // Three answers where there was one, and a visit that stored the one is
-    // read as having meant it for all three: the reader who had turned the
+    // Two answers where there was one, and a visit that stored the one is
+    // read as having meant it for both: the reader who had turned the
     // marker off gets it off, and gets to say where they want it back.
     cursorWhileRunning: readBoolean(value['cursorWhileRunning']) ?? readBoolean(value['showCursor']),
     cursorWhileListening:
       readBoolean(value['cursorWhileListening']) ?? readBoolean(value['showCursor']),
-    cursorAtRest: readBoolean(value['cursorAtRest']) ?? readBoolean(value['showCursor']),
     pagedScore: readBoolean(value['pagedScore']),
     theme: readTheme(value['theme']),
     darkSystemTheme: readDarkSystemTheme(value['darkSystemTheme']),
@@ -522,10 +514,9 @@ export function decodePracticeSettings(
     survival: readBoolean(value['survival']),
     offerToSync: readBoolean(value['offerToSync']),
     yourName: readName(value['yourName']),
-    readAheadSteps: readReadAhead(value['readAheadSteps'], value['fadePassedNotes']),
+    blind: readBlind(value['blind'], value['readAheadSteps']),
     zoom: readNumber(value['zoom'], 0.3, 3),
     immediateStart: readBoolean(value['immediateStart']),
-    dimUnplayed: readBoolean(value['dimUnplayed']),
     pageTurns: readPageTurns(value['pageTurns'], value['previewNextPage']),
     rhythmRuler: readRuler(value['rhythmRuler']),
     whatOpens: readWhatOpens(value['whatOpens']),
@@ -586,7 +577,6 @@ export function encodePracticeSettings(settings: PracticeSettings): Record<strin
     previewSeconds: settings.previewSeconds,
     cursorWhileRunning: settings.cursorWhileRunning,
     cursorWhileListening: settings.cursorWhileListening,
-    cursorAtRest: settings.cursorAtRest,
     pagedScore: settings.pagedScore,
     theme: settings.theme,
     darkSystemTheme: settings.darkSystemTheme,
@@ -594,10 +584,9 @@ export function encodePracticeSettings(settings: PracticeSettings): Record<strin
     survival: settings.survival,
     offerToSync: settings.offerToSync,
     yourName: settings.yourName,
-    readAheadSteps: settings.readAheadSteps,
+    blind: settings.blind,
     zoom: settings.zoom,
     immediateStart: settings.immediateStart,
-    dimUnplayed: settings.dimUnplayed,
     pageTurns: settings.pageTurns,
     rhythmRuler: settings.rhythmRuler,
     whatOpens: settings.whatOpens,

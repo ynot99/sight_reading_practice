@@ -317,15 +317,14 @@ would be a switch that sometimes does nothing with no way of saying why.
 It governs both listening and practice, because they are the same question
 asked twice: which hand am I working on.
 
-**Dim what this run will not ask for** answers it on the page as well. The
+The page answers it as well, by **dimming what the run will not ask for**. The
 hand that is not being read and the bars outside the chosen passage are the
 same thing from the reader's side: notation still worth having there — the
 neighbours say what the passage is a passage *of*, and the other hand says
 what this one is playing against — but not what is being asked for now. So
 they are dimmed rather than taken away, and nothing like as far as a note
 already played, which goes altogether: one is behind you and finished with,
-the other is context and has to stay readable. It is a setting, and off means
-the page says nothing about it at all. Practising one hand is not practising half
+the other is context and has to stay readable. Practising one hand is not practising half
 the music — the page still shows both staves and the cursor still visits every
 step; only what is demanded narrows. In Wait mode the run walks past the steps
 that hand has nothing in — a held right hand while the left keeps moving is no
@@ -340,9 +339,9 @@ instead of arriving there — the cursor and the click are both at that step, so
 a roll finishing on the beat would put the lowest note, the one carrying the
 harmony, audibly early against both. The spread is capped at half the step, or
 the delay that sounds right at a walking tempo would run a five-note chord
-into the chord after it at speed. The cursor is shown for the performance whatever the reader
-set, since following along is most of the value — and put back the way they
-had it when the performance ends.
+into the chord after it at speed. The cursor is shown for the performance whether or not
+it is shown under the reader's own hands, since following along is most of the
+value; turned off for playbacks, it is off for them alone.
 
 ## The buttons, and what the page says
 
@@ -459,14 +458,6 @@ during the phase — the score is engraved the moment it is generated and sits
 there until you are ready. Keeping it back is what turns the number into the
 whole look, the way a scan before an audition is bounded by someone taking the
 music away again. Asking to hear it played counts as spending the look.
-
-**Blind mode** stops the panel spelling out the step that is due. Hiding the
-cursor alone never quite worked, because the notes were still written in
-letters beside the score and a reader who loses their place reads those instead
-of the stave. The whole row goes rather than its text: "Play now —" reads as
-*nothing is due*, and the count of notes left standing would still be half an
-answer. The note log stops naming the rest of an unfinished chord for the same
-reason.
 
 **Survival** is the game mode: a bar drains while the music runs and fills
 when you get a step right, and running out ends the run. It is deliberately
@@ -710,18 +701,15 @@ assumed, so zoom, engraving rules, or a different engraver cannot silently
 slide the marks off their notes. A test renders a real score and checks the
 marks land on the printed staff lines.
 
-**Notes disappear** empties the page as the music goes by, and *where* it
-empties is the setting. Once you have played them tidies up behind you and
-demands nothing. Moved forward, it stops being tidying: at *as I reach them*
-the note under your fingers is already gone, so it can only be played if it
-was read a step earlier, and one step further makes that two.
+**Blind**, a square of Modes, takes each note off the page as you reach it: the
+one under your fingers is already gone, so it can only be played if it was read
+a step earlier.
 
 Gone means gone, not faint. A notehead's *position* is the whole of what it
 says, and a ghost at a tenth of an opacity still says it plainly — reading a
 pale note off its line is no harder than reading a black one, so anything
-short of invisible makes the demanding settings a pretence. The staff, the
-bar lines and the spacing stay, so the page empties without shifting under
-the eye.
+short of invisible makes the demand a pretence. The staff, the bar lines and
+the spacing stay, so the page empties without shifting under the eye.
 
 A note leaves with everything the engraver drew for it — its stem, its ledger
 lines, and the beams joining it to its neighbours. Beams are the awkward part,
@@ -730,12 +718,9 @@ last note under it goes, since a beam that left with the note it starts on
 would strand the ones it is still holding together. Which notes stand under a
 beam is read off the page the engraver drew, not worked out again.
 
-That is one control rather than two, because dimming what is behind and
-hiding what is under the hands are the same act at different distances — only
-the distance decides whether the page is being decluttered or the reader is
-being made to look ahead. Reading ahead is the skill the whole exercise is
-for, which is also why the veil is never put in *front* of the reader: hiding
-what is coming would train the opposite. Off by default.
+Reading ahead is the skill the whole exercise is for, which is also why the
+veil is never put in *front* of the reader: hiding what is coming would train
+the opposite. Off by default.
 
 ## The piano sound
 
@@ -878,10 +863,11 @@ hearing, everything after a press came out that much late.
 
 ## The marker, and when it says something
 
-Whether the marker is drawn is three questions, not one: while you play, while
-the machine plays it back, and while nothing is running - a reader may want no
-marker at all under their own hands and still want one following a playback,
-and the third answer is how they see where they stopped.
+Whether the marker is drawn is two questions, not one: while you play, which is
+the No cursor square of Modes, and while the machine plays it back, which is a
+setting - a reader may want no marker at all under their own hands and still
+want one following a playback. While nothing is running it is always there: it
+is where you stopped, and where the next run begins.
 
 Where a run keeps failing at one step, the marker **reddens** - once for each
 wrong note played there, and back to itself when the music moves on. It comes

@@ -1123,7 +1123,7 @@ describe('what you played, drawn over the score', () => {
     // unstuck - only that he did. The marker is standing on the place.
     const { controller, renderer, midi } = createController(true, undefined, {
       playedNotes: 'hidden',
-      cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false,
+      cursorWhileRunning: false, cursorWhileListening: false,
     });
     await controller.loadNewExercise();
     const session = controller.start();
@@ -1142,7 +1142,7 @@ describe('what you played, drawn over the score', () => {
 
   it('forgets the trouble when the music moves on', async () => {
     const { controller, renderer, midi } = createController(true, undefined, {
-      cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false,
+      cursorWhileRunning: false, cursorWhileListening: false,
     });
     await controller.loadNewExercise();
     const session = controller.start();
@@ -1165,7 +1165,7 @@ describe('what you played, drawn over the score', () => {
     // what is left of it is the report and the marks. Both ways a run can end
     // come through the same place, so stopping one clears it too.
     const { controller, renderer, midi } = createController(true, undefined, {
-      cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false,
+      cursorWhileRunning: false, cursorWhileListening: false,
     });
     await controller.openScore(twoBarExercise());
     // A passage of one bar, so that the step he misses is the *last* one the
@@ -1204,8 +1204,6 @@ describe('what you played, drawn over the score', () => {
 
     expect(controller.session?.status).toBe('completed');
     expect(renderer.trouble).toBe(0);
-    // And the marker goes back to being put away, as the reader had it.
-    expect(renderer.cursor.visible).toBe(false);
   });
 
   it('says nothing in a mode that walks on without the reader', async () => {
@@ -1214,7 +1212,7 @@ describe('what you played, drawn over the score', () => {
     // marker would have it blink back at them on every slip.
     const { controller, renderer, midi, metronome } = createController(true, undefined, {
       modeId: FLOW_MODE_ID,
-      cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false,
+      cursorWhileRunning: false, cursorWhileListening: false,
     });
     await controller.loadNewExercise();
     const session = controller.start();
@@ -1969,139 +1967,64 @@ describe('what you played, drawn over the score', () => {
   });
 });
 
-describe('notes fading behind the reader', () => {
-  async function playFirstStep(): Promise<ReturnType<typeof createController>> {
+describe('the note under the fingers gone', () => {
+  async function startBlind(blind = true): Promise<ReturnType<typeof createController>> {
     const rig = createController(true);
-    rig.controller.updateSettings({ readAheadSteps: 0 });
+    rig.controller.updateSettings({ blind });
     await rig.controller.loadNewExercise();
-    const session = rig.controller.start();
-    const step = session?.currentStep;
-    if (step === undefined || step === null) {
-      throw new Error('expected a first step');
-    }
-    for (const note of step.expectedMidi) {
-      rig.midi.noteOn(note, 0);
-    }
+    rig.controller.start();
     return rig;
   }
 
-  it('dims a step the moment it is done with', async () => {
-    const { renderer } = await playFirstStep();
-    expect(renderer.faded.has(0)).toBe(true);
+  function playTheStep({ controller, midi }: ReturnType<typeof createController>): void {
+    for (const note of controller.session?.currentStep?.expectedMidi ?? []) {
+      midi.noteOn(note, 0);
+    }
+  }
+
+  it('takes the step being played, so it has to have been read already', async () => {
+    const { renderer } = await startBlind();
+
+    expect([...renderer.faded]).toEqual([0]);
   });
 
-  it('dims a step that went by unplayed just the same', async () => {
-    const rig = createController(true);
-    rig.controller.updateSettings({ readAheadSteps: 0 });
-    await rig.controller.loadNewExercise();
-    const session = rig.controller.start();
+  it('goes with the reader, the next step gone as they reach it', async () => {
+    const rig = await startBlind();
 
-    // Nothing is played; the run is simply abandoned at the first step.
-    session?.abort();
+    playTheStep(rig);
 
-    // The page empties as the music passes, however it was played.
-    expect(rig.renderer.faded.size).toBe(0);
+    expect([...rig.renderer.faded]).toEqual([0, 1]);
   });
 
   it('leaves the page alone unless asked', async () => {
-    const rig = createController(true);
-    await rig.controller.loadNewExercise();
-    const session = rig.controller.start();
-    const step = session?.currentStep;
-    if (step === undefined || step === null) {
-      throw new Error('expected a first step');
-    }
-    for (const note of step.expectedMidi) {
-      rig.midi.noteOn(note, 0);
-    }
+    const rig = await startBlind(false);
+
+    playTheStep(rig);
 
     expect(rig.renderer.faded.size).toBe(0);
   });
 
-  it('brings the notes back when the setting is switched off', async () => {
-    const rig = await playFirstStep();
+  it('gives the notes back when it is turned off, and takes them again up to where the run is', async () => {
+    const rig = await startBlind();
+    playTheStep(rig);
 
-    rig.controller.updateSettings({ readAheadSteps: null });
-
+    rig.controller.updateSettings({ blind: false });
     expect(rig.renderer.faded.size).toBe(0);
+
+    rig.controller.updateSettings({ blind: true });
+    expect([...rig.renderer.faded]).toEqual([0, 1]);
   });
 
   it('starts from a full page on every run and every exercise', async () => {
-    const rig = await playFirstStep();
-    expect(rig.renderer.faded.size).toBeGreaterThan(0);
+    const rig = await startBlind();
+    playTheStep(rig);
 
     rig.controller.start();
-    expect(rig.renderer.faded.size).toBe(0);
+    expect([...rig.renderer.faded]).toEqual([0]);
 
-    rig.renderer.fadePassed(0);
+    rig.renderer.fadePassed(3);
     await rig.controller.loadNewExercise();
     expect(rig.renderer.faded.size).toBe(0);
-  });
-});
-
-describe('the veil moved in front of the reader', () => {
-  async function startWith(readAheadSteps: number | null) {
-    const rig = createController(true);
-    rig.controller.updateSettings({ readAheadSteps });
-    await rig.controller.loadNewExercise();
-    rig.controller.start();
-    return rig;
-  }
-
-  it('leaves the step under the fingers alone when it is only tidying', async () => {
-    const { renderer } = await startWith(0);
-
-    // The distinction the whole setting turns on: dimming what is done never
-    // takes the note being played, so nothing is demanded of the reader.
-    expect(renderer.faded.has(0)).toBe(false);
-  });
-
-  it('takes the step being played, so it has to have been read already', async () => {
-    const { renderer } = await startWith(1);
-
-    expect(renderer.faded.has(0)).toBe(true);
-    expect(renderer.faded.has(1)).toBe(false);
-  });
-
-  it('takes the one after it as well at two steps', async () => {
-    const { renderer } = await startWith(2);
-
-    expect(renderer.faded.has(0)).toBe(true);
-    expect(renderer.faded.has(1)).toBe(true);
-    expect(renderer.faded.has(2)).toBe(false);
-  });
-
-  it('keeps the veil ahead as the cursor moves', async () => {
-    const rig = await startWith(1);
-    const session = rig.controller.session;
-    const step = session?.currentStep;
-    if (step === undefined || step === null) {
-      throw new Error('expected a first step');
-    }
-    for (const note of step.expectedMidi) {
-      rig.midi.noteOn(note, 0);
-    }
-
-    // The second step is now the one being played, and now the one gone.
-    expect(rig.renderer.faded.has(1)).toBe(true);
-    expect(rig.renderer.faded.has(2)).toBe(false);
-  });
-
-  it('gives the notes back when the veil is moved nearer mid-run', async () => {
-    const rig = await startWith(2);
-    expect(rig.renderer.faded.has(1)).toBe(true);
-
-    rig.controller.updateSettings({ readAheadSteps: 0 });
-
-    // Moving it away must take more; moving it nearer has to give back, or
-    // the reader can only ever make the page emptier.
-    expect(rig.renderer.faded.has(0)).toBe(false);
-    expect(rig.renderer.faded.has(1)).toBe(false);
-  });
-
-  it('hides nothing at all when it is switched off', async () => {
-    const { renderer } = await startWith(null);
-    expect(renderer.faded.size).toBe(0);
   });
 });
 
@@ -4204,21 +4127,24 @@ describe('cursor visibility', () => {
     expect(renderer.cursor.visible).toBe(true);
   });
 
-  it('hides the cursor as soon as the setting is turned off', async () => {
+  it('shows the marker with nothing playing, whatever was asked for while something is', async () => {
+    // It is where the last run stopped and where the next one begins, on this page and the one after it.
     const { controller, renderer } = createController();
+    controller.updateSettings({ cursorWhileRunning: false, cursorWhileListening: false });
+
+    await controller.loadNewExercise();
     await controller.loadNewExercise();
 
-    controller.updateSettings({ cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false });
-
-    expect(renderer.cursor.visible).toBe(false);
+    expect(renderer.cursor.visible).toBe(true);
   });
 
-  it('keeps it hidden across a new exercise', async () => {
-    const { controller, renderer } = createController();
-    controller.updateSettings({ cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false });
+  it('hides the marker of a run under way as soon as the setting is turned off', async () => {
+    const { controller, renderer } = createController(true);
+    await controller.loadNewExercise();
+    controller.start();
+    expect(renderer.cursor.visible).toBe(true);
 
-    await controller.loadNewExercise();
-    await controller.loadNewExercise();
+    controller.updateSettings({ cursorWhileRunning: false });
 
     expect(renderer.cursor.visible).toBe(false);
   });
@@ -4247,7 +4173,7 @@ describe('cursor visibility', () => {
 
   it('still follows the music while hidden', async () => {
     const { controller, renderer, midi } = createController(true);
-    controller.updateSettings({ cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false });
+    controller.updateSettings({ cursorWhileRunning: false, cursorWhileListening: false });
     await controller.loadNewExercise();
 
     const session = controller.start();
@@ -4271,10 +4197,11 @@ describe('cursor visibility', () => {
     controller.updateSettings({
       cursorWhileRunning: false,
       cursorWhileListening: true,
-      cursorAtRest: false,
     });
     await controller.loadNewExercise();
+    controller.start();
     expect(renderer.cursor.visible).toBe(false);
+    controller.stop();
 
     controller.listen();
     // Following along is most of the value of hearing it played.
@@ -4283,7 +4210,8 @@ describe('cursor visibility', () => {
     controller.stopListening();
 
     // A performance is not a decision about the rest of the page: it must not
-    // undo the aid the reader turned off everywhere else.
+    // undo the aid the reader turned off for their own runs.
+    controller.start();
     expect(renderer.cursor.visible).toBe(false);
   });
 
@@ -4379,7 +4307,7 @@ describe('cursor visibility', () => {
     // Which the machine used to overrule in two places: "hide the marker" was
     // a setting a playback simply ignored.
     const { controller, renderer } = createController(true);
-    controller.updateSettings({ cursorWhileListening: false, cursorAtRest: true });
+    controller.updateSettings({ cursorWhileListening: false });
     await controller.loadNewExercise();
     expect(renderer.cursor.visible).toBe(true);
 
@@ -4389,10 +4317,10 @@ describe('cursor visibility', () => {
   });
 
   it('takes it away for a run and gives it back at the end', async () => {
-    // The other half of the same wish, and what the third answer is for: no
-    // marker while reading, and one afterwards to see where it stopped.
+    // The other half of the same wish: no marker while reading, and one
+    // afterwards to see where it stopped.
     const { controller, renderer } = createController(true);
-    controller.updateSettings({ cursorWhileRunning: false, cursorAtRest: true });
+    controller.updateSettings({ cursorWhileRunning: false });
     await controller.loadNewExercise();
     expect(renderer.cursor.visible).toBe(true);
 
@@ -4408,7 +4336,6 @@ describe('cursor visibility', () => {
     controller.updateSettings({
       cursorWhileRunning: false,
       cursorWhileListening: true,
-      cursorAtRest: false,
     });
     await controller.loadNewExercise();
     controller.listen();
@@ -4419,9 +4346,6 @@ describe('cursor visibility', () => {
     await controller.reloadExercise();
 
     expect(renderer.cursor.visible).toBe(true);
-
-    controller.stopListening();
-    expect(renderer.cursor.visible).toBe(false);
   });
 
   it('ends a performance when the music it was of is replaced', async () => {
@@ -4452,7 +4376,8 @@ describe('cursor visibility', () => {
   it('leaves the cursor alone when there was nothing to stop', async () => {
     const { controller, renderer } = createController(true);
     await controller.loadNewExercise();
-    controller.updateSettings({ cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false });
+    controller.updateSettings({ cursorWhileRunning: false });
+    controller.start();
 
     controller.stopListening();
 
@@ -4460,11 +4385,13 @@ describe('cursor visibility', () => {
   });
 
   it('brings it back when the setting is turned on again', async () => {
-    const { controller, renderer } = createController();
+    const { controller, renderer } = createController(true);
     await controller.loadNewExercise();
-    controller.updateSettings({ cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false });
+    controller.updateSettings({ cursorWhileRunning: false });
+    controller.start();
+    expect(renderer.cursor.visible).toBe(false);
 
-    controller.updateSettings({ cursorWhileRunning: true, cursorWhileListening: true, cursorAtRest: true });
+    controller.updateSettings({ cursorWhileRunning: true });
 
     expect(renderer.cursor.visible).toBe(true);
   });
@@ -4502,11 +4429,12 @@ describe('cursor visibility', () => {
   });
 
   it('leaves visibility alone when other settings change', async () => {
-    const { controller, renderer } = createController();
+    const { controller, renderer } = createController(true);
     await controller.loadNewExercise();
-    controller.updateSettings({ cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false });
+    controller.updateSettings({ cursorWhileRunning: false });
+    controller.start();
 
-    controller.setTempoBpm(90);
+    controller.updateSettings({ zoom: 1.1 });
 
     expect(renderer.cursor.visible).toBe(false);
   });
@@ -5677,28 +5605,6 @@ describe('the last run that reached an end', () => {
       expect(renderer.reading?.from).toBeGreaterThan(0);
     });
 
-    it('says nothing at all when the reader has turned it off', async () => {
-      // Off means off: a page that dims nothing is what was asked for, and
-      // the renderer is told that rather than being told a reading it should
-      // then ignore.
-      const { controller, renderer } = createController(true);
-      await controller.loadNewExercise();
-      expect(renderer.reading).not.toBeNull();
-
-      controller.updateSettings({ dimUnplayed: false });
-
-      expect(renderer.reading).toBeNull();
-    });
-
-    it('starts saying it again when it is turned back on', async () => {
-      const { controller, renderer } = createController(true);
-      await controller.loadNewExercise();
-      controller.updateSettings({ dimUnplayed: false, handStaff: 1 });
-
-      controller.updateSettings({ dimUnplayed: true });
-
-      expect(renderer.reading?.staves).toEqual([1]);
-    });
   });
 
   describe('starting by playing the opening', () => {
@@ -6488,16 +6394,15 @@ describe('a run shown again on the page', () => {
     expect(renderer.cursor.position).toBe(0);
   });
 
-  it('shows the marker as a performance does, whatever it does at rest', async () => {
+  it('shows the marker as a performance does, and not as a run does', async () => {
     const { controller, renderer, roll } = await aRunPlayed();
-    controller.updateSettings({ cursorAtRest: false, cursorWhileListening: true });
-    expect(renderer.cursor.visible).toBe(false);
+    controller.updateSettings({ cursorWhileRunning: false, cursorWhileListening: true });
 
     controller.replay.begin(roll, { modeId: FLOW_MODE_ID, modes: [] });
 
     expect(renderer.cursor.visible).toBe(true);
 
-    controller.replay.end();
+    controller.updateSettings({ cursorWhileRunning: true, cursorWhileListening: false });
 
     expect(renderer.cursor.visible).toBe(false);
   });

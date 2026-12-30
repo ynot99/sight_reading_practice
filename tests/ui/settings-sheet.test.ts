@@ -131,7 +131,7 @@ describe('the sheet of the settings', () => {
     const ruler = element('rhythm-ruler').closest('.control-group');
     expect(element('ruler-strength').closest('.control-group')).toBe(ruler);
     expect(element('ruler-cursor').closest('.control-group')).toBe(ruler);
-    expect(inPane('reading')).toEqual(['show-played', 'read-ahead', 'preview', 'cursor-rest', 'dim-unplayed']);
+    expect(inPane('reading')).toEqual(['show-played', 'preview']);
     expect(inPane('judging')).toEqual([
       'pitch-class',
       'immediate-start',
@@ -306,12 +306,12 @@ describe('the sheet of the settings', () => {
         const rig = createRig();
         await rig.view.initialize();
 
-        search('cursor');
+        search('sound');
 
         const total = Number(count().split(' / ')[1]);
         expect(total).toBeGreaterThan(1);
         expect(highlights.get('settings-found')?.ranges).toHaveLength(total);
-        expect(highlights.get('settings-found-here')?.ranges[0]?.toString().toLowerCase()).toBe('cursor');
+        expect(highlights.get('settings-found-here')?.ranges[0]?.toString().toLowerCase()).toBe('sound');
       } finally {
         view.CSS = hadCss;
       }

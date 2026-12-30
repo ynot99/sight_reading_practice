@@ -22,7 +22,7 @@ function settings(overrides: Partial<PracticeSettings> = {}): PracticeSettings {
   return {
     modeId: FLOW_MODE_ID,
     survival: false,
-    readAheadSteps: null,
+    blind: false,
     rhythmOnly: false,
     stopAtAMistake: false,
     cursorWhileRunning: true,
@@ -39,7 +39,7 @@ function after(from: PracticeSettings, change: Partial<PracticeSettings>): Pract
 /** Every square on, which only a frame where the reader plays allows. */
 const EVERYTHING_ON = settings({
   survival: true,
-  readAheadSteps: 1,
+  blind: true,
   rhythmOnly: true,
   cursorWhileRunning: false,
 });

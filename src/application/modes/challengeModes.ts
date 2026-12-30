@@ -34,7 +34,7 @@ export function modeIsOn(mode: string, settings: PracticeSettings): boolean {
     case 'survival':
       return settings.survival;
     case 'blind':
-      return settings.readAheadSteps !== null && settings.readAheadSteps >= 1;
+      return settings.blind;
     case 'rhythm':
       return settings.rhythmOnly;
     case 'strict':
@@ -139,7 +139,7 @@ function squareSettings(mode: string, on: boolean): Partial<PracticeSettings> {
     case 'survival':
       return { survival: on };
     case 'blind':
-      return { readAheadSteps: on ? 1 : null };
+      return { blind: on };
     // Each of these empties the other, so each turns the other off - "one
     // wrong note ends the run" and "any note counts" cannot both be the
     // answer. His: both squares answer, rather than one of them refusing.

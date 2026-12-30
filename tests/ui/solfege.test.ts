@@ -789,7 +789,7 @@ describe('the Solfege rounds', () => {
     // back or answered by name, said this would be played by them.
     const { view, runtime } = createRig();
     await view.initialize();
-    runtime.controller.updateSettings({ modeId: LISTEN_MODE_ID, readAheadSteps: 1 });
+    runtime.controller.updateSettings({ modeId: LISTEN_MODE_ID, blind: true });
     const said = async (button: string, title: string): Promise<(string | boolean | undefined)[]> => {
       element<HTMLButtonElement>('focus-scores').click();
       element<HTMLButtonElement>('scores-show-solfege').click();
@@ -814,8 +814,8 @@ describe('the Solfege rounds', () => {
     ]);
     expect(await said('solfege-chords-by-ear', 'Chords by ear')).toEqual([true, true, 'true', 'Modes: this page is answered with the buttons above, not played']);
     // Changed while there, still nothing said of them.
-    runtime.controller.updateSettings({ readAheadSteps: null });
-    runtime.controller.updateSettings({ readAheadSteps: 1 });
+    runtime.controller.updateSettings({ blind: false });
+    runtime.controller.updateSettings({ blind: true });
     expect([element('focus-play-frame').hidden, element('score-modes').hidden]).toEqual([true, true]);
     // And back on music they play, said again.
     expect(await said('solfege-progressions-open', '')).toEqual([false, false, undefined, 'Modes']);

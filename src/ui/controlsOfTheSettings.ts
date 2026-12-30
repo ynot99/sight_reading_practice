@@ -213,29 +213,6 @@ const CLICK_DESCRIPTIONS: Readonly<Record<ClickPattern, string>> = {
  * act at different distances, so they are one control: two checkboxes would
  * let the reader ask for both and mean nothing by it.
  */
-const READ_AHEAD_CHOICES: readonly { readonly value: string; readonly label: string }[] = [
-  { value: 'off', label: 'Never' },
-  { value: '0', label: 'Once I have played them' },
-  { value: '1', label: 'As I reach them' },
-  { value: '2', label: 'One step before I reach them' },
-];
-
-const READ_AHEAD_DESCRIPTIONS: Readonly<Record<string, string>> = {
-  off: 'The whole page stays on screen.',
-  '0': 'The page empties behind you. Nothing is demanded; there is just less to look at.',
-  '1': 'The note under your fingers is already gone, so it has to have been read first.',
-  '2': 'Two steps of reading ahead. Harsh, and the fastest way to stop reading note by note.',
-};
-
-function readAheadValue(steps: number | null): string {
-  return steps === null ? 'off' : String(steps);
-}
-
-function parseReadAhead(value: string): number | null {
-  const steps = Number.parseInt(value, 10);
-  return Number.isFinite(steps) ? steps : null;
-}
-
 const THEME_LABELS: Readonly<Record<Theme, string>> = {
   system: 'System',
   light: 'Light',
@@ -451,11 +428,6 @@ export class ControlsOfTheSettings {
       this.host.runtime.controller.settings.playedNotes,
     );
     fillSelect(
-      this.host.el.readAhead,
-      READ_AHEAD_CHOICES.map((choice) => ({ value: choice.value, label: choice.label })),
-      readAheadValue(this.host.runtime.controller.settings.readAheadSteps),
-    );
-    fillSelect(
       this.host.el.key,
       COMMON_KEYS.map((key) => ({ value: keyValue(key), label: key.name })),
       keyValue(this.host.runtime.controller.settings.key),
@@ -541,11 +513,7 @@ export class ControlsOfTheSettings {
     this.host.doc.documentElement.dataset['theme'] = settings.theme;
     this.host.doc.documentElement.dataset['darkSystem'] = settings.darkSystemTheme;
     this.host.el.showPlayedDescription.textContent = PLAYED_NOTE_DESCRIPTIONS[settings.playedNotes];
-    this.host.el.readAhead.value = readAheadValue(settings.readAheadSteps);
-    this.host.el.readAheadDescription.textContent =
-      READ_AHEAD_DESCRIPTIONS[this.host.el.readAhead.value] ?? '';
     this.host.el.cursorListening.checked = settings.cursorWhileListening;
-    this.host.el.cursorRest.checked = settings.cursorAtRest;
     this.host.el.pagedScore.checked = settings.pagedScore;
     this.host.el.repeatNumbers.checked = settings.showRepeatNumbers;
     // The switch as well as the box, and from here: this is where every setting
@@ -562,7 +530,6 @@ export class ControlsOfTheSettings {
     this.host.el.offerToSync.checked = settings.offerToSync;
     this.host.el.yourName.value = settings.yourName;
     this.host.el.immediateStart.checked = settings.immediateStart;
-    this.host.el.dimUnplayed.checked = settings.dimUnplayed;
     this.host.el.clickSilences.value = settings.clickSilences;
     this.host.el.clickSilencesDescription.textContent =
       CLICK_SILENCE_DESCRIPTIONS[settings.clickSilences];
@@ -789,22 +756,8 @@ export class ControlsOfTheSettings {
       this.host.syncControlsFromSettings();
     });
 
-    this.host.listen(this.host.el.readAhead, 'change', () => {
-      controller.updateSettings({ readAheadSteps: parseReadAhead(this.host.el.readAhead.value) });
-      this.host.el.readAheadDescription.textContent = READ_AHEAD_DESCRIPTIONS[this.host.el.readAhead.value] ?? '';
-      // The veil is also a mode square, and one answer read in two places has
-      // to be written to both: set here and left alone, the square went on
-      // saying the opposite of what the setting said.
-      this.host.syncControlsFromSettings();
-    });
-
     this.host.listen(this.host.el.cursorListening, 'change', () => {
       controller.updateSettings({ cursorWhileListening: this.host.el.cursorListening.checked });
-      this.host.syncControlsFromSettings();
-    });
-
-    this.host.listen(this.host.el.cursorRest, 'change', () => {
-      controller.updateSettings({ cursorAtRest: this.host.el.cursorRest.checked });
       this.host.syncControlsFromSettings();
     });
 
@@ -826,10 +779,6 @@ export class ControlsOfTheSettings {
     this.host.listen(this.host.el.pagedScore, 'change', () => {
       controller.updateSettings({ pagedScore: this.host.el.pagedScore.checked });
       this.host.syncControlsFromSettings();
-    });
-
-    this.host.listen(this.host.el.dimUnplayed, 'change', () => {
-      controller.updateSettings({ dimUnplayed: this.host.el.dimUnplayed.checked });
     });
 
     this.host.listen(this.host.el.repeatNumbers, 'change', () => {

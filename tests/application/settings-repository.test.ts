@@ -47,17 +47,16 @@ const SETTINGS: PracticeSettings = {
   pitchClassOnly: true,
   rhythmOnly: true,
   previewSeconds: 8,
-  cursorWhileRunning: false, cursorWhileListening: false, cursorAtRest: false,
+  cursorWhileRunning: false, cursorWhileListening: false,
   pagedScore: true,
   theme: 'dark',
   darkSystemTheme: 'light-dark-dialogs',
   playedNotes: 'at-end',
   survival: true,
   offerToSync: true,
-  readAheadSteps: 2,
+  blind: true,
   zoom: 1.2,
   immediateStart: false,
-  dimUnplayed: true,
   pageTurns: 'manual',
   hearTheOtherHand: true,
   showRepeatNumbers: false,
@@ -338,6 +337,15 @@ describe('practice settings codec', () => {
     expect(decodePracticeSettings(42, KNOWN)).toEqual({});
     expect(decodePracticeSettings([], KNOWN)).toEqual({});
   });
+
+  it('reads how far ahead notes went as whether the one being reached is gone', () => {
+    const read = (kept: object): boolean | undefined => decodePracticeSettings(kept, KNOWN).blind;
+
+    // Gone once played asked nothing of the reader, and so is off.
+    expect([null, 0, 1, 2].map((readAheadSteps) => read({ readAheadSteps }))).toEqual([undefined, false, true, true]);
+    // And what is kept now is what is asked now.
+    expect(read({ blind: false, readAheadSteps: 2 })).toBe(false);
+  });
 });
 
 describe('audio settings codec', () => {
@@ -585,7 +593,7 @@ describe('settings shared between devices', () => {
     const changed = {
       modeId: 'mode.wait',
       survival: !SETTINGS.survival,
-      readAheadSteps: SETTINGS.readAheadSteps === null ? 1 : null,
+      blind: !SETTINGS.blind,
       rhythmOnly: !SETTINGS.rhythmOnly,
       stopAtAMistake: !SETTINGS.stopAtAMistake,
       cursorWhileRunning: !SETTINGS.cursorWhileRunning,

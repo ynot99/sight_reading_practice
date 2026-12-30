@@ -156,23 +156,6 @@ describe('the controls that are each one setting', () => {
     expect(frameButton('listen').querySelector('.frame__what')?.textContent).toContain('machine');
   });
 
-  it('hides the score cursor from the checkbox', async () => {
-    const { view, runtime, renderer } = createRig();
-    await view.initialize();
-    expect(renderer.cursor.visible).toBe(true);
-
-    const toggle = element<HTMLInputElement>('cursor-rest');
-    toggle.checked = false;
-    toggle.dispatchEvent(new Event('change'));
-
-    expect(runtime.controller.settings.cursorAtRest).toBe(false);
-    expect(renderer.cursor.visible).toBe(false);
-
-    toggle.checked = true;
-    toggle.dispatchEvent(new Event('change'));
-    expect(renderer.cursor.visible).toBe(true);
-  });
-
   describe('layout and score settings', () => {
     it('sets the bar count by typing as well as by dragging', async () => {
       const { view, runtime, renderer } = createRig();
@@ -451,41 +434,6 @@ describe('the controls that are each one setting', () => {
       expect(element('show-played-description').textContent).toContain('when you stop');
     });
 
-    it('sets where the notes disappear, and remembers it', async () => {
-      const store = new InMemorySettingsStore();
-      const first = createRig(undefined, store);
-      await first.view.initialize();
-      expect(first.runtime.controller.settings.readAheadSteps).toBeNull();
-
-      const select = element<HTMLSelectElement>('read-ahead');
-      select.value = '1';
-      select.dispatchEvent(new Event('change'));
-      expect(first.runtime.controller.settings.readAheadSteps).toBe(1);
-      expect(element('read-ahead-description').textContent).toContain('under your fingers');
-
-      mountRealMarkup();
-      const second = createRig(undefined, store);
-      await second.view.initialize();
-
-      expect(element<HTMLSelectElement>('read-ahead').value).toBe('1');
-      expect(second.runtime.controller.settings.readAheadSteps).toBe(1);
-    });
-
-    it('keeps "never" apart from "once I have played them"', async () => {
-      // Both are the quiet end of one scale, and 0 is not off.
-      const { view, runtime } = createRig();
-      await view.initialize();
-
-      const select = element<HTMLSelectElement>('read-ahead');
-      select.value = '0';
-      select.dispatchEvent(new Event('change'));
-      expect(runtime.controller.settings.readAheadSteps).toBe(0);
-
-      select.value = 'off';
-      select.dispatchEvent(new Event('change'));
-      expect(runtime.controller.settings.readAheadSteps).toBeNull();
-    });
-
     it('remembers the note size on this device', async () => {
       const store = new InMemorySettingsStore();
       const first = createRig(undefined, store);
@@ -502,29 +450,6 @@ describe('the controls that are each one setting', () => {
       expect(second.runtime.controller.settings.zoom).toBe(1.2);
       expect(element<HTMLInputElement>('zoom').value).toBe('120');
     });
-  });
-
-  it('shows and hides the cursor from the desk', async () => {
-    // It had a button in the drawer that moved whichever of the three
-    // applied at that moment, which is how it came to overwrite the square
-    // the reader had just set. Each of the three is asked for by name now.
-    const { view, runtime, renderer } = createRig();
-    await view.initialize();
-    const box = element<HTMLInputElement>('cursor-rest');
-    expect(box.checked).toBe(true);
-
-    box.checked = false;
-    box.dispatchEvent(new Event('change'));
-
-    expect(runtime.controller.settings.cursorAtRest).toBe(false);
-    expect(renderer.cursor.visible).toBe(false);
-    // And the square, which owns a different one of the three, is untouched.
-    expect(runtime.controller.settings.cursorWhileRunning).toBe(true);
-
-    box.checked = true;
-    box.dispatchEvent(new Event('change'));
-
-    expect(renderer.cursor.visible).toBe(true);
   });
 
   it('puts away what a repeat says it was called, keeping where it is', async () => {

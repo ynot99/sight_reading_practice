@@ -2687,6 +2687,30 @@
           <input id="listen-scrub" type="range" min="0" max="1000" step="1" value="0"
             aria-label="Position in the playback" />
           <output id="listen-duration" class="take-transport__time">0:00</output>
+          <!--
+            How loud it plays, under the notes' own loudness, which is in the
+            settings and out of reach while it does. The slider stands over
+            the speaker, out of the strip's flow, so nothing in it moves.
+          -->
+          <div id="listen-volume" class="playback-volume" data-open="false">
+            <button id="listen-volume-button" type="button" class="button" data-loud="loud"
+              aria-expanded="false" aria-controls="listen-volume-panel"
+              title="Playback volume" aria-label="Playback volume">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="take-transport__icon">
+                <path d="M3 9v6h4l5 5V4L7 9z" />
+                <path class="playback-volume__wave" d="M14 8.2v7.6a4.2 4.2 0 0 0 0-7.6z" />
+                <path class="playback-volume__wave playback-volume__wave--far"
+                  d="M14 4.2v2a6.2 6.2 0 0 1 0 11.6v2a8.2 8.2 0 0 0 0-15.6z" />
+                <path class="playback-volume__struck"
+                  d="M20.6 8 22 9.4 19.4 12l2.6 2.6-1.4 1.4-2.6-2.6-2.6 2.6-1.4-1.4 2.6-2.6L14 9.4 15.4 8l2.6 2.6z" />
+              </svg>
+            </button>
+            <div id="listen-volume-panel" class="playback-volume__panel">
+              <input id="playback-volume" type="range" min="0" max="100" step="5" value="100"
+                aria-label="Playback volume" />
+              <output id="playback-volume-value" class="take-transport__time">100%</output>
+            </div>
+          </div>
         </div>
       </div>
 

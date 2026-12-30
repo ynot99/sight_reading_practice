@@ -1,5 +1,5 @@
-import type { IPitchPlayer } from '../../application/ports/IPitchPlayer.js';
 import { volumeToGain, type IVolumeControl } from '../../application/ports/IVolumeControl.js';
+import type { IInstrumentOfParts } from './PartOfTheInstrument.js';
 import {
   AudioClockReading,
   audioTimeFor,
@@ -36,9 +36,9 @@ function frequencyOf(midi: number): number {
  *
  * Deliberately not a sampled piano: the point is immediate feedback that a key
  * registered, not a convincing instrument. A sampled implementation can
- * replace it behind {@link IPitchPlayer} whenever that becomes worthwhile.
+ * replace it behind {@link IInstrumentOfParts} whenever that becomes worthwhile.
  */
-export class WebAudioPitchPlayer implements IPitchPlayer, IVolumeControl {
+export class WebAudioPitchPlayer implements IInstrumentOfParts, IVolumeControl {
   private readonly contextFactory: () => AudioContext;
   private readonly options: Required<Omit<WebAudioPitchPlayerOptions, 'reading'>>;
   /** The note each key is sounding, while its key is down. */
@@ -74,8 +74,8 @@ export class WebAudioPitchPlayer implements IPitchPlayer, IVolumeControl {
     this.currentVolume = Math.min(1, Math.max(0, volume));
   }
 
-  play(midi: number, velocity: number, atMs?: number): void {
-    const level = volumeToGain(this.currentVolume, this.options.gain);
+  play(midi: number, velocity: number, atMs?: number, share = 1): void {
+    const level = volumeToGain(this.currentVolume * share, this.options.gain);
     if (level <= 0) {
       return;
     }

@@ -135,6 +135,7 @@ import { WebAudioDrumKit } from '../infrastructure/audio/WebAudioDrumKit.js';
 import { AudioClockReading } from '../infrastructure/audio/audioTime.js';
 import { WebAudioPitchPlayer } from '../infrastructure/audio/WebAudioPitchPlayer.js';
 import { SampledPitchPlayer } from '../infrastructure/audio/SampledPitchPlayer.js';
+import { PartOfTheInstrument } from '../infrastructure/audio/PartOfTheInstrument.js';
 import { CompositeMidiSource } from '../infrastructure/midi/CompositeMidiSource.js';
 import {
   ComputerKeyboardMidiSource,
@@ -295,6 +296,8 @@ export interface AppRuntime {
   readonly metronomeClick: IClickOnce;
   readonly metronomeVolume: IVolumeControl;
   readonly instrumentVolume: IVolumeControl;
+  /** How loud the piece played to the reader is, under the instrument's own. */
+  readonly playbackVolume: IVolumeControl;
   /** A soundfont of the reader's own, and which of its presets the keys sound from. */
   readonly soundFonts: ISoundFontShelf;
   dispose(): void;
@@ -377,6 +380,7 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
     fallback: new WebAudioPitchPlayer(audioContextFactory, { reading }),
     reading,
   });
+  const playback = new PartOfTheInstrument(pitchPlayer);
   // Read after the page is up: until then the keys sound from the piano above.
   const soundFonts = new SoundFontShelf(options.soundFontDatabase ?? null, pitchPlayer);
   void soundFonts.open();
@@ -559,6 +563,7 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
   const restored = settings.load();
   metronome.setVolume(restored.audio.metronomeVolume);
   pitchPlayer.setVolume(restored.audio.instrumentVolume);
+  playback.setVolume(restored.audio.playbackVolume);
   pitchPlayer.setLoading(restored.audio.sampleLoading);
   volumeKnob.bindTo(restored.audio.volumeController);
   metronomeKnob.bindTo(restored.audio.metronomeController);
@@ -580,6 +585,7 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
     midi,
     metronome,
     instrument: pitchPlayer,
+    playbackInstrument: playback,
     history,
     drillProgress,
     clock,
@@ -679,6 +685,7 @@ export function createApp(options: AppRuntimeOptions): AppRuntime {
     metronomeClick: metronome,
     metronomeVolume: metronome,
     instrumentVolume: pitchPlayer,
+    playbackVolume: playback,
     soundFonts,
     dispose(): void {
       controller.dispose();

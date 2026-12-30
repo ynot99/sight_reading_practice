@@ -4312,6 +4312,8 @@ body[data-slider='shown'] {
 
 .under-the-keys .take-transport {
   flex: 1;
+  /* Or a narrow screen's slider keeps its own width, and the last of the strip stands off the edge. */
+  min-width: 0;
   border-top: 0;
   padding-top: 0;
 }
@@ -6161,6 +6163,54 @@ body[data-playing='true'] .score__modes {
 .take-transport input[type='range'] {
   flex: 1;
   min-width: 0;
+}
+
+/*
+ * How loud a playback is: a speaker in the strip, and its slider over it. The
+ * slider stands out of the strip's flow, so nothing in the strip moves, and is
+ * there while the pointer rests on the two or once the speaker is pressed -
+ * and while the slider is held, wherever the pointer has strayed to.
+ */
+.playback-volume {
+  position: relative;
+}
+
+.playback-volume__panel {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.playback-volume[data-open='true'] .playback-volume__panel,
+.playback-volume:active .playback-volume__panel {
+  display: flex;
+}
+
+/* Only where something hovers: after a tap a touch leaves the last thing "hovered". */
+@media (hover: hover) {
+  .playback-volume:hover .playback-volume__panel {
+    display: flex;
+  }
+}
+
+/* What the speaker draws: two waves, one of them below half, and none but a cross when silent. */
+.playback-volume__struck,
+[data-loud='quiet'] .playback-volume__wave--far,
+[data-loud='silent'] .playback-volume__wave {
+  display: none;
+}
+
+[data-loud='silent'] .playback-volume__struck {
+  display: inline;
 }
 
 /*

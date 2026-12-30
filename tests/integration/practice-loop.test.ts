@@ -53,6 +53,7 @@ function createRig(initial: Parameters<PracticeController['updateSettings']>[0] 
     midi,
     metronome,
     instrument: new RecordingPitchPlayer(),
+    playbackInstrument: new RecordingPitchPlayer(),
     clock,
     scorings: new ScoringStrategyRegistry().registerAll([
       new AccuracyScoringStrategy(),

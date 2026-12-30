@@ -50,6 +50,13 @@ import { SETTINGS_THE_MODES_WRITE } from './modes/challengeModes.js';
 export interface AudioSettings {
   readonly metronomeVolume: number;
   readonly instrumentVolume: number;
+  /**
+   * How loud the piece played to the reader is, as a share of the note volume.
+   *
+   * Its own, so a playback turned down to be heard under something else leaves
+   * the reader's keys as loud as they were.
+   */
+  readonly playbackVolume: number;
   readonly sampleLoading: SampleLoading;
   /**
    * The knob taught to drive the note volume, or `null` for none.
@@ -77,6 +84,7 @@ export interface AudioSettings {
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   metronomeVolume: 0.6,
   instrumentVolume: 0.6,
+  playbackVolume: 1,
   sampleLoading: 'lazy',
   volumeController: null,
   metronomeController: null,
@@ -632,6 +640,8 @@ export function decodeAudioSettings(value: unknown): AudioSettings {
       readNumber(value['metronomeVolume'], 0, 1) ?? DEFAULT_AUDIO_SETTINGS.metronomeVolume,
     instrumentVolume:
       readNumber(value['instrumentVolume'], 0, 1) ?? DEFAULT_AUDIO_SETTINGS.instrumentVolume,
+    playbackVolume:
+      readNumber(value['playbackVolume'], 0, 1) ?? DEFAULT_AUDIO_SETTINGS.playbackVolume,
     sampleLoading: SAMPLE_LOADING_MODES.includes(mode as SampleLoading)
       ? (mode as SampleLoading)
       : DEFAULT_AUDIO_SETTINGS.sampleLoading,

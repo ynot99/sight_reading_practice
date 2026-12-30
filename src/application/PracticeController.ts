@@ -138,8 +138,10 @@ export interface PracticeControllerDependencies {
   readonly zoom: IScoreZoom;
   readonly midi: IMidiSource;
   readonly metronome: IMetronome;
-  /** Sounds an exercise back when the reader asks to hear it. */
+  /** Sounds what a run gives the reader to hear: the hand they are not playing, a question in Solfege. */
   readonly instrument: IPitchPlayer;
+  /** Sounds the piece played back when the reader asks to hear it: the same instrument, at a loudness of its own. */
+  readonly playbackInstrument: IPitchPlayer;
   readonly clock: IClock;
   readonly scorings: ScoringStrategyRegistry;
   /** The route through the settings the reader can follow, if there is one. */
@@ -1568,7 +1570,7 @@ export class PracticeController {
     if (this.player === null) {
       this.player = new ExercisePlayer({
         metronome: this.deps.metronome,
-        instrument: this.deps.instrument,
+        instrument: this.deps.playbackInstrument,
         cursor: this.deps.cursor,
       });
       this.player.events.on('finished', () => {

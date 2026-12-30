@@ -271,6 +271,12 @@ held: what to play, how fast, with what click and how much of it are read from
 the settings again on the way back in, so a passage moved during the pause
 takes effect.
 
+A speaker in the strip under the keys sets how loud it plays, without stopping
+it: rest a pointer on it, or tap it, and its slider stands over it. It is a share
+of **Note sound** in the settings, which goes on being how loud the reader's
+own keys are, so a list of pieces turned down to be heard under something else
+does not leave the keys down with it. The click keeps the loudness it has.
+
 **A keyboard under the music** comes up while Listen plays and while a run is
 shown again: all eighty-eight keys and the pedal beside them, with the next
 three seconds of notes falling down the whole page onto them, each landing on

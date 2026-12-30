@@ -94,12 +94,14 @@ function createController(
   metronome: ManualMetronome;
   clock: ManualClock;
   instrument: RecordingPitchPlayer;
+  playbackInstrument: RecordingPitchPlayer;
 } {
   const clock = new ManualClock();
   const midi = new MockMidiAdapter({ clock });
   const metronome = new ManualMetronome(clock);
   const renderer = new FakeScoreRenderer();
   const instrument = new RecordingPitchPlayer();
+  const playbackInstrument = new RecordingPitchPlayer();
   let pagesWritten = 0;
 
   const controller = new PracticeController({
@@ -122,6 +124,7 @@ function createController(
     midi,
     metronome,
     instrument,
+    playbackInstrument,
     ...(history === undefined ? {} : { history }),
     ...(drillProgress === undefined ? {} : { drillProgress }),
     clock,
@@ -153,7 +156,7 @@ function createController(
     },
   });
 
-  return { controller, renderer, midi, metronome, clock, instrument };
+  return { controller, renderer, midi, metronome, clock, instrument, playbackInstrument };
 }
 
 /**
@@ -1331,25 +1334,36 @@ describe('what you played, drawn over the score', () => {
   it('counts a playback in when it is asked to, and not otherwise', async () => {
     // His line 84: a performance that begins on the first tick can be
     // listened to, but it cannot be played along with.
-    const { controller, metronome, instrument } = createController(true);
+    const { controller, metronome, playbackInstrument } = createController(true);
     controller.updateSettings({ countInBars: 1, countInPlayback: 'never' });
     await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
 
     controller.listen();
     metronome.advanceSubdivisions(1);
-    expect(instrument.played.length).toBeGreaterThan(0);
+    expect(playbackInstrument.played.length).toBeGreaterThan(0);
 
     controller.stopListening();
-    instrument.played.length = 0;
+    playbackInstrument.played.length = 0;
     controller.updateSettings({ countInPlayback: 'once' });
 
     controller.listen();
     metronome.advanceSubdivisions(4);
 
     // A bar of counting, and no music in it.
-    expect(instrument.played).toEqual([]);
+    expect(playbackInstrument.played).toEqual([]);
     metronome.advanceSubdivisions(1);
-    expect(instrument.played.length).toBeGreaterThan(0);
+    expect(playbackInstrument.played.length).toBeGreaterThan(0);
+  });
+
+  it('sounds a playback on the part of the instrument that is its own, and nothing of it on the other', async () => {
+    const { controller, metronome, instrument, playbackInstrument } = createController(true);
+    await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
+
+    controller.listen();
+    metronome.advanceSubdivisions(3);
+
+    expect(playbackInstrument.played.length).toBeGreaterThan(0);
+    expect(instrument.played).toEqual([]);
   });
 
   it('plays a score on no shelf alone, and goes round it where asked, until another is opened', async () => {
@@ -3535,7 +3549,7 @@ describe('ruling the bars', () => {
     // performance started, so a reader listening to both hands who asked for
     // one of them went on hearing both until they stopped the music - which
     // is the one thing they were trying not to do.
-    const { controller, metronome, instrument } = createController(true);
+    const { controller, metronome, playbackInstrument } = createController(true);
     await controller.openScore(twoBarExercise({ tempoBpm: 60 }));
     // The left hand's own notes, read off the fixture rather than typed out.
     const bass = new Set(
@@ -3549,13 +3563,13 @@ describe('ruling the bars', () => {
 
     controller.listen();
     metronome.advanceSubdivisions(1);
-    const heardBoth = instrument.played.length;
-    expect(instrument.played.some((note) => bass.has(note.midi))).toBe(true);
+    const heardBoth = playbackInstrument.played.length;
+    expect(playbackInstrument.played.some((note) => bass.has(note.midi))).toBe(true);
 
     controller.updateSettings({ handStaff: 1 });
     metronome.advanceSubdivisions(6);
 
-    const after = instrument.played.slice(heardBoth);
+    const after = playbackInstrument.played.slice(heardBoth);
     expect(after.length).toBeGreaterThan(0);
     expect(after.some((note) => bass.has(note.midi))).toBe(false);
   });

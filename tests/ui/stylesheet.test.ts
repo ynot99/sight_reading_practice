@@ -526,6 +526,28 @@ describe('the stylesheet', () => {
     expect(black?.body).toMatch(/background\s*:/);
   });
 
+  it('stands the slider of the playback volume over its speaker, out of the strip, and hovers it open only where something hovers', () => {
+    const body = (selector: string): string => rules().find((rule) => rule.selector === selector)?.body ?? '';
+    const shows = /display\s*:\s*flex/;
+
+    expect(body('.playback-volume')).toMatch(/position\s*:\s*relative/);
+    expect(body('.playback-volume__panel')).toMatch(/position\s*:\s*absolute/);
+    expect(body('.playback-volume__panel')).toMatch(/bottom\s*:\s*100%/);
+    expect(body('.playback-volume__panel')).toMatch(/display\s*:\s*none/);
+
+    const opened = rules().filter(
+      (rule) => rule.selector.includes('.playback-volume__panel') && shows.test(rule.body),
+    );
+    const by = (state: string): (typeof opened)[number] | undefined =>
+      opened.find((rule) => rule.selector.includes(`.playback-volume${state} .playback-volume__panel`));
+    expect(by("[data-open='true']")).toBeDefined();
+    // Held, however far the pointer has strayed from the slider.
+    expect(by(':active')).toBeDefined();
+    // A touch leaves what it tapped "hovered", and the slider would never go.
+    expect(inWhichMedia(by(':hover')?.at ?? 0)).toBe('@media (hover: hover)');
+    expect(by(':hover')?.selector).not.toContain(':active');
+  });
+
   it('strikes the microphone through, and stills it, where playing starts nothing', () => {
     const body = (selector: string): string => rules().find((rule) => rule.selector === selector)?.body ?? '';
 
@@ -592,6 +614,8 @@ describe('the stylesheet', () => {
     );
     expect(body("body[data-slider='shown']")).toMatch(/--under-the-keys\s*:\s*44px/);
     expect(body("body[data-slider='put-away'] .under-the-keys")).toMatch(/display\s*:\s*none/);
+    // The slider gives way on a narrow screen, not the buttons past the edge of it.
+    expect(body('.under-the-keys .take-transport')).toMatch(/min-width\s*:\s*0/);
     // The keys stand on it, their ground reaching under it, and the bar over both.
     expect(body('.replay-keys')).toMatch(/padding-bottom\s*:\s*calc\([^;]*var\(--under-the-keys\)\)/);
     expect(body('.replay-keys::before')).toMatch(/height\s*:\s*calc\([^;]*var\(--under-the-keys\)\)/);

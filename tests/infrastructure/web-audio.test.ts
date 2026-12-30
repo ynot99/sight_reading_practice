@@ -763,6 +763,18 @@ describe('WebAudioPitchPlayer', () => {
     expect(player.volume).toBe(0.5);
   });
 
+  it('scales a note by the share it is struck at, under the volume', () => {
+    const context = new FakeAudioContext();
+    const player = new WebAudioPitchPlayer(contextFactory(context), { gain: 0.4 });
+
+    player.play(60, 1, undefined, 0.5);
+    player.play(64, 1, undefined, 0);
+
+    const peak = context.gains[0]?.gain.ramps.find((ramp) => ramp.value > 0.001)?.value ?? 0;
+    expect(peak).toBeCloseTo(0.1, 6);
+    expect(context.oscillators).toHaveLength(1);
+  });
+
   it('plays nothing at all at zero volume', () => {
     const context = new FakeAudioContext();
     const player = new WebAudioPitchPlayer(contextFactory(context));

@@ -360,6 +360,8 @@ describe('audio settings codec', () => {
     ).toEqual({
       metronomeVolume: 0.25,
       instrumentVolume: 0,
+      // Kept before the playback had a loudness of its own: as loud as the notes, as it was.
+      playbackVolume: 1,
       sampleLoading: 'eager',
       volumeController: null,
       metronomeController: null,
@@ -378,6 +380,8 @@ describe('audio settings codec', () => {
     // An unknown mode falls back rather than reaching the player.
     expect(decodeAudioSettings({ sampleLoading: 'whenever' }).sampleLoading).toBe('lazy');
     expect(decodeAudioSettings({ metronomeVolume: 4 })).toEqual(DEFAULT_AUDIO_SETTINGS);
+    expect(decodeAudioSettings({ playbackVolume: 0.2 })).toEqual({ ...DEFAULT_AUDIO_SETTINGS, playbackVolume: 0.2 });
+    expect(decodeAudioSettings({ playbackVolume: 4 })).toEqual(DEFAULT_AUDIO_SETTINGS);
     expect(decodeAudioSettings(null)).toEqual(DEFAULT_AUDIO_SETTINGS);
   });
 });
@@ -400,6 +404,7 @@ describe('SettingsRepository', () => {
     first.saveAudio({
       metronomeVolume: 0.2,
       instrumentVolume: 0.9,
+      playbackVolume: 0.35,
       sampleLoading: 'off',
       volumeController: 7,
       metronomeController: 7,
@@ -415,6 +420,7 @@ describe('SettingsRepository', () => {
     expect(restored.audio).toEqual({
       metronomeVolume: 0.2,
       instrumentVolume: 0.9,
+      playbackVolume: 0.35,
       sampleLoading: 'off',
       volumeController: 7,
       metronomeController: 7,
@@ -432,6 +438,7 @@ describe('SettingsRepository', () => {
     repository.saveAudio({
       metronomeVolume: 0,
       instrumentVolume: 0,
+      playbackVolume: 1,
       sampleLoading: 'eager',
       volumeController: null,
       metronomeController: null,

@@ -6,6 +6,7 @@ import type {
 } from '../../application/ports/IPitchPlayer.js';
 import { SilentPitchPlayer } from '../../application/ports/IPitchPlayer.js';
 import { volumeToGain, type IVolumeControl } from '../../application/ports/IVolumeControl.js';
+import type { IInstrumentOfParts } from './PartOfTheInstrument.js';
 import { PIANO_SAMPLES, nearestSample, playbackRateFor } from './pianoSampleMap.js';
 import {
   AudioClockReading,
@@ -106,11 +107,11 @@ function toneFor(context: AudioContext, velocity: number): BiquadFilterNode | nu
  * so a key always makes a sound.
  */
 export class SampledPitchPlayer
-  implements IPitchPlayer, IVolumeControl, ISustainPedal, ISampleLibrary
+  implements IInstrumentOfParts, IVolumeControl, ISustainPedal, ISampleLibrary
 {
   private readonly contextFactory: () => AudioContext;
   private readonly baseUrl: string;
-  private readonly fallback: IPitchPlayer;
+  private readonly fallback: IInstrumentOfParts;
   private readonly fetchAudio: AudioFetcher;
   private readonly options: Required<
     Omit<SampledPitchPlayerOptions, 'baseUrl' | 'fallback' | 'fetchAudio' | 'loading' | 'reading'>
@@ -261,8 +262,8 @@ export class SampledPitchPlayer
     return this.loadPromise;
   }
 
-  play(midi: number, velocity: number, atMs?: number): void {
-    const level = volumeToGain(this.currentVolume, this.options.gain);
+  play(midi: number, velocity: number, atMs?: number, share = 1): void {
+    const level = volumeToGain(this.currentVolume * share, this.options.gain);
     if (level <= 0) {
       return;
     }
@@ -298,7 +299,7 @@ export class SampledPitchPlayer
     if (voice === null) {
       timeTheStart('instrument: a note on the stand-in tone, the samples still loading');
       this.onFallback.add(midi);
-      this.fallback.play(midi, velocity, atMs);
+      this.fallback.play(midi, velocity, atMs, share);
       return;
     }
     // The one ringing is still the key's until the new one is put there.

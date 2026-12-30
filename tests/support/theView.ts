@@ -193,6 +193,7 @@ export interface Rig {
   readonly settings: SettingsRepository;
   readonly metronomeVolume: FakeVolume;
   readonly instrumentVolume: FakeVolume;
+  readonly playbackVolume: FakeVolume;
   readonly sustain: FakeSustain;
   readonly samples: FakeSampleLibrary;
   readonly soundFonts: SoundFontShelf;
@@ -366,6 +367,7 @@ export function createRig(
   const restored = settings.load();
   const metronomeVolume = new FakeVolume();
   const instrumentVolume = new FakeVolume();
+  const playbackVolume = new FakeVolume();
   const sustain = new FakeSustain();
   const samples = new FakeSampleLibrary();
 
@@ -384,6 +386,7 @@ export function createRig(
     midi,
     metronome,
     instrument,
+    playbackInstrument: instrument,
     clock,
     scorings,
     ladder,
@@ -531,6 +534,7 @@ export function createRig(
     metronomeClick: metronome,
     metronomeVolume,
     instrumentVolume,
+    playbackVolume,
     soundFonts,
     dispose: () => undefined,
   };
@@ -555,6 +559,7 @@ export function createRig(
     settings,
     metronomeVolume,
     instrumentVolume,
+    playbackVolume,
     sustain,
     samples,
     soundFonts,

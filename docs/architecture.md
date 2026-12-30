@@ -87,7 +87,7 @@ that list is the place to start reading one.
 | The page of the score, and what stands over it | `pageOfTheScore.ts`, `placesInThePiece.ts`, `otherHandsMarker.ts`, `handsPlaying.ts` |
 | The keys under the page, and the notes falling onto them | `keysOnThePage.ts`, `fallingLane.ts`, `keyboardConnected.ts`, `replayKeys.ts`, `fallingNotes.ts` |
 | What a run came to, and the ones before it | `resultOfTheRun.ts`, `readingsSheet.ts`, `replayOfTheRun.ts`, `hitErrorBar.ts`, `profileChart.ts` |
-| The piece played to the reader | `listeningToThePiece.ts`, `scrubBar.ts` |
+| The piece played to the reader | `listeningToThePiece.ts`, `playbackVolume.ts`, `scrubBar.ts` |
 | **How it is practised** |  |
 | The modes, the ladder, the plan, the day | `modesSheet.ts`, `ladderControls.ts`, `ladderTrack.ts`, `planOfThePiece.ts`, `todaysPractice.ts`, `framesInWords.ts` |
 | The Solfege rounds | `solfege.ts` |
@@ -212,7 +212,7 @@ the table by `tests/shared/documents.test.ts`.
 | `IScoreRenderer` / `IScoreCursor` / `IPlayedNoteOverlay` / `IScoreZoom` | `VerovioScoreRenderer` | `FakeScoreRenderer` |
 | `IExerciseProvider`  | `GeneratedExerciseProvider`                     | any stub               |
 | `ISettingsStore`     | `LocalStorageSettingsStore`                     | `InMemorySettingsStore` |
-| `IVolumeControl`     | `WebAudioMetronome`, `WebAudioPitchPlayer`      | any stub               |
+| `IVolumeControl`     | `WebAudioMetronome`, `SampledPitchPlayer`, `PartOfTheInstrument` (the playback's) | any stub               |
 | `IPitchPlayer` / `ISustainPedal` | `SampledPitchPlayer` (falls back to `WebAudioPitchPlayer`) | `SilentPitchPlayer` |
 | `IScoringStrategy`   | `AccuracyScoringStrategy`, `TimingWeightedScoringStrategy` | any stub    |
 

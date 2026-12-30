@@ -37,6 +37,7 @@ import { PageWrittenDown } from './pageWrittenDown.js';
 import { TakesSheet } from './takesSheet.js';
 import { OtherHandsMarker } from './otherHandsMarker.js';
 import { ListeningToThePiece } from './listeningToThePiece.js';
+import { PlaybackVolume } from './playbackVolume.js';
 import { ReplayOfTheRun } from './replayOfTheRun.js';
 import { FallingLane } from './fallingLane.js';
 import { KeysOnThePage } from './keysOnThePage.js';
@@ -126,6 +127,7 @@ export class AppView {
   readonly takesSheet = new TakesSheet(this);
   readonly otherHandsMarker = new OtherHandsMarker(this);
   readonly listening = new ListeningToThePiece(this);
+  readonly playbackVolume = new PlaybackVolume(this);
   readonly replay = new ReplayOfTheRun(this);
   readonly fallingLane = new FallingLane(this);
   readonly keysOnThePage = new KeysOnThePage(this);
@@ -252,6 +254,7 @@ export class AppView {
     this.colours.listen();
     this.settingsControls.listenToThePage();
     this.soundSettings.listen();
+    this.playbackVolume.listen();
     this.readings.listen();
     this.plan.listen();
     this.todaysPractice.listen();
@@ -712,6 +715,7 @@ export class AppView {
     this.scorePage.applyScoreCover();
     this.keyboard.applyInputSettings(false);
     this.soundSettings.applyVolumes(false);
+    this.playbackVolume.showTheKept();
   }
 
   /**

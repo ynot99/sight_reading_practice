@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { IPitchPlayer, SampleLoading } from '../../src/application/ports/IPitchPlayer.js';
+import { volumeToGain } from '../../src/application/ports/IVolumeControl.js';
+import { PartOfTheInstrument } from '../../src/infrastructure/audio/PartOfTheInstrument.js';
 import { SampledPitchPlayer } from '../../src/infrastructure/audio/SampledPitchPlayer.js';
 import { AudioClockReading } from '../../src/infrastructure/audio/audioTime.js';
 import { loudnessFor } from '../../src/infrastructure/audio/keySound.js';
@@ -107,6 +109,8 @@ class FakeAudioContext {
 
 class RecordingFallback implements IPitchPlayer {
   readonly played: number[] = [];
+  /** What share of its loudness each of them was struck at. */
+  readonly shares: (number | undefined)[] = [];
   readonly stopped: number[] = [];
   stopAllCalls = 0;
   volume = 1;
@@ -116,8 +120,9 @@ class RecordingFallback implements IPitchPlayer {
     this.sustained = down;
   }
 
-  play(midi: number): void {
+  play(midi: number, _velocity: number, _atMs?: number, share?: number): void {
     this.played.push(midi);
+    this.shares.push(share);
   }
 
   stop(midi: number): void {
@@ -482,6 +487,40 @@ describe('SampledPitchPlayer', () => {
     expect(context.sources).toHaveLength(0);
     // The stand-in follows the same slider, so the sound cannot jump.
     expect(fallback.volume).toBe(0);
+  });
+
+  it('strikes a part of what it plays at a share of its loudness, and the keys at all of it', async () => {
+    const { player, context } = createPlayer();
+    const playback = new PartOfTheInstrument(player);
+    await player.load();
+    player.setVolume(0.8);
+    playback.setVolume(0.5);
+
+    playback.play(60, 1);
+    player.play(64, 1);
+
+    const peaks = context.gains.map((gain) => gain.gain.ramps.find((ramp) => ramp.value > 0.001)?.value);
+    // The taper is the slider's own, so half is as much quieter here as it is there.
+    expect(peaks).toEqual([volumeToGain(0.4, 1) * loudnessFor(1), volumeToGain(0.8, 1) * loudnessFor(1)]);
+
+    // Turned right down it hands over nothing, and the keys still sound.
+    playback.setVolume(0);
+    playback.play(67, 1);
+    expect(context.sources).toHaveLength(2);
+    player.play(67, 1);
+    expect(context.sources).toHaveLength(3);
+  });
+
+  it('hands the share on to the tone standing in for a recording not yet here', () => {
+    const { player, fallback } = createPlayer({ loading: 'off' });
+    const playback = new PartOfTheInstrument(player);
+    playback.setVolume(0.25);
+
+    playback.play(60, 1);
+    player.play(64, 1);
+
+    expect(fallback.played).toEqual([60, 64]);
+    expect(fallback.shares).toEqual([0.25, 1]);
   });
 
   it('sounds a key as loud as the rule every instrument shares, the softest still heard', async () => {

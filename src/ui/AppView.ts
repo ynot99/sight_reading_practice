@@ -295,6 +295,7 @@ export class AppView {
     const { controller } = this.runtime;
 
     this.subscriptions.push(
+      controller.askWhetherThePageIsCovered(() => this.sheets.aSheetIsOpen()),
       // Whoever changed it. The mark follows the *answer*, not the control
       // that happened to be pressed: the setting has a checkbox at the desk,
       // and a run beginning or ending changes it without any control at all.

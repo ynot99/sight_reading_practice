@@ -206,6 +206,8 @@ export class PracticeController {
   private openedScore: Exercise | null = null;
   /** Whether the reader has been given the page on the stand to look at, or has heard it: see `pageIsFaceDown`. */
   private pageTurnedUp = false;
+  /** Whether something stands over the page, asked of whoever can see it: see `askWhetherThePageIsCovered`. */
+  private pageIsCovered = (): boolean => false;
   /**
    * The score open, when it is on no shelf - a sketch or a take written down -
    * and so a playback of it has no other piece to go on to. Kept as the
@@ -924,6 +926,17 @@ export class PracticeController {
   /** Whether the page is kept from the reader until they ask for their look at it. */
   get pageIsFaceDown(): boolean {
     return this.lookSeconds > 0 && !this.pageTurnedUp;
+  }
+
+  /**
+   * Takes a way to find out whether something stands over the page, asked at
+   * each key that could begin a run; until what is returned is called.
+   */
+  askWhetherThePageIsCovered(ask: () => boolean): Unsubscribe {
+    this.pageIsCovered = ask;
+    return () => {
+      this.pageIsCovered = () => false;
+    };
   }
 
   /** Gives the reader the page: their look at it begins, or they ask to hear it. */
@@ -1798,6 +1811,11 @@ export class PracticeController {
   private hearTheOpening(event: MidiEvent): void {
     const matcher = this.opening;
     if (matcher === null || event.type !== 'noteon') {
+      return;
+    }
+    // Played to what stands over the page - into a sketch, or to hear how
+    // loud the keys are - and it began a run behind it, out of sight.
+    if (this.pageIsCovered()) {
       return;
     }
     const outcome = matcher.accept(event.midi, event.timestampMs);

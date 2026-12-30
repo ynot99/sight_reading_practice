@@ -147,6 +147,36 @@ describe('the row a run is driven from', () => {
     }
   });
 
+  it('begins no run by the first notes while a sheet stands over the page', async () => {
+    // Settings, where the keys are tried, or a sketch, where they are written in.
+    const { view, runtime, midi, clock } = createRig();
+    await view.initialize();
+    runtime.controller.updateSettings({ immediateStart: true });
+    const playTheFirstNotes = (): void => {
+      midi.playChord(runtime.controller.currentTimeline?.at(0)?.expectedMidi ?? [], clock.now());
+    };
+    element<HTMLButtonElement>('focus-settings').click();
+
+    playTheFirstNotes();
+    expect(runtime.controller.session).toBeNull();
+
+    element<HTMLButtonElement>('settings-close').click();
+    playTheFirstNotes();
+    expect(runtime.controller.session).not.toBeNull();
+  });
+
+  it('asks nothing of a view that has gone whether its page is covered', async () => {
+    const { view, runtime, midi, clock } = createRig();
+    await view.initialize();
+    runtime.controller.updateSettings({ immediateStart: true });
+    element<HTMLButtonElement>('focus-settings').click();
+    view.dispose();
+
+    midi.playChord(runtime.controller.currentTimeline?.at(0)?.expectedMidi ?? [], clock.now());
+
+    expect(runtime.controller.session).not.toBeNull();
+  });
+
   it('keeps no score that was opened face down, nor counts a look before it', async () => {
     const { view, runtime } = createRig();
     await view.initialize();

@@ -244,7 +244,8 @@ for is the chord the run would actually begin with, so a place put somewhere
 else or a passage chosen moves it too, and it is judged by the same matcher
 the run would use — the chord window, the reader's octave rule, the ornaments
 the page offers but does not demand. Wrong notes are not punished: nothing is
-being graded yet.
+being graded yet. While a sheet stands over the page the keys are played to it,
+into a sketch or to hear how loud they are, and begin nothing behind it.
 
 **Repeat when it ends** starts the passage over as soon as it finishes. When
 it is *heard* rather than played it goes round inside the one performance:

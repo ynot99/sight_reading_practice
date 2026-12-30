@@ -108,14 +108,12 @@ describe('the sheet of the settings', () => {
     expect(tabs.map((tab) => [tab.getAttribute('data-chooses'), tab.textContent?.trim()])).toEqual([
       ['instrument', 'Instrument'],
       ['appearance', 'Appearance'],
-      ['reading', 'Reading'],
-      ['judging', 'Judging'],
       ['sound', 'Sound & playback'],
       ['practice', 'Practice'],
       ['library', 'Library'],
       ['developers', 'For developers'],
     ]);
-    expect(inPane('instrument')).toEqual(['midi-input', 'computer-keyboard', 'latency']);
+    expect(inPane('instrument')).toEqual(['midi-input', 'computer-keyboard', 'pitch-class', 'latency']);
     expect(inPane('appearance')).toEqual([
       'theme',
       'dark-system-theme',
@@ -131,23 +129,18 @@ describe('the sheet of the settings', () => {
     const ruler = element('rhythm-ruler').closest('.control-group');
     expect(element('ruler-strength').closest('.control-group')).toBe(ruler);
     expect(element('ruler-cursor').closest('.control-group')).toBe(ruler);
-    expect(inPane('reading')).toEqual(['show-played']);
-    expect(inPane('judging')).toEqual([
-      'pitch-class',
-      'immediate-start',
-      'hear-other-hand',
-    ]);
     expect(inPane('sound')).toEqual([
       'instrument-volume',
       'sound-metronome-volume',
       'instrument-sound',
       'sample-loading',
       'audio-feedback',
+      'hear-other-hand',
       'cursor-listening',
       'show-playback-notes',
       'mark-listening',
     ]);
-    expect(inPane('practice')).toEqual(['what-opens', 'rest-every-settings']);
+    expect(inPane('practice')).toEqual(['show-played', 'immediate-start', 'what-opens', 'rest-every-settings']);
     expect(inPane('library')).toEqual(['your-name', 'offer-to-sync']);
     expect(element('storage-legend').closest('[data-pane]')?.getAttribute('data-pane')).toBe('library');
     expect(inPane('developers')).toEqual(['trace-the-start']);

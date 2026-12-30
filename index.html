@@ -2111,7 +2111,7 @@
               title="Close" aria-label="Close">×</button>
           </div>
         <!--
-          Forty-six controls in one scrolling column is a list nobody reads:
+          Every control in one scrolling column is a list nobody reads:
           finding the one you came for meant scrolling past every other. So
           the sheet asks which question you are answering first.
 
@@ -2132,14 +2132,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 3v18 M12 8h5 M12 12h6 M12 16h5" />
             </svg><span>Appearance</span></button>
-          <button type="button" class="settings-sections__tab" data-chooses="reading">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M7 3h7l4 4v14H7z M14 3v4h4" />
-            </svg><span>Reading</span></button>
-          <button type="button" class="settings-sections__tab" data-chooses="judging">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" />
-            </svg><span>Judging</span></button>
           <button type="button" class="settings-sections__tab" data-chooses="sound">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M4 9h4l5-4v14l-5-4H4z M17 9a4 4 0 0 1 0 6" />
@@ -2188,6 +2180,14 @@
             <label><input id="computer-keyboard" type="checkbox" checked /> Computer keyboard</label>
             <p class="hint">
               Two octaves from C3 laid across the letter keys: Z–M and Q–I.
+            </p>
+          </div>
+
+          <!-- Beside the keyboards, being for one too short for the music. -->
+          <div class="control-group control-group--checks" data-pane="instrument">
+            <label><input id="pitch-class" type="checkbox" /> Ignore octaves</label>
+            <p class="hint">
+              For a keyboard too short for the music: a note counts in any octave.
             </p>
           </div>
 
@@ -2283,25 +2283,6 @@
             </div>
           </div>
 
-          <!-- Reading: what the page does while the reader plays from it. -->
-          <div class="control-group" data-pane="reading">
-            <label for="show-played">Show what I played</label>
-            <select id="show-played"></select>
-            <p id="show-played-description" class="hint"></p>
-          </div>
-
-          <!-- Judging: what counts, and as what. -->
-          <div class="control-group control-group--checks" data-pane="judging">
-            <label><input id="pitch-class" type="checkbox" /> Ignore octaves</label>
-            <!--
-              The same setting as the drawer's button, seen from the desk. One
-              question with two editors, the way the tempo has a slider here and
-              a percentage in fullscreen.
-            -->
-            <label><input id="immediate-start" type="checkbox" /> Start when you play the first notes</label>
-            <label><input id="hear-other-hand" type="checkbox" /> Hear the hand I am not playing</label>
-          </div>
-
           <!-- Sound, and what the page does while the program plays. -->
           <div class="control-group" data-pane="sound">
             <label for="instrument-volume">
@@ -2371,6 +2352,7 @@
 
           <div class="control-group control-group--checks" data-pane="sound">
             <label><input id="audio-feedback" type="checkbox" checked /> Sound my notes</label>
+            <label><input id="hear-other-hand" type="checkbox" /> Hear the hand I am not playing</label>
           </div>
 
           <!--
@@ -2394,6 +2376,20 @@
               a reader who never asked to be.
             -->
             <label><input id="mark-listening" type="checkbox" /> Mark what I play along with a playback</label>
+          </div>
+
+          <!--
+            A run of the reader's own: what the page shows of it, and how it
+            begins. In one box, since a box alone holding a single tick would
+            keep a column of the grid open for it.
+          -->
+          <div class="control-group" data-pane="practice">
+            <label for="show-played">Show what I played</label>
+            <select id="show-played"></select>
+            <p id="show-played-description" class="hint"></p>
+            <div class="control-group--checks">
+              <label><input id="immediate-start" type="checkbox" /> Start when you play the first notes</label>
+            </div>
           </div>
 
           <!--

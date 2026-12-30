@@ -639,11 +639,7 @@ describe('the row a run is driven from', () => {
       expect(element('focus-play').getAttribute('aria-label')).toBe('Start');
     });
 
-    it('offers starting-by-playing in the drawer and in the settings', async () => {
-      // One setting with two editors, the way the tempo has a slider at the
-      // desk and a percentage in fullscreen. In the drawer above all: the
-      // whole point of the setting is not having to reach for the tablet, so
-      // burying it two taps deep would be its own joke.
+    it('offers starting by playing in the settings', async () => {
       const { view, runtime } = createRig();
       await view.initialize();
       const box = element<HTMLInputElement>('immediate-start');

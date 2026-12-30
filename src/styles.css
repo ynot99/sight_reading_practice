@@ -7317,8 +7317,6 @@ body[data-playing='true'] .page-label__rung {
  */
 .sheet__panel[data-showing='instrument'] [data-pane]:not([data-pane~='instrument']),
 .sheet__panel[data-showing='appearance'] [data-pane]:not([data-pane~='appearance']),
-.sheet__panel[data-showing='reading'] [data-pane]:not([data-pane~='reading']),
-.sheet__panel[data-showing='judging'] [data-pane]:not([data-pane~='judging']),
 .sheet__panel[data-showing='sound'] [data-pane]:not([data-pane~='sound']),
 .sheet__panel[data-showing='practice'] [data-pane]:not([data-pane~='practice']),
 .sheet__panel[data-showing='library'] [data-pane]:not([data-pane~='library']),

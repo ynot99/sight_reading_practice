@@ -278,13 +278,12 @@ export interface PracticeSettings {
    */
   readonly yourName: string;
   /**
-   * Seconds to look at the music before it begins. `0` is off.
+   * Seconds to look at a page written here before it begins. `0` is off.
    *
    * Real sight-reading starts with a scan - key, metre, range, where the hard
-   * bar is - and the habit transfers to any page. Nothing here enforces it
-   * today: the score is on screen and the reader may study it for an hour or
-   * press Start immediately. A phase that ends on its own is what makes the
-   * look deliberate.
+   * bar is - and the habit transfers to any page. With the music on the
+   * screen the reader may study it for an hour or press Start immediately. A
+   * phase that ends on its own is what makes the look deliberate.
    */
   readonly previewSeconds: number;
   /**

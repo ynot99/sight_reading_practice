@@ -321,7 +321,6 @@ export class AppView {
     );
     this.subscriptions.push(
       controller.events.on('exerciseLoaded', ({ exercise }) => {
-        this.scorePage.hasLooked = false;
         this.places.placedOnBar = null;
         this.sliceOnTheRuler.forgetTheWholeOfAnotherPiece();
         // The verdict is of a run of the music as it was, and stood over
@@ -373,6 +372,8 @@ export class AppView {
       controller.events.on('sessionCreated', () => {
         // A run takes the pulse from a playback, so the button has to admit it.
         this.listening.showThePerformance();
+        // Begun by its first notes in the middle of the look, or the look would begin it again.
+        this.transport.cancelPreview();
         this.scorePage.markWhenPainted();
         // Every way of starting a run arrives here - the button, the repeat
         // coming round, a drill - so the verdict on the last one is put away

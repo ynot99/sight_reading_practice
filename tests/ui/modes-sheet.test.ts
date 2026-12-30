@@ -266,7 +266,7 @@ describe('the modes a run is played in', () => {
     await rig.runtime.controller.openScore((await rig.runtime.scores.open(kept.id)) as never);
     element<HTMLButtonElement>('focus-settings').click();
 
-    for (const id of ['preset', 'rhythm', 'key', 'time-signature', 'measures']) {
+    for (const id of ['preset', 'rhythm', 'key', 'time-signature', 'measures', 'preview']) {
       expect(carrier(id).dataset['idle']).toBe('true');
     }
     expect(carrier('preset').getAttribute('title')).toContain('on the stand');

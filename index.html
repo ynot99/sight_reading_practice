@@ -1579,6 +1579,17 @@
               <input id="tempo" type="range" min="30" max="180" step="1" value="60" />
             </div>
 
+            <!--
+              With what writes the page and not in the settings: only a page
+              nobody has seen is worth keeping face down, and a score that was
+              opened never is.
+            -->
+            <div class="control-group">
+              <label for="preview">Look before playing: <output id="preview-value">0</output> s</label>
+              <input id="preview" type="range" min="0" max="20" step="1" value="0" />
+              <p class="hint">Above 0 the music is face down until Start. Then you have this long with it, and the run begins by itself.</p>
+            </div>
+
             <details class="sheet__more">
               <summary>More</summary>
               <div class="control-group">
@@ -2277,12 +2288,6 @@
             <label for="show-played">Show what I played</label>
             <select id="show-played"></select>
             <p id="show-played-description" class="hint"></p>
-          </div>
-
-          <div class="control-group" data-pane="reading">
-            <label for="preview">Look before playing: <output id="preview-value">0</output> s</label>
-            <input id="preview" type="range" min="0" max="20" step="1" value="0" />
-            <p class="hint">A scan the run starts itself after, so the look is deliberate.</p>
           </div>
 
           <!-- Judging: what counts, and as what. -->

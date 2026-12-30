@@ -27,13 +27,9 @@ export type TheViewOfTheScorePage = Pick<
  * asked for; the count before a run and a plain sentence said in the middle;
  * whether it is listening for the first chord; the arrows that turn it; and
  * the page kept under the music, whoever is playing.
- *
- * Kept here is only whether the reader has been given this page to look at.
  */
 export class PageOfTheScore {
   private readonly host: TheViewOfTheScorePage;
-  /** Whether the reader has already been given this page. */
-  hasLooked = false;
 
   constructor(host: TheViewOfTheScorePage) {
     this.host = host;
@@ -130,8 +126,7 @@ export class PageOfTheScore {
    * the number the whole time the reader gets with the music.
    */
   applyScoreCover(): void {
-    const seconds = this.host.runtime.controller.settings.previewSeconds;
-    const covered = seconds > 0 && !this.hasLooked;
+    const { lookSeconds: seconds, pageIsFaceDown: covered } = this.host.runtime.controller;
     this.host.el.scoreCover.hidden = !covered;
     this.host.el.score.classList.toggle('is-covered', covered);
     this.host.el.scoreCoverText.textContent = covered

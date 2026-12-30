@@ -120,10 +120,10 @@ export class TransportRow {
   private beginRun(): void {
     this.host.result.showVerdict(false);
     this.cancelPreview();
-    this.host.scorePage.hasLooked = true;
+    this.host.runtime.controller.turnThePageUp();
     this.host.scorePage.applyScoreCover();
 
-    const seconds = this.host.runtime.controller.settings.previewSeconds;
+    const seconds = this.host.runtime.controller.lookSeconds;
     if (seconds <= 0) {
       this.host.runtime.controller.start();
       return;
@@ -203,7 +203,7 @@ export class TransportRow {
     this.host.listening.showThePerformance();
   }
 
-  /** Ends a look in progress, whether it ran out or the reader stopped it. */
+  /** Ends a look in progress: it ran out, or the reader stopped it or began to play. */
   cancelPreview(): void {
     if (this.previewTimer === null) {
       return;

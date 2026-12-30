@@ -204,6 +204,8 @@ export class PracticeController {
   private openingPresses: MidiNoteOnEvent[] = [];
   private listeningForTheOpening: Unsubscribe | null = null;
   private openedScore: Exercise | null = null;
+  /** Whether the reader has been given the page on the stand to look at, or has heard it: see `pageIsFaceDown`. */
+  private pageTurnedUp = false;
   /**
    * The score open, when it is on no shelf - a sketch or a take written down -
    * and so a playback of it has no other piece to go on to. Kept as the
@@ -911,6 +913,26 @@ export class PracticeController {
   }
 
   /**
+   * How long the reader is given to look at the page before a run of it, in
+   * seconds. Only at one written here, which nobody has seen: a score that was
+   * opened is one they chose, and is read as it is.
+   */
+  get lookSeconds(): number {
+    return this.openedScore === null ? this.currentSettings.previewSeconds : 0;
+  }
+
+  /** Whether the page is kept from the reader until they ask for their look at it. */
+  get pageIsFaceDown(): boolean {
+    return this.lookSeconds > 0 && !this.pageTurnedUp;
+  }
+
+  /** Gives the reader the page: their look at it begins, or they ask to hear it. */
+  turnThePageUp(): void {
+    this.pageTurnedUp = true;
+    this.watchForTheOpening();
+  }
+
+  /**
    * Re-renders the current material.
    *
    * Generation is seeded, so this reproduces the same notes - used when only
@@ -1046,8 +1068,10 @@ export class PracticeController {
     timeTheStart('score: timeline built', () => `${String(this.timeline?.length ?? 0)} steps`);
     this.lastSeed = exercise.metadata.seed;
     if (newMusic) {
-      // New music, so the reader's place in the old music means nothing.
+      // New music, so the reader's place in the old music means nothing, and
+      // nor does having seen it.
       this.beginAt = 0;
+      this.pageTurnedUp = false;
     }
 
     // Only when the notes have changed. Engraving is two and a half seconds
@@ -1699,6 +1723,9 @@ export class PracticeController {
       // Music answered by name has no run for a key to begin: the keys are
       // the reader working out what was heard, which is half of answering.
       !this.isAnsweredByName &&
+      // A page nobody has seen is begun by asking to see it. Its first notes
+      // struck by chance began a run under the cover.
+      !this.pageIsFaceDown &&
       this.timeline !== null &&
       // A session that has *ended* is not something happening: it is the
       // report of the last run, and it stays around to be read. Asked whether

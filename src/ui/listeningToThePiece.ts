@@ -119,7 +119,7 @@ export class ListeningToThePiece {
     // Hearing it played is studying it, and the cursor would otherwise walk
     // across a blank page. Asking to hear it is the reader spending their
     // look, not a way around it.
-    this.host.scorePage.hasLooked = true;
+    this.host.runtime.controller.turnThePageUp();
     this.host.scorePage.applyScoreCover();
     // The last run's verdict is over the music the performance is about to
     // walk through, which the reader asked to watch.

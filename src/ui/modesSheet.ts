@@ -68,6 +68,7 @@ type IdleControl =
   | 'key'
   | 'time-signature'
   | 'measures'
+  | 'preview'
   | 'hear-other-hand'
   | 'click-when'
   | 'dark-system-theme';
@@ -100,6 +101,7 @@ function whyItIsIdle(
     case 'key':
     case 'time-signature':
     case 'measures':
+    case 'preview':
       return opened ? 'A score is on the stand; this writes the exercises.' : null;
     // Where only the rhythm is read the reader plays none of the notes, so
     // both hands are the ones they are not playing, and this sounds the music.
@@ -333,6 +335,7 @@ export class ModesSheet {
       ['key', this.host.el.key],
       ['time-signature', this.host.el.timeSignature],
       ['measures', this.host.el.measures],
+      ['preview', this.host.el.preview],
       ['hear-other-hand', this.host.el.hearOtherHand],
       ['click-when', this.host.el.dropout],
       ['dark-system-theme', this.host.el.darkSystemTheme],

@@ -448,9 +448,12 @@ redrew it spent nearly all of that on notes nobody had touched.
 
 ## Making it harder on purpose
 
-**Look before playing** is the only time you get with the music. Set it above
-zero and the page is kept face down until you press Start; then you have those
-seconds with it, and the run begins on its own.
+**Look before playing**, in the sheet Exercise, is the only time you get with the
+music. Set it above zero and the page is kept face down until you press Start;
+then you have those seconds with it, and the run begins on its own. It is for
+pages written here, which nobody has seen: a score you open is never face down.
+Playing the first notes begins nothing while the page is, and once it is up they
+cut the look short.
 
 Covering it is the whole feature, not decoration. A countdown alone enforces
 nothing, because the unlimited staring happens *before* Start rather than

@@ -131,7 +131,7 @@ describe('the sheet of the settings', () => {
     const ruler = element('rhythm-ruler').closest('.control-group');
     expect(element('ruler-strength').closest('.control-group')).toBe(ruler);
     expect(element('ruler-cursor').closest('.control-group')).toBe(ruler);
-    expect(inPane('reading')).toEqual(['show-played', 'preview']);
+    expect(inPane('reading')).toEqual(['show-played']);
     expect(inPane('judging')).toEqual([
       'pitch-class',
       'immediate-start',

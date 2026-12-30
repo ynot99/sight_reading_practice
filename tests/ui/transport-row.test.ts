@@ -4,6 +4,7 @@ import { FLOW_MODE_ID } from '../../src/application/modes/FlowMode.js';
 import { WaitMode } from '../../src/application/modes/WaitMode.js';
 import { LISTEN_MODE_ID } from '../../src/application/modes/ListenFrame.js';
 import { spanMs } from '../../src/domain/model/Exercise.js';
+import { longExercise } from '../support/fixtures.js';
 import { type Rig, createRig, element, pressListen, onAFreshPage } from '../support/theView.js';
 
 onAFreshPage();
@@ -111,6 +112,66 @@ describe('the row a run is driven from', () => {
       // The cursor would otherwise walk across a blank page.
       expect(element('score-cover').hidden).toBe(true);
     });
+  });
+
+  it('begins nothing from the keys while the page is face down, and begins once, by the first notes, once it is up', async () => {
+    vi.useFakeTimers();
+    try {
+      const { view, runtime, midi, clock } = createRig();
+      await view.initialize();
+      runtime.controller.updateSettings({ immediateStart: true, previewSeconds: 5, countInBars: 0 });
+      view.syncControlsFromSettings();
+      const playTheFirstNotes = (): void => {
+        midi.playChord(runtime.controller.currentTimeline?.at(0)?.expectedMidi ?? [], clock.now());
+      };
+      expect([element('score-cover').hidden, element('score-listening').hidden]).toEqual([false, true]);
+
+      playTheFirstNotes();
+
+      // Struck by chance: nobody has seen the page, and it stays as it was.
+      expect([runtime.controller.session, element('score-cover').hidden]).toEqual([null, false]);
+
+      element<HTMLButtonElement>('focus-play').click();
+      expect([element('score-cover').hidden, view.transport.isPreviewing]).toEqual([true, true]);
+      vi.advanceTimersByTime(2_000);
+      playTheFirstNotes();
+
+      // Seen enough: the run is theirs, and the look has nothing left to begin.
+      const begun = runtime.controller.session;
+      expect(begun).not.toBeNull();
+      expect([view.transport.isPreviewing, element('score-count').hidden]).toEqual([false, true]);
+      vi.advanceTimersByTime(10_000);
+      expect(runtime.controller.session).toBe(begun);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps no score that was opened face down, nor counts a look before it', async () => {
+    const { view, runtime } = createRig();
+    await view.initialize();
+    runtime.controller.updateSettings({ previewSeconds: 5 });
+    view.syncControlsFromSettings();
+    expect(element('score-cover').hidden).toBe(false);
+
+    await runtime.controller.openScore(longExercise({ bars: 2 }));
+    expect(element('score-cover').hidden).toBe(true);
+
+    element<HTMLButtonElement>('focus-play').click();
+    expect([view.transport.isPreviewing, runtime.controller.session !== null]).toEqual([false, true]);
+  });
+
+  it('leaves a page that has been looked at face up when it is drawn again', async () => {
+    const { view, runtime } = createRig();
+    await view.initialize();
+    runtime.controller.updateSettings({ previewSeconds: 5 });
+    element<HTMLButtonElement>('focus-play').click();
+    element<HTMLButtonElement>('focus-stop').click();
+
+    // Ruled, say: the music on it is the same.
+    await runtime.controller.reloadExercise();
+
+    expect(element('score-cover').hidden).toBe(true);
   });
 
   it('lets the reader cut the look short', async () => {

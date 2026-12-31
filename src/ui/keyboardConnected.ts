@@ -15,7 +15,7 @@ const MIDI_STATUS_LABELS: Readonly<Record<MidiConnectionStatus, string>> = {
 /** Shown under the connection controls when there is something to explain. */
 const MIDI_HINTS: Partial<Readonly<Record<MidiConnectionStatus, string>>> = {
   unsupported:
-    'This browser has no Web MIDI. On iPad or iPhone, open this page in the free “Web MIDI Browser” app; on a computer use Chrome, Edge or Opera.',
+    'This browser has no Web MIDI. On iPad or iPhone, open this page in the free “MIDIWeb Browser” app; on a computer use Chrome, Edge or Opera.',
   denied:
     'Permission was refused. Allow MIDI access for this site in the browser settings, then reload.',
   error: 'The browser could not reach your MIDI devices. Reconnect the cable and try again.',

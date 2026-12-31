@@ -50,7 +50,9 @@ install.
 ### On an iPad
 
 Safari there cannot see a MIDI keyboard. Connect the keyboard to the iPad and
-open the page in the free "Web MIDI Browser" app instead.
+open the page in the free
+[MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617) app
+instead.
 
 ## Running it yourself
 

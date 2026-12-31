@@ -86,7 +86,7 @@ describe('the keyboard connected', () => {
     expect(element('midi-status').textContent).toBe('MIDI: unsupported browser');
     const hint = element('midi-hint');
     expect(hint.hidden).toBe(false);
-    expect(hint.textContent).toContain('Web MIDI Browser');
+    expect(hint.textContent).toContain('MIDIWeb Browser');
   });
 
   it('keeps the hint out of the way when MIDI works', async () => {

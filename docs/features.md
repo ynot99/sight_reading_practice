@@ -776,7 +776,7 @@ between runs.
 ## Practising on a tablet
 
 Safari on an iPad has no Web MIDI, and neither have Chrome and Firefox there,
-which are Safari underneath. The free "Web MIDI Browser" app has it: connect
+which are Safari underneath. The free "MIDIWeb Browser" app has it: connect
 the keyboard to the iPad and open the page in that.
 
 The space bar starts, pauses and resumes, so a run can be driven without
